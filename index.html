@@ -40,12 +40,15 @@ a{color:inherit}
   background:var(--light);color:var(--bg);font-weight:700;text-decoration:none}
 
 /* previous / next */
-.nav{position:fixed;right:max(52px,env(safe-area-inset-right));top:max(34px,env(safe-area-inset-top));display:flex;gap:8px;z-index:2}
-.nav button{min-width:48px;min-height:48px;padding:0 14px;border-radius:999px;border:2px solid var(--ink);background:var(--light);color:var(--ink);
+.nav{position:fixed;right:max(52px,env(safe-area-inset-right));top:max(32px,env(safe-area-inset-top));display:flex;align-items:center;gap:2px;z-index:2;
+  padding:3px;border-radius:999px;background:var(--light);border:2px solid var(--ink);box-shadow:0 2px 10px rgb(42 22 8 / .25)}
+.nav button{min-width:44px;min-height:44px;padding:0 12px;border-radius:999px;border:0;background:transparent;color:var(--ink);
   font:700 15px "Noto Sans TC",sans-serif;cursor:pointer;touch-action:manipulation}
-.nav button:disabled{opacity:.35;cursor:default}
+.nav button:disabled{opacity:.3;cursor:default}
+.nav button:not(:disabled):hover{background:rgb(42 22 8 / .1)}
+.nav .idx{font-size:14px;border-left:1px solid rgb(42 22 8 / .25);border-radius:0 999px 999px 0}
 .nav button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
-.count{align-self:center;font:700 15px "Big Shoulders Display",sans-serif;padding:0 6px;color:var(--ink)}
+.count{font:700 15px "Big Shoulders Display",sans-serif;padding:0 4px;color:var(--ink);font-variant-numeric:tabular-nums}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media (prefers-reduced-motion:no-preference){.reel{scroll-behavior:smooth}}
 
@@ -55,7 +58,10 @@ a{color:inherit}
 .chead h2{margin:0;font:900 clamp(48px,14vw,120px)/1 "Noto Sans TC",sans-serif}
 .chead p{margin:8px 0 0;font-size:17px}
 .cin{margin:0;padding:14px 22px 24px 44px;font-size:15px;columns:2 180px;column-gap:28px}
-.cin li{break-inside:avoid;padding:2px 0}
+.cin li{break-inside:avoid}
+.cin button{all:unset;cursor:pointer;display:inline-block;min-height:32px;padding:4px 0;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
+.cin button:hover{text-decoration-thickness:2px}
+.cin button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .toc{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
 .toc button{min-height:44px;padding:0 14px;border-radius:999px;border:2px solid var(--ink);background:transparent;color:var(--ink);
   font:700 15px "Noto Sans TC",sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
@@ -75,7 +81,7 @@ a{color:inherit}
 
 /* credits frame */
 .credits .shot{background:var(--ink);color:var(--light);grid-template-rows:auto 1fr}
-.credits h2{margin:0;padding:24px 22px 8px;font:900 32px/1.1 "Noto Sans TC",sans-serif}
+.credits h2{margin:0;padding:84px 22px 8px;font:900 32px/1.1 "Noto Sans TC",sans-serif}
 .roll{margin:0;padding:8px 22px 24px;overflow:auto}
 .roll a{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:baseline;padding:10px 0;border-bottom:1px solid rgb(255 247 236 / .2);text-decoration:none}
 .roll a span:last-child{font-size:14px;opacity:.7;white-space:nowrap}
@@ -100,7 +106,8 @@ a{color:inherit}
   .credits .shot{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
   .credits h2{padding:32px 36px 8px}
   .roll{columns:3;column-gap:32px;padding:4px 36px 24px}
-  .roll a{padding:6px 0}
+  .roll a{padding:9px 0;font-size:17px}
+  .roll h3{font-size:15px}
   .chapter .shot{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:1fr}
   .chead{padding:0 0 36px 36px}
   .cin{align-self:end;columns:1;padding:0 36px 40px 56px;font-size:17px}
@@ -116,8 +123,9 @@ a{color:inherit}
   <button type="button" id="prev" aria-label="上一格">↑</button>
   <span class="count" id="count" aria-hidden="true">01 / 07</span>
   <button type="button" id="next" aria-label="下一格">↓</button>
+  <button type="button" id="toIndex" class="idx">目錄</button>
 </nav>
-<main class="reel wind" id="reel" tabindex="0" aria-roledescription="carousel" aria-label="sinnoken 的作品，一格一件"></main>
+<main class="reel" id="reel" tabindex="0" aria-roledescription="carousel" aria-label="sinnoken 的作品，一格一件"></main>
 <p class="vh" id="status" role="status" aria-live="polite"></p>
 <script>
 {
@@ -239,7 +247,7 @@ const ART = {
     for(let i=0;i<6;i++)s+=`<path d="M${88+i*44} 72 l22 0 l-16 34 l-22 0z" fill="#1E1E1E"/>`;
     s+=`</g><rect x="70" y="110" width="260" height="34" fill="${c}"/>`;
     for(let i=0;i<6;i++)s+=`<path d="M${88+i*44} 110 l22 0 l-16 34 l-22 0z" fill="#1E1E1E"/>`;
-    return s+`<text x="200" y="218" text-anchor="middle" font-size="44" font-weight="700" fill="${c}" font-family="Big Shoulders Display,sans-serif" letter-spacing="2">01:02:03:24</text>`;
+    return s+`<text x="200" y="218" text-anchor="middle" font-size="44" font-weight="700" fill="${c}" font-family="Big Shoulders Display,sans-serif" textLength="220" lengthAdjust="spacingAndGlyphs">01:02:03:24</text>`;
   },
   ltc(c){ // biphase-mark timecode signal: a transition every bit, an extra one for each 1
     const bits=[0,1,1,0,1,0,0,1,1,1,0,1,0,0,1,0];let y=90,x=30,d=`M30 ${y}`;
@@ -311,6 +319,10 @@ const edge=i=>`<span class="edge" aria-hidden="true">SINNOKEN 2026&nbsp;&nbsp;�
 const pos=i=>`${i} / ${total}`;
 const chapterAt=ci=>FR.findIndex(f=>f.type==='chapter'&&f.ci===ci);
 const ext=href=>/^https?:/.test(href)?' rel="noopener"':'';
+const CH_ID=['sync','color','network','other','pages'];
+// a work's address comes from its link: /apps/melody540/ -> melody540, github.com/sinnoken/go-deadman -> go-deadman, topo-lldp.example.cc -> topo-lldp
+const slugOf=href=>{const u=new URL(href,location.origin),seg=u.pathname.split('/').filter(Boolean).pop();return seg||u.hostname.split('.')[0];};
+const FID=FR.map(f=>f.type==='title'?'':f.type==='credits'?'index':f.type==='chapter'?(CH_ID[f.ci]||'ch'+f.ci):slugOf(f.e.href));
 
 function frameHTML(f,i){
   const head=label=>`<section class="frame ${f.type==='work'?'':f.type}" role="group" aria-roledescription="slide" aria-label="${pos(i+1)}：${esc(label)}">${edge(i+1)}`;
@@ -321,7 +333,7 @@ function frameHTML(f,i){
     <p class="hint" id="hint">往上滑看下一格</p></div></div></section>`;
   if(f.type==='chapter') return head(f.ch.name)+`<div class="shot">
     <div class="chead"><h2>${esc(f.ch.name)}</h2><p>${esc(f.ch.note)}</p></div>
-    <ol class="cin">${f.ch.items.map(e=>`<li>${esc(e.title)}</li>`).join('')}</ol></div></section>`;
+    <ol class="cin">${f.ch.items.map(e=>`<li><button type="button" data-goto="${FR.findIndex(x=>x.e===e)}">${esc(e.title)}</button></li>`).join('')}</ol></div></section>`;
   if(f.type==='work'){const e=f.e,[label,go]=labelOf(e),draw=ART[e.art]||ART.letter;
     return head(e.title)+`<div class="shot" style="--bg:${esc(e.bg||'#333')}">
     <div class="art"><svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${draw(e.fg||'#FFF7EC',e)}</svg></div>
@@ -333,6 +345,7 @@ function frameHTML(f,i){
 
 const reel=document.getElementById('reel');
 reel.innerHTML=FR.map(frameHTML).join('');
+if(!location.hash)reel.classList.add('wind');
 
 const wide=matchMedia('(min-width:760px)');
 const setHint=()=>{document.getElementById('hint').textContent=wide.matches?'往下捲動，或按 ↑ ↓ 鍵':'往上滑看下一格';};
@@ -367,6 +380,7 @@ function settle(){
   if(document.activeElement===prev&&prev.disabled)next.focus();
   if(document.activeElement===next&&next.disabled)prev.focus();
   if(i!==settled){settled=i;status.textContent=frames[i].getAttribute('aria-label');}
+  try{history.replaceState(null,'',FID[i]?'#'+FID[i]:location.pathname);}catch(e){}
 }
 reel.addEventListener('scroll',()=>{
   if(pending!==null||ticking)return;ticking=true;
@@ -377,6 +391,7 @@ else{let t;reel.addEventListener('scroll',()=>{clearTimeout(t);t=setTimeout(sett
 prev.addEventListener('click',()=>go(-1));
 reel.querySelectorAll('[data-goto]').forEach(b=>b.addEventListener('click',()=>goTo(+b.dataset.goto)));
 next.addEventListener('click',()=>go(1));
+document.getElementById('toIndex').addEventListener('click',()=>goTo(frames.length-1));
 // arrow keys move one frame, except when a link or button inside the reel has focus
 document.addEventListener('keydown',ev=>{
   if(ev.target.closest&&ev.target.closest('a,button,input,textarea,select'))return;
@@ -385,6 +400,10 @@ document.addEventListener('keydown',ev=>{
 });
 const arrows=()=>{prev.textContent='↑';next.textContent='↓';};
 arrows();wide.addEventListener('change',()=>{arrows();settle();});
+// open at the frame named in the address (also where Back lands after visiting a work)
+const jumpToHash=()=>{const k=FID.indexOf(decodeURIComponent(location.hash.slice(1)));
+  if(k>0){const t=targetOf(frames[k]);reel.scrollTo({top:t,behavior:'instant'});settled=k;}};
+jumpToHash();addEventListener('hashchange',()=>{const k=FID.indexOf(decodeURIComponent(location.hash.slice(1)));if(k>=0)goTo(k);});
 settle();
 }
 </script>
