@@ -1,0 +1,8 @@
+# Old addresses keep working after the pages moved into folders.
+# Cloudflare Pages serves /a.html at /a, so both forms are listed.
+/hanzijie-tech.html          /pages/hanzijie-tech          301
+/hanzijie-tech               /pages/hanzijie-tech          301
+/love-story-time-travel.html /pages/love-story-time-travel 301
+/love-story-time-travel      /pages/love-story-time-travel 301
+/test.html                   /pages/log-architecture       301
+/test                        /pages/log-architecture       301

@@ -1,87 +1,92 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>宇宙探索</title>
-    <style>
-        body {
-            font-family: 'Noto Sans TC', sans-serif;
-            margin: 0;
-            padding: 0;
-            background-color: #f0f0f0;
-            color: #333;
-            line-height: 1.8;
-        }
-        header {
-            background-color: #1a1a1a;
-            color: #fff;
-            padding: 20px;
-            text-align: center;
-        }
-        header h1 {
-            margin: 0;
-            font-size: 2.5em;
-        }
-        section {
-            padding: 20px;
-            max-width: 800px;
-            margin: 0 auto;
-        }
-        .svg-container {
-            text-align: center;
-            margin: 20px 0;
-        }
-        footer {
-            background-color: #1a1a1a;
-            color: #fff;
-            text-align: center;
-            padding: 10px;
-        }
-    </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>sinnoken 的工具與頁面</title>
+<meta name="description" content="自己做的單頁工具（SPA）與文章頁面索引">
+<link rel="icon" href="/favicon.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a personal shelf, plain and quick to scan
+   IDEA: a card catalogue drawer: each item is an index card with a tab for its kind
+   PICTURE: the catalogue itself, cards grouped under drawer labels
+   COLOUR and TYPE: white / near-black ink, one teal accent for apps, a warm grey for pages; Space Grotesk headings, Noto Sans TC text
+   LAYOUT: title and search, then one section per kind, cards in a wrapping grid that stacks on phones */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121314);--ink:light-dark(#151515,#f1f1f1);--mut:light-dark(#686868,#9c9c9c);
+  --line:light-dark(#e7e7e7,#2a2c2f);--card:light-dark(#fafafa,#191b1d);--app:#0d7680;--page:light-dark(#8a6d3b,#c9a66b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1100px;margin:0 auto;padding:clamp(28px,5vw,64px) max(5vw,16px)}
+h1{font:700 clamp(30px,5vw,46px)/1.1 "Space Grotesk","Noto Sans TC",sans-serif;margin:0 0 8px;text-wrap:balance}
+.sub{color:var(--mut);margin:0 0 24px}
+.search{width:100%;max-width:420px;font:16px "Noto Sans TC",sans-serif;min-height:46px;padding:0 14px;border:2px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.search:focus-visible{outline:3px solid var(--app);outline-offset:2px}
+section{margin-top:36px}
+h2{display:flex;align-items:baseline;gap:10px;font:700 20px "Noto Sans TC",sans-serif;margin:0 0 14px;padding-bottom:8px;border-bottom:2px solid var(--ink)}
+h2 small{font:500 14px "Space Grotesk",sans-serif;color:var(--mut)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px}
+a.card{display:grid;gap:6px;padding:16px 18px 18px;border-radius:12px;background:var(--card);border:1px solid var(--line);color:inherit;text-decoration:none;
+  border-top:5px solid var(--k);transition:transform .15s,box-shadow .15s}
+a.card:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgb(0 0 0 / .08)}
+a.card:focus-visible{outline:3px solid var(--k);outline-offset:3px}
+.card .kind{font:700 12px "Noto Sans TC",sans-serif;color:var(--k)}
+.card h3{margin:0;font:700 18px/1.3 "Noto Sans TC",sans-serif}
+.card p{margin:0;color:var(--mut);font-size:15px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.tags span{font-size:13px;padding:1px 8px;border-radius:999px;border:1px solid var(--line);color:var(--mut)}
+.empty{color:var(--mut)}
+footer{margin-top:48px;color:var(--mut);font-size:14px;border-top:1px solid var(--line);padding-top:14px}
+@media(prefers-reduced-motion:reduce){a.card{transition:none}a.card:hover{transform:none}}
+</style>
 </head>
 <body>
-    <header>
-        <h1>宇宙探索</h1>
-        <p>探索無垠的宇宙，揭開星辰的奧秘</p>
-    </header>
-    <section>
-        <div class="svg-container">
-            <svg width="100%" height="200" viewBox="0 0 800 200" xmlns="http://www.w3.org/2000/svg">
-                <circle cx="100" cy="100" r="80" fill="#ffcc00" />
-                <circle cx="300" cy="100" r="50" fill="#00ccff" />
-                <circle cx="500" cy="100" r="70" fill="#ff6699" />
-                <circle cx="700" cy="100" r="60" fill="#99cc00" />
-            </svg>
-        </div>
-        <article>
-            <h2>引言</h2>
-            <p>宇宙探索是人類自古以來的夢想。從仰望星空的古人，到現代的太空探險家，我們一直在尋找宇宙的奧秘。這篇文章將帶您深入了解宇宙探索的歷史、現狀和未來。</p>
-
-            <h2>宇宙的起源</h2>
-            <p>宇宙的起源一直是科學家們研究的課題。根據大爆炸理論，宇宙誕生於約137億年前的一次大爆炸。這一理論得到了宇宙微波背景輻射的支持，這是大爆炸後留下的餘輝。</p>
-
-            <h2>人類的宇宙探索歷史</h2>
-            <p>人類對宇宙的探索可以追溯到古代文明。古埃及人、巴比倫人和中國人都曾觀測星空，並記錄下天文現象。隨著科學技術的進步，望遠鏡的發明使得人類能夠更清晰地觀察宇宙。伽利略是第一位使用望遠鏡觀測天體的科學家，他的發現改變了我們對宇宙的認識。</p>
-
-            <p>20世紀是宇宙探索的黃金時代。1957年，蘇聯發射了人類第一顆人造衛星「史潑尼克一號」，開啟了太空時代。1969年，美國的阿波羅11號成功登月，尼爾·阿姆斯壯成為第一位踏上月球的人類。這一壯舉標誌著人類在宇宙探索道路上的一個重要里程碑。</p>
-
-            <h2>現代的宇宙探索</h2>
-            <p>現代的宇宙探索不僅限於月球。國際空間站的建成使得人類能夠長期在太空中生活和工作。火星探測器的發射使得我們對這顆紅色星球有了更深入的了解。哈勃太空望遠鏡的運行讓我們看到了宇宙的壯麗景象。</p>
-
-            <p>此外，商業太空旅行也開始起步。SpaceX、藍色起源等公司正在開發可重複使用的火箭，降低太空旅行的成本，讓普通人也有機會進入太空。</p>
-
-            <h2>未來的宇宙探索</h2>
-            <p>未來的宇宙探索將更加令人興奮。人類計劃重返月球，並在月球上建立永久基地。火星殖民計劃也在積極推進，科學家們希望能夠在火星上建立人類的第二個家園。</p>
-
-            <p>同時，對於太陽系外行星的探索也在加速進行。科學家們正在尋找適合人類居住的「第二地球」，這將是人類未來在宇宙中生存和發展的重要一步。</p>
-
-            <h2>結語</h2>
-            <p>宇宙探索是人類不懈追求的夢想。從古至今，我們一直在探索宇宙的奧秘。隨著科技的進步，我們將能夠更深入地了解宇宙，並在其中找到人類的未來。宇宙探索不僅是科學的挑戰，更是人類精神的體現。</p>
-        </article>
-    </section>
-    <footer>
-        <p>聯絡我們：info@spaceexploration.com</p>
-    </footer>
+<div class="wrap">
+  <h1>工具與頁面</h1>
+  <p class="sub">自己做的單頁工具（SPA）和文章頁面，都是直接在瀏覽器打開就能用的單一檔案。</p>
+  <input class="search" id="q" type="search" placeholder="搜尋標題、說明或標籤" aria-label="搜尋">
+  <div id="list"></div>
+  <footer>新增項目：把檔案放進 <code>apps/</code> 或 <code>pages/</code>，再在本頁的 <code>ENTRIES</code> 加一筆。</footer>
+</div>
+<script>
+{
+// One entry per item. kind: "app" for tools and SPAs, "page" for articles and static pages.
+const ENTRIES = [
+  {kind:'app',  title:'540 號旋律試聽', href:'/apps/melody540/',
+   desc:'每秒把 1–540 的號碼編成 3 個五聲音階的音，可切換同步結構、伴奏走法和色彩，邊聽邊看鋼琴捲軸。',
+   tags:['Web Audio','聲波傳輸','音樂']},
+  {kind:'page', title:'高可靠性日誌收容系統架構圖', href:'/pages/log-architecture',
+   desc:'用樹狀圖畫出日誌從收集、傳輸到存儲的系統架構。', tags:['架構圖','D3']},
+  {kind:'page', title:'關於我：韓子傑', href:'/pages/hanzijie-tech',
+   desc:'網路工程師的自我介紹：工作經驗與技能專長。', tags:['自我介紹']},
+  {kind:'page', title:'宇宙探索', href:'/pages/cosmos',
+   desc:'介紹宇宙探索的歷史與宇宙起源的文章。', tags:['文章']},
+  {kind:'page', title:'時光戀語：穿越時空的心靈邂逅', href:'/pages/love-story-time-travel',
+   desc:'穿越時空的愛情故事摘要。', tags:['故事']},
+];
+const KINDS = [
+  {kind:'app',  label:'工具與 SPA', color:'var(--app)'},
+  {kind:'page', label:'文章與頁面', color:'var(--page)'},
+];
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const list = document.getElementById('list'), q = document.getElementById('q');
+function render(){
+  const term = q.value.trim().toLowerCase();
+  const hit = e => !term || [e.title, e.desc, ...e.tags].join(' ').toLowerCase().includes(term);
+  list.innerHTML = KINDS.map(k => {
+    const items = ENTRIES.filter(e => e.kind === k.kind && hit(e));
+    const cards = items.map(e => `<a class="card" href="${esc(e.href)}" style="--k:${k.color}">
+        <span class="kind">${esc(k.label)}</span><h3>${esc(e.title)}</h3><p>${esc(e.desc)}</p>
+        <div class="tags">${e.tags.map(t => `<span>${esc(t)}</span>`).join('')}</div></a>`).join('');
+    return `<section><h2>${esc(k.label)}<small>${items.length}</small></h2>` +
+      (items.length ? `<div class="grid">${cards}</div>` : `<p class="empty">沒有符合的項目。</p>`) + `</section>`;
+  }).join('');
+}
+q.addEventListener('input', render);
+render();
+}
+</script>
 </body>
 </html>
