@@ -1,0 +1,1386 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D LUT 語意與曲線逆向工程器 (v17)</title>
+  <style>
+    :root {
+      --bg: #121417;
+      --card: #1c1f24;
+      --border: #2e333b;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #58a6ff;
+      --warn: #e3b341;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; padding: 24px; background: var(--bg); color: var(--text); }
+    .container { max-width: 1240px; margin: 0 auto; }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 10px; }
+    h1 { font-size: 1.4rem; margin: 0; }
+    .header-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 0.82rem; color: var(--muted); }
+    .header-actions select {
+      background: #252a32; color: var(--text); border: 1px solid var(--border);
+      border-radius: 6px; padding: 5px 6px; font-size: 0.82rem;
+    }
+    .btn {
+      background: rgba(88, 166, 255, 0.15);
+      color: var(--accent);
+      border: 1px solid rgba(88, 166, 255, 0.45);
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.18s;
+    }
+    .btn:hover { background: rgba(88, 166, 255, 0.28); }
+    .drop-zone {
+      border: 2px dashed var(--border);
+      border-radius: 12px;
+      padding: 28px;
+      text-align: center;
+      background: var(--card);
+      cursor: pointer;
+      transition: 0.2s;
+      margin-bottom: 20px;
+      user-select: none;
+    }
+    .drop-zone:hover { border-color: var(--accent); background: #22272e; }
+    .drag-overlay {
+      position: fixed; inset: 0; background: rgba(18, 20, 23, 0.85);
+      border: 4px dashed var(--accent); z-index: 9999;
+      display: none; align-items: center; justify-content: center;
+      font-size: 1.5rem; font-weight: bold; color: var(--accent);
+      pointer-events: none;
+    }
+    .drag-overlay.active { display: flex; }
+    .tags { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
+    .tag.bad { background: rgba(248,81,73,0.15); border-color: rgba(248,81,73,0.6); color: #ff7b72; }
+    .tag {
+      background: rgba(88, 166, 255, 0.15);
+      color: var(--accent);
+      border: 1px solid rgba(88, 166, 255, 0.4);
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+    .tag.warn { background: rgba(227, 179, 65, 0.12); color: var(--warn); border-color: rgba(227, 179, 65, 0.45); }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+    @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+    }
+    .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px; }
+    .card h2 { font-size: 0.98rem; margin: 0; color: var(--text); }
+    .controls { display: flex; gap: 12px; align-items: center; font-size: 0.82rem; color: var(--muted); flex-wrap: wrap; }
+    .controls label { display: flex; align-items: center; gap: 5px; cursor: pointer; }
+    input[type="range"] { width: 85px; accent-color: var(--accent); cursor: pointer; }
+    .switch-wrap {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: #252a32; border: 1px solid var(--border);
+      padding: 3px 8px; border-radius: 6px; color: var(--text); font-weight: 500;
+    }
+    .switch-wrap input[type="checkbox"] { accent-color: var(--accent); width: 14px; height: 14px; cursor: pointer; margin: 0; }
+    canvas { width: 100%; display: block; border-radius: 6px; }
+    .recipe-list { list-style: none; padding: 0; margin: 0; font-size: 0.88rem; line-height: 1.7; }
+    .recipe-list li { padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,0.06); display: flex; justify-content: space-between; gap: 10px; }
+    .recipe-list li:last-child { border-bottom: none; }
+    .recipe-list li.group { color: var(--text); font-weight: 600; padding-top: 10px; border-bottom-color: rgba(255,255,255,0.14); }
+    .recipe-list li.note { color: var(--warn); font-size: 0.82rem; display: block; }
+    .recipe-list li.info { color: var(--muted); font-size: 0.82rem; display: block; }
+    .badge { font-family: monospace; background: #2b313a; padding: 2px 8px; border-radius: 4px; color: #79c0ff; white-space: nowrap; }
+    .pos { color: #56d364; }
+    .neg { color: #ff7b72; }
+    .btn-sm { padding: 4px 10px; font-size: 0.8rem; }
+    .scope-row { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    @media (max-width: 700px) { .scope-row { grid-template-columns: 1fr; } }
+    .scope-cell { text-align: center; }
+    .scope-cell canvas { max-width: 340px; margin: 0 auto; background: #0d0f12; border-radius: 50%; }
+    .scope-label { font-size: 0.85rem; color: var(--muted); margin-bottom: 6px; }
+    .scope-note { font-size: 0.8rem; color: var(--muted); margin: 10px 0 0; text-align: center; white-space: pre-line; }
+    .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; vertical-align: middle; }
+    .seg button {
+      background: #252a32; color: var(--muted); border: none; border-right: 1px solid var(--border);
+      padding: 5px 10px; font-size: 0.8rem; cursor: pointer; transition: 0.15s;
+    }
+    .seg button:last-child { border-right: none; }
+    .seg button:hover { color: var(--text); }
+    .seg button.active { background: rgba(88, 166, 255, 0.22); color: var(--accent); font-weight: 600; }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .title-wrap { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+    .file-bar { display: flex; align-items: center; gap: 8px; font-size: 0.82rem; color: var(--muted); }
+    .file-bar[hidden], .drop-zone[hidden], .btn[hidden] { display: none; }
+    .method { font-size: 0.84rem; color: var(--muted); line-height: 1.7; margin: 0; padding-left: 18px; }
+  </style>
+</head>
+<body>
+<div class="drag-overlay" id="dragOverlay">放開滑鼠以載入 .cube 或照片</div>
+
+<div class="container">
+  <header>
+    <div class="title-wrap">
+      <h1>🎨 3D LUT 語意與曲線逆向工程器 (v17)</h1>
+      <div class="file-bar" id="fileBar" hidden>
+        <span id="fileBadge"></span>
+        <button class="btn btn-sm" id="exportOrig65Btn" hidden title="把原 LUT 重新取樣成 65³（不拆分，效果與原檔相同）">💾 原 LUT 轉 65³</button>
+        <button class="btn btn-sm" id="openFileBtn" title="也可以直接把 .cube 或照片拖進視窗任意處">📂 開啟其他檔案</button>
+      </div>
+    </div>
+    <div class="header-actions">
+      <label>樣條 <div class="seg" id="splineKind"><button type="button" data-v="natural" title="最平順，點靠太近時可能過衝" class="active">自然三次</button><button type="button" data-v="monotone" title="不會過衝，控制點附近較硬">單調三次</button></div>
+      </label>
+      <label>拆法 <div class="seg" id="layerOrder"><button type="button" data-v="after" title="先套曲線、再套顏色層（哪種拆法較準依 LUT 而定，請看預覽下方的離格點重建誤差）" class="active">曲線→顏色</button><button type="button" data-v="before" title="先套顏色層、再套曲線（顏色層單獨套原圖是精確的）">顏色→曲線</button><button type="button" data-v="yhold" title="顏色層保留 LUT 的色度、亮度 Y′ 維持原圖；亮度變化另成一層">Y 不變</button></div>
+      </label>
+      <label>誤差 <div class="seg" id="fitTol"><button type="button" data-v="2.6" title="2.6/255" class="active">1%</button><button type="button" data-v="1.3" title="1.3/255">0.5%</button><button type="button" data-v="5.1" title="5.1/255">2%</button></div>
+      </label>
+      <button class="btn" id="exportCurveBtn" title="匯出擬合後的三通道曲線（與左下配方完全相同）">💾 匯出曲線 1D .cube</button>
+      <button class="btn" id="exportResidualBtn">💾 匯出顏色層 3D .cube (65³)</button>
+    </div>
+  </header>
+
+  <div class="drop-zone" id="dropZone">
+    <p style="font-size: 1.05rem; margin: 0 0 6px 0;">拖曳 <strong>.cube</strong>（或測試照片）到此視窗任意處，或點擊此處選擇檔案</p>
+    <p style="color: var(--muted); font-size: 0.85rem; margin: 0;" id="fileName">目前狀態：預設線性基準 (Identity LUT 17×17×17)</p>
+    <input type="file" id="fileInput" accept=".cube,.CUBE,image/*" style="display: none;" />
+  </div>
+
+  <div class="tags" id="semanticTags"></div>
+
+  <div class="card" style="margin-bottom: 20px;">
+    <div class="card-header">
+      <h2 id="previewTitle">四段對照</h2>
+      <div class="controls">
+        <span id="reconInfo"></span>
+        <button class="btn btn-sm" id="loadImageBtn" title="也可以直接把 JPG / PNG 拖進視窗">🖼️ 載入測試照片</button>
+        <button class="btn btn-sm" id="resetImageBtn">預設圖樣</button>
+        <input type="file" id="imageInput" accept="image/*" style="display: none;" />
+      </div>
+    </div>
+    <canvas id="previewCanvas" width="1160" height="180"></canvas>
+
+    <div class="card-header" style="margin-top: 16px;">
+      <h2>向量示波器（Rec.709 Cb/Cr，點的顏色 = 像素本身顏色）</h2>
+      <div class="controls">
+        <label>放大 <div class="seg" id="scopeZoom"><button type="button" data-v="1" class="active">×1</button><button type="button" data-v="2">×2</button></div>
+        </label>
+      </div>
+    </div>
+    <div class="scope-row">
+      <div class="scope-cell"><div class="scope-label" id="scopeBeforeLabel">前（原圖）</div><canvas id="scopeBefore" width="340" height="340"></canvas></div>
+      <div class="scope-cell"><div class="scope-label" id="scopeAfterLabel">後（原始 LUT）</div><canvas id="scopeAfterCanvas" width="340" height="340"></canvas></div>
+    </div>
+    <p class="scope-note" id="scopeNote"></p>
+  </div>
+
+
+  <div class="grid">
+    <div class="card">
+      <div class="card-header">
+        <h2>1. 灰階軸 RGB 曲線（細線 = LUT 實測，粗線 = 擬合樣條，空心圓 = 控制點）</h2>
+        <span style="font-size: 0.8rem; color: var(--muted);" id="rgbPointCount"></span>
+      </div>
+      <canvas id="rgbCanvas" width="560" height="340"></canvas>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h2 id="hsvChartTitle">2. 顏色層 HSV</h2>
+        <div class="controls">
+          <label>S: <input type="range" id="inSat" min="0.05" max="1" step="0.05" value="0.6" /><span id="inSatVal">0.60</span></label>
+          <label>V: <input type="range" id="inVal" min="0.05" max="1" step="0.05" value="0.6" /><span id="inValVal">0.60</span></label>
+        </div>
+      </div>
+      <canvas id="hsvCanvas" width="560" height="340"></canvas>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <div class="card-header">
+        <h2>📋 曲線控制點配方（0–255）</h2>
+        <span style="font-size: 0.8rem; color: var(--muted);" id="curveRecipeSub"></span>
+      </div>
+      <ul class="recipe-list" id="rgbRecipeList"></ul>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <h2 id="hslRecipeTitle">🎛️ 八大色系配方</h2>
+        <span style="font-size: 0.8rem; color: var(--muted);" id="hslRecipeSub"></span>
+      </div>
+      <ul class="recipe-list" id="hslRecipeList"></ul>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><h2>ℹ️ 方法與假設</h2></div>
+    <ul class="method">
+      <li>灰階軸（R=G=B）上的變化視為逐通道曲線；其餘所有變化都歸給顏色層 LUT。這種分解不是唯一解，白平衡、分離色調也會被算進曲線。</li>
+      <li>顏色層在曲線之後：顏色層 = 原 LUT ∘ 曲線⁻¹，使用時「先曲線、後顏色層」。幾乎可完整還原，但顏色層單獨套在原圖上只是近似。</li>
+      <li>顏色層在曲線之前：顏色層 = 曲線⁻¹ ∘ 原 LUT，使用時「先顏色層、後曲線」。顏色層單獨套原圖就是精確的「只做顏色調整」，但原 LUT 輸出超出曲線範圍的顏色會被截掉。</li>
+      <li>Y 不變：顏色層 = 原 LUT 的色度（Rec.709 Cb/Cr）＋原圖的亮度 Y′；亮度層 = 原圖色度＋原 LUT 的 Y′。兩層是分開單獨使用的，不用來重建原 LUT；亮度變化是 3D 的（隨顏色而變），不能化成一條曲線。顏色層拉回原亮度、亮度層換成 LUT 亮度時都可能超出色域而截斷，截斷後的亮度／色度偏移與超出色域比例顯示在預覽下方（離格點隨機取樣）。</li>
+      <li>曲線須為逐通道 RGB 曲線（非保色相/亮度模式）。曲線平坦段（壓黑、高光裁切）的差異無法由顏色層還原，會在配方中警告。</li>
+      <li>色系配方的 H/S/V 為 HSV 量測值：S 以比例表示、V 為差值，是方向與相對大小的參考，不等於各軟體滑桿的刻度。</li>
+      <li>假設 LUT 是顯示空間（如 Rec.709/sRGB）的風格 LUT；Log 轉換等技術 LUT 的分析結果僅供參考。</li>
+    </ul>
+  </div>
+</div>
+
+<script id="core">
+'use strict';
+// ====================== 核心運算（無 DOM） ======================
+// ==================== 共用核心 v1 ====================
+// 「3D LUT 逆向工程器」與「LUT 減法器」逐字相同的區塊：.cube 讀寫、取樣、亂數、誤差統計。
+// 修改時兩個檔案要一起改（可用 diff 比對兩檔的這一段）。
+const clamp01 = v => Math.min(Math.max(v, 0), 1);
+const UNIT_DOMAIN = [[0, 0, 0], [1, 1, 1]];
+
+function createIdentityLUT(size = 17) {
+  const data = new Float32Array(size * size * size * 3);
+  let ptr = 0;
+  for (let b = 0; b < size; b++)
+    for (let g = 0; g < size; g++)
+      for (let r = 0; r < size; r++) {
+        data[ptr++] = r / (size - 1);
+        data[ptr++] = g / (size - 1);
+        data[ptr++] = b / (size - 1);
+      }
+  return { size, data, domainMin: [0, 0, 0], domainMax: [1, 1, 1], shaper: null };
+}
+
+// 支援：純 3D、純 1D、1D shaper + 3D（Resolve 格式，1D 資料在前）
+function parseCube(text) {
+  const lines = text.split(/\r?\n/);
+  let size3 = 0, size1 = 0;
+  let domainMin = null, domainMax = null, range1 = null, range3 = null;
+  const values = [];
+
+  for (const raw of lines) {
+    const line = raw.split('#')[0].trim();
+    if (!line) continue;
+    if (/^[-+.\d]/.test(line)) {
+      const parts = line.split(/\s+/);
+      if (parts.length >= 3) {
+        const r = Number(parts[0]), g = Number(parts[1]), b = Number(parts[2]);
+        if (Number.isFinite(r) && Number.isFinite(g) && Number.isFinite(b)) values.push(r, g, b);
+      }
+      continue;
+    }
+    const parts = line.split(/\s+/);
+    const key = parts[0].toUpperCase();
+    const nums = parts.slice(1).map(Number);
+    const ok = k => nums.length >= k && nums.slice(0, k).every(Number.isFinite);
+    switch (key) {
+      case 'LUT_3D_SIZE': size3 = parseInt(parts[1], 10) || 0; break;
+      case 'LUT_1D_SIZE': size1 = parseInt(parts[1], 10) || 0; break;
+      case 'DOMAIN_MIN': if (ok(3)) domainMin = nums.slice(0, 3); break;
+      case 'DOMAIN_MAX': if (ok(3)) domainMax = nums.slice(0, 3); break;
+      case 'LUT_1D_INPUT_RANGE': if (ok(2)) range1 = nums.slice(0, 2); break;
+      case 'LUT_3D_INPUT_RANGE': if (ok(2)) range3 = nums.slice(0, 2); break;
+      default: break; // TITLE 及其他關鍵字
+    }
+  }
+
+  const n = values.length / 3;
+  const rangeTo3 = r => r ? [[r[0], r[0], r[0]], [r[1], r[1], r[1]]] : null;
+  const dom = (domainMin && domainMax) ? [domainMin, domainMax] : null;
+
+  if (size3 > 1 && size1 > 1) {
+    const need = size1 + size3 ** 3;
+    if (n < need) throw new Error(`資料點不足：需要 ${need}（1D ${size1} + 3D ${size3}³），讀到 ${n}`);
+    const sr = rangeTo3(range1) || dom || UNIT_DOMAIN;
+    const dr = rangeTo3(range3) || UNIT_DOMAIN;
+    return {
+      size: size3,
+      data: new Float32Array(values.slice(size1 * 3, need * 3)),
+      domainMin: dr[0], domainMax: dr[1],
+      shaper: { size: size1, data: new Float32Array(values.slice(0, size1 * 3)), min: sr[0], max: sr[1] }
+    };
+  }
+  if (size3 > 1) {
+    const need = size3 ** 3;
+    if (n < need) throw new Error(`資料點不足：需要 ${need}（${size3}³），讀到 ${n}`);
+    const dr = dom || rangeTo3(range3) || UNIT_DOMAIN;
+    return { size: size3, data: new Float32Array(values.slice(0, need * 3)), domainMin: dr[0], domainMax: dr[1], shaper: null };
+  }
+  if (size1 > 1) {
+    if (n < size1) throw new Error(`資料點不足：需要 ${size1}（1D），讀到 ${n}`);
+    const sr = dom || rangeTo3(range1) || UNIT_DOMAIN;
+    const lut = createIdentityLUT(2); // 2³ 恆等網格在三線性內插下是精確的
+    lut.shaper = { size: size1, data: new Float32Array(values.slice(0, size1 * 3)), min: sr[0], max: sr[1] };
+    return lut;
+  }
+  throw new Error(`無法解析 .cube 檔案：找不到 LUT_3D_SIZE 或 LUT_1D_SIZE（讀到 ${n} 個數據點）`);
+}
+
+function sample1D(sh, c, v) {
+  const norm = (v - sh.min[c]) / ((sh.max[c] - sh.min[c]) || 1);
+  const p = clamp01(norm) * (sh.size - 1);
+  const i = Math.floor(p);
+  if (i >= sh.size - 1) return sh.data[(sh.size - 1) * 3 + c];
+  const f = p - i;
+  return sh.data[i * 3 + c] * (1 - f) + sh.data[(i + 1) * 3 + c] * f;
+}
+
+function sampleLUT(lut, r, g, b) {
+  if (lut.shaper) {
+    r = sample1D(lut.shaper, 0, r);
+    g = sample1D(lut.shaper, 1, g);
+    b = sample1D(lut.shaper, 2, b);
+  }
+  const { size, data, domainMin, domainMax } = lut;
+  const maxIdx = size - 1;
+  const x = clamp01((r - domainMin[0]) / ((domainMax[0] - domainMin[0]) || 1)) * maxIdx;
+  const y = clamp01((g - domainMin[1]) / ((domainMax[1] - domainMin[1]) || 1)) * maxIdx;
+  const z = clamp01((b - domainMin[2]) / ((domainMax[2] - domainMin[2]) || 1)) * maxIdx;
+  const x0 = Math.min(Math.floor(x), maxIdx), x1 = Math.min(x0 + 1, maxIdx);
+  const y0 = Math.min(Math.floor(y), maxIdx), y1 = Math.min(y0 + 1, maxIdx);
+  const z0 = Math.min(Math.floor(z), maxIdx), z1 = Math.min(z0 + 1, maxIdx);
+  const dx = x - x0, dy = y - y0, dz = z - z0;
+  const idx = (ix, iy, iz) => ((iz * size + iy) * size + ix) * 3;
+  const i000 = idx(x0, y0, z0), i100 = idx(x1, y0, z0), i010 = idx(x0, y1, z0), i110 = idx(x1, y1, z0);
+  const i001 = idx(x0, y0, z1), i101 = idx(x1, y0, z1), i011 = idx(x0, y1, z1), i111 = idx(x1, y1, z1);
+  const res = [0, 0, 0];
+  for (let i = 0; i < 3; i++) {
+    const c00 = data[i000 + i] * (1 - dx) + data[i100 + i] * dx;
+    const c01 = data[i001 + i] * (1 - dx) + data[i101 + i] * dx;
+    const c10 = data[i010 + i] * (1 - dx) + data[i110 + i] * dx;
+    const c11 = data[i011 + i] * (1 - dx) + data[i111 + i] * dx;
+    const c0 = c00 * (1 - dy) + c10 * dy;
+    const c1 = c01 * (1 - dy) + c11 * dy;
+    res[i] = c0 * (1 - dz) + c1 * dz;
+  }
+  return res;
+}
+
+// LUT 的輸入範圍（第一段：shaper 或 3D 的 DOMAIN）
+function inputRange(lut) {
+  return lut.shaper ? { min: lut.shaper.min, max: lut.shaper.max } : { min: lut.domainMin, max: lut.domainMax };
+}
+function isNonUnitInput(lut) {
+  const { min, max } = inputRange(lut);
+  return !!lut.shaper || min.some(v => Math.abs(v) > 1e-6) || max.some(v => Math.abs(v - 1) > 1e-6);
+}
+// 0–1 正規化座標 → 實際輸入值；以正規化座標取樣（自動對應到 DOMAIN／shaper 範圍）
+function denorm(lut, x) {
+  const { min, max } = inputRange(lut);
+  return [min[0] + x[0] * (max[0] - min[0]), min[1] + x[1] * (max[1] - min[1]), min[2] + x[2] * (max[2] - min[2])];
+}
+function sampleNorm(lut, r, g, b) { return sampleLUT(lut, ...denorm(lut, [r, g, b])); }
+
+function hsvToRgb(h, s, v) {
+  const f = (n, k = (n + h * 6) % 6) => v - v * s * Math.max(Math.min(k, 4 - k, 1), 0);
+  return [f(5), f(3), f(1)];
+}
+// 固定種子的線性同餘亂數（Numerical Recipes 常數），回傳 [0,1)；結果可重現
+const lcg = seed => { let s = seed >>> 0; return () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296; };
+// 誤差統計（單位 /255）：平均、p95、p99、最大、> thr 色階的比例（百分位取 nearest-rank）
+function errStats(errs, thr = 2) {
+  const n = errs.length;
+  if (!n) return { n: 0, mean: 0, p95: 0, p99: 0, max: 0, over: 0 };
+  const a = Float64Array.from(errs).sort();
+  let sum = 0, over = 0;
+  for (let i = 0; i < n; i++) { sum += a[i]; if (a[i] > thr) over++; }
+  const q = p => a[Math.min(n - 1, Math.max(0, Math.ceil(p * n) - 1))];
+  return { n, mean: sum / n, p95: q(0.95), p99: q(0.99), max: a[n - 1], over: over / n };
+}
+// 3D LUT → .cube 文字（輸入域不是 0–1 時寫入 DOMAIN_MIN/MAX；shaper 不寫，呼叫端應先烘進 3D）
+function cubeText(L, title) {
+  const n = L.size, d = L.data, f6 = v => v.toFixed(6), lines = [`TITLE "${title}"`, `LUT_3D_SIZE ${n}`];
+  const unit = L.domainMin.every(v => Math.abs(v) < 1e-9) && L.domainMax.every(v => Math.abs(v - 1) < 1e-9);
+  if (!unit) lines.push(`DOMAIN_MIN ${L.domainMin.map(f6).join(' ')}`, `DOMAIN_MAX ${L.domainMax.map(f6).join(' ')}`);
+  for (let i = 0; i < n * n * n; i++) lines.push(`${f6(d[i * 3])} ${f6(d[i * 3 + 1])} ${f6(d[i * 3 + 2])}`);
+  return lines.join('\n') + '\n';
+}
+// ==================== 共用核心結束 ====================
+function rgbToHsv(r, g, b) {
+  r = clamp01(r); g = clamp01(g); b = clamp01(b);
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+  let h = 0;
+  const s = max === 0 ? 0 : d / max, v = max;
+  if (d > 0) {
+    if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
+    else if (max === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+    h /= 6;
+  }
+  return [h, s, v];
+}
+const hueDiff = (a, b) => ((a - b + 0.5) % 1 + 1) % 1 - 0.5;
+
+// ---------- 樣條 ----------
+function naturalSpline(xs, ys) {
+  const n = xs.length;
+  const h = [];
+  for (let i = 0; i < n - 1; i++) h[i] = xs[i + 1] - xs[i];
+  const M = new Array(n).fill(0);
+  if (n > 2) {
+    const m = n - 2, a = [], b = [], c = [], d = [];
+    for (let i = 1; i <= m; i++) {
+      a.push(h[i - 1]); b.push(2 * (h[i - 1] + h[i])); c.push(h[i]);
+      d.push(6 * ((ys[i + 1] - ys[i]) / h[i] - (ys[i] - ys[i - 1]) / h[i - 1]));
+    }
+    for (let i = 1; i < m; i++) { // Thomas 演算法
+      const w = a[i] / b[i - 1];
+      b[i] -= w * c[i - 1];
+      d[i] -= w * d[i - 1];
+    }
+    const sol = new Array(m);
+    sol[m - 1] = d[m - 1] / b[m - 1];
+    for (let i = m - 2; i >= 0; i--) sol[i] = (d[i] - c[i] * sol[i + 1]) / b[i];
+    for (let i = 0; i < m; i++) M[i + 1] = sol[i];
+  }
+  return x => {
+    let k = 0;
+    while (k < n - 2 && x > xs[k + 1]) k++;
+    const hk = h[k], A = xs[k + 1] - x, B = x - xs[k];
+    return M[k] * A * A * A / (6 * hk) + M[k + 1] * B * B * B / (6 * hk)
+      + (ys[k] / hk - M[k] * hk / 6) * A + (ys[k + 1] / hk - M[k + 1] * hk / 6) * B;
+  };
+}
+function monotoneSpline(xs, ys) { // Fritsch–Carlson
+  const n = xs.length, h = [], d = [], m = new Array(n);
+  for (let i = 0; i < n - 1; i++) { h[i] = xs[i + 1] - xs[i]; d[i] = (ys[i + 1] - ys[i]) / h[i]; }
+  m[0] = d[0]; m[n - 1] = d[n - 2];
+  for (let i = 1; i < n - 1; i++) m[i] = d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) / 2;
+  for (let i = 0; i < n - 1; i++) {
+    if (d[i] === 0) { m[i] = 0; m[i + 1] = 0; continue; }
+    const a = m[i] / d[i], b = m[i + 1] / d[i], s = a * a + b * b;
+    if (s > 9) { const t = 3 / Math.sqrt(s); m[i] = t * a * d[i]; m[i + 1] = t * b * d[i]; }
+  }
+  return x => {
+    let k = 0;
+    while (k < n - 2 && x > xs[k + 1]) k++;
+    const t = (x - xs[k]) / h[k], t2 = t * t, t3 = t2 * t;
+    return (2 * t3 - 3 * t2 + 1) * ys[k] + (t3 - 2 * t2 + t) * h[k] * m[k]
+      + (-2 * t3 + 3 * t2) * ys[k + 1] + (t3 - t2) * h[k] * m[k + 1];
+  };
+}
+// 修圖軟體曲線：控制點範圍外保持端點值，輸出截在 0–1
+function makeCurve(points, kind) {
+  const xs = points.map(p => p[0]), ys = points.map(p => p[1]);
+  const x0 = xs[0], xn = xs[xs.length - 1];
+  const f = points.length === 2
+    ? (x => ys[0] + (ys[1] - ys[0]) * (x - x0) / ((xn - x0) || 1))
+    : (kind === 'monotone' ? monotoneSpline(xs, ys) : naturalSpline(xs, ys));
+  return x => clamp01(f(Math.min(Math.max(x, x0), xn)));
+}
+
+// 貪婪加點擬合：控制點量化到 0–255 整數，以「輸出值」最大誤差判定
+function fitChannel(samples, kind, tol, maxPts = 14) {
+  const N = samples.length; // 256，第 k 點 = 輸入 k/255
+  const target = samples.map(clamp01);
+  const q = v => Math.round(v * 255) / 255;
+  const MIN_GAP = 4; // 控制點最小間距（0–255 單位）
+  let idxs = [0, N - 1];
+  let best = null;
+  for (let iter = 0; iter < 64; iter++) {
+    const points = idxs.map(i => [i / 255, q(target[i])]);
+    const curve = makeCurve(points, kind);
+    const errs = target.map((y, i) => Math.abs(curve(i / 255) - y));
+    const maxErr = Math.max(...errs);
+    if (!best || maxErr < best.maxErr - 1e-9) best = { points, curve, maxErr };
+    if (maxErr <= tol || idxs.length >= maxPts) break;
+    const order = errs.map((e, i) => [e, i]).sort((a, b) => b[0] - a[0]);
+    let pick = -1;
+    for (const [e, i] of order) {
+      if (e <= tol) break;
+      if (idxs.every(j => Math.abs(j - i) >= MIN_GAP)) { pick = i; break; }
+    }
+    if (pick < 0) break;
+    idxs = [...idxs, pick].sort((a, b) => a - b);
+  }
+  return best;
+}
+
+function buildInverse(curve) {
+  const N = 4096, ys = new Float64Array(N + 1);
+  let m = -Infinity;
+  for (let i = 0; i <= N; i++) { m = Math.max(m, curve(i / N)); ys[i] = m; } // 單調包絡
+  const inv = y => {
+    if (y <= ys[0]) return 0;
+    y = Math.min(y, ys[N]);
+    let lo = 1, hi = N;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (ys[mid] >= y) hi = mid; else lo = mid + 1; }
+    const y0 = ys[lo - 1], y1 = ys[lo];
+    const f = y1 - y0 > 1e-12 ? (y - y0) / (y1 - y0) : 1;
+    return (lo - 1 + f) / N;
+  };
+  return { inv, yMin: ys[0], yMax: ys[N] };
+}
+
+// 找出斜率過低（資訊被壓縮）或反折的區段
+function findFlatRanges(curve, slopeMin = 0.08) {
+  const step = 1 / 128, ranges = [];
+  let start = null;
+  for (let x = 0; x < 1 - 1e-9; x += step) {
+    const s = (curve(Math.min(x + step, 1)) - curve(x)) / step;
+    if (s < slopeMin) { if (start === null) start = x; }
+    else if (start !== null) { ranges.push([start, x]); start = null; }
+  }
+  if (start !== null) ranges.push([start, 1]);
+  return ranges.filter(([a, b]) => b - a >= 0.02);
+}
+
+function buildCurveModel(lut, { kind = 'natural', tol = 2.55 / 255, maxPts = 14 } = {}) {
+  const N = 256, raw = [[], [], []];
+  for (let k = 0; k < N; k++) {
+    const t = k / 255;
+    const o = sampleNorm(lut, t, t, t);
+    raw[0].push(o[0]); raw[1].push(o[1]); raw[2].push(o[2]);
+  }
+  let maxDiff = 0;
+  for (let k = 0; k < N; k++) {
+    maxDiff = Math.max(maxDiff, Math.abs(raw[0][k] - raw[1][k]), Math.abs(raw[1][k] - raw[2][k]), Math.abs(raw[0][k] - raw[2][k]));
+  }
+  const master = maxDiff < 1.5 / 255;
+  let fits;
+  if (master) {
+    const mean = raw[0].map((v, k) => (v + raw[1][k] + raw[2][k]) / 3);
+    const f = fitChannel(mean, kind, tol, maxPts);
+    fits = [f, f, f];
+  } else {
+    fits = raw.map(ch => fitChannel(ch, kind, tol, maxPts));
+  }
+  const curves = fits.map(f => f.curve);
+  const inverses = curves.map(buildInverse);
+  const flats = curves.map(c => findFlatRanges(c));
+  const apply = (r, g, b) => [curves[0](r), curves[1](g), curves[2](b)];
+  return { raw, master, maxDiff, fits, curves, inverses, flats, apply, kind, tol };
+}
+
+// 殘差 H = LUT ∘ C⁻¹：輸入為「曲線之後」的顏色
+function makeResidual(lut, model) {
+  const tol = 0.5 / 255;
+  const inv = model.inverses;
+  const H = (r, g, b) => sampleNorm(lut, inv[0].inv(r), inv[1].inv(g), inv[2].inv(b));
+  const valid = (r, g, b) => [r, g, b].every((v, c) => v >= inv[c].yMin - tol && v <= inv[c].yMax + tol);
+  return { H, valid };
+}
+
+function bakeLUT(fn, size = 65) {
+  const data = new Float32Array(size * size * size * 3);
+  let p = 0;
+  for (let b = 0; b < size; b++)
+    for (let g = 0; g < size; g++)
+      for (let r = 0; r < size; r++) {
+        const o = fn(r / (size - 1), g / (size - 1), b / (size - 1));
+        data[p++] = o[0]; data[p++] = o[1]; data[p++] = o[2];
+      }
+  return { size, data, domainMin: [0, 0, 0], domainMax: [1, 1, 1], shaper: null };
+}
+
+// 顏色層（曲線之前）G = C⁻¹ ∘ LUT：直接作用在原圖，之後再接曲線
+function makePreColor(lut, model) {
+  const inv = model.inverses;
+  const H = (r, g, b) => {
+    const o = sampleNorm(lut, r, g, b);
+    return [inv[0].inv(o[0]), inv[1].inv(o[1]), inv[2].inv(o[2])];
+  };
+  return { H, valid: null };
+}
+
+// ---------- Y 不變拆法（Rec.709 Y′CbCr） ----------
+const lumaY = (r, g, b) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+function fromYCbCr(y, cb, cr) {
+  const r = y + 1.5748 * cr, b = y + 1.8556 * cb;
+  return [r, (y - 0.2126 * r - 0.0722 * b) / 0.7152, b];
+}
+// Rec.709 色差（以 gamma 編碼值計算，與一般剪輯軟體的向量示波器相同）
+function cbcrOf(r, g, b) {
+  const y = lumaY(r, g, b);
+  return [(b - y) / 1.8556, (r - y) / 1.5748];
+}
+// 顏色層：LUT 輸出的色度 + 原圖的 Y′；亮度層：原圖的色度 + LUT 輸出的 Y′
+function makeYHold(lut) {
+  const H = (r, g, b) => {
+    const o = sampleNorm(lut, r, g, b).map(clamp01);
+    return fromYCbCr(lumaY(r, g, b), ...cbcrOf(...o));
+  };
+  const L = (r, g, b) => {
+    const o = sampleNorm(lut, r, g, b).map(clamp01);
+    return fromYCbCr(lumaY(...o), ...cbcrOf(r, g, b));
+  };
+  return { H, L, valid: null };
+}
+// ---------- 驗證取樣（離格點隨機取樣） ----------
+// 規則格點（17³/33³）會與 65³ LUT 節點重合，量不到節點之間的內插誤差，
+// 因此一律改用固定種子的 LCG 在 [0,1]³ 均勻隨機取樣（結果可重現）。
+const VERIFY_SAMPLES = 20000;
+const _rndCache = {};
+function randomPoints(n = VERIFY_SAMPLES, seed = 0x2545F491) {
+  const key = n + ':' + seed;
+  if (_rndCache[key]) return _rndCache[key];
+  const rnd = lcg(seed), pts = new Float64Array(n * 3);
+  for (let i = 0; i < n * 3; i++) pts[i] = rnd();
+  return (_rndCache[key] = pts);
+}
+const outOfUnit = (o, tol = 1 / 255) => o[0] < -tol || o[0] > 1 + tol || o[1] < -tol || o[1] > 1 + tol || o[2] < -tol || o[2] > 1 + tol;
+
+// 曲線之前模式：原 LUT 輸出超出曲線可產生範圍的比例（這些顏色會被截掉；離格點隨機取樣）
+function clipFraction(lut, model, n = VERIFY_SAMPLES) {
+  const tol = 1 / 255, inv = model.inverses, pts = randomPoints(n);
+  let out = 0;
+  for (let i = 0; i < n; i++) {
+    const o = sampleNorm(lut, pts[i * 3], pts[i * 3 + 1], pts[i * 3 + 2]);
+    if (o.some((v, c) => v < inv[c].yMin - tol || v > inv[c].yMax + tol)) out++;
+  }
+  return out / n;
+}
+
+// 驗證：原 LUT vs 重建結果（離格點隨機取樣），單位 /255，每點取 RGB 三通道最大差
+// order = 'after'：曲線 → 顏色層；'before'：顏色層 → 曲線
+// order = 'yhold'：兩層本來就分開單獨使用，不做「重建 L」（那會用到 L 本身，是循環驗證），
+//   改量各層是否守住自己的承諾：
+//   顏色層 K：|Y′(K(x)) − Y′(x)|（K 截到 0–1 後），以及 K 超出 0–1 的比例
+//   亮度層 M：|CbCr(M(x)) − CbCr(x)| 與 |Y′(M(x)) − Y′(L(x))|（截到 0–1 後）
+// lumLUT：yhold 時亮度層烘焙後的 LUT（未給則直接用解析式 makeYHold(lut).L）
+function reconstructionError(lut, model, resLUT, order = 'after', n = VERIFY_SAMPLES, lumLUT = null) {
+  const pts = randomPoints(n);
+  if (order === 'yhold') {
+    const lumFn = lumLUT ? ((r, g, b) => sampleLUT(lumLUT, r, g, b)) : makeYHold(lut).L;
+    const kY = new Float64Array(n), mC = new Float64Array(n), mY = new Float64Array(n);
+    let gamut = 0;
+    for (let i = 0; i < n; i++) {
+      const r = pts[i * 3], g = pts[i * 3 + 1], b = pts[i * 3 + 2];
+      const kRaw = sampleLUT(resLUT, r, g, b);
+      if (outOfUnit(kRaw)) gamut++;
+      const k = kRaw.map(clamp01);
+      kY[i] = Math.abs(lumaY(...k) - lumaY(r, g, b)) * 255;
+      const m = lumFn(r, g, b).map(clamp01);
+      const cm = cbcrOf(...m), cx = cbcrOf(r, g, b);
+      mC[i] = Math.max(Math.abs(cm[0] - cx[0]), Math.abs(cm[1] - cx[1])) * 255;
+      const ref = sampleNorm(lut, r, g, b).map(clamp01);
+      mY[i] = Math.abs(lumaY(...m) - lumaY(...ref)) * 255;
+    }
+    const colorY = errStats(kY), lumaC = errStats(mC), lumaYs = errStats(mY);
+    return { order, n, colorY, gamut: gamut / n, lumaC, lumaY: lumaYs, mean: colorY.mean, p95: colorY.p95, p99: colorY.p99, max: colorY.max, over: colorY.over };
+  }
+  const errs = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = [pts[i * 3], pts[i * 3 + 1], pts[i * 3 + 2]];
+    const ref = sampleNorm(lut, ...x).map(clamp01);
+    let out = order === 'after' ? sampleLUT(resLUT, ...model.apply(...x)) : model.apply(...sampleLUT(resLUT, ...x));
+    out = out.map(clamp01);
+    errs[i] = Math.max(Math.abs(ref[0] - out[0]), Math.abs(ref[1] - out[1]), Math.abs(ref[2] - out[2])) * 255;
+  }
+  return Object.assign({ order }, errStats(errs));
+}
+
+// ---------- 色彩分析 ----------
+function analyzeColor(transform, valid, h, s, v) {
+  const rgb = hsvToRgb(h, s, v);
+  if (valid && !valid(...rgb)) return null;
+  const [oh, os, ov] = rgbToHsv(...transform(...rgb));
+  return {
+    os, ov,
+    dH: (s > 0.03 && v > 0.03 && os > 0.03 && ov > 0.03) ? hueDiff(oh, h) * 360 : null,
+    sRatio: s > 0.03 ? os / s : null,
+    dV: ov - v
+  };
+}
+
+const RECIPE_SV = [0.35, 0.55, 0.75];
+// 色系配方：色相 ±12°、S/V 各三層，加權平均並計算離散度
+function bandRecipe(transform, valid, deg) {
+  const offs = [-12, -6, 0, 6, 12], wts = [1, 2, 3, 2, 1];
+  const acc = { dH: [0, 0], s: [0, 0], v: [0, 0] };
+  const rng = { dH: [Infinity, -Infinity], s: [Infinity, -Infinity], v: [Infinity, -Infinity] };
+  const add = (key, val, w) => {
+    acc[key][0] += val * w; acc[key][1] += w;
+    rng[key][0] = Math.min(rng[key][0], val); rng[key][1] = Math.max(rng[key][1], val);
+  };
+  offs.forEach((o, i) => {
+    const h = (((deg + o) % 360) + 360) % 360 / 360;
+    for (const s of RECIPE_SV) for (const v of RECIPE_SV) {
+      const a = analyzeColor(transform, valid, h, s, v);
+      if (!a) continue;
+      if (a.dH !== null) add('dH', a.dH, wts[i]);
+      if (a.sRatio !== null) add('s', a.sRatio, wts[i]);
+      add('v', a.dV, wts[i]);
+    }
+  });
+  const mean = k => acc[k][1] ? acc[k][0] / acc[k][1] : null;
+  const spread = k => acc[k][1] ? rng[k][1] - rng[k][0] : 0;
+  return {
+    dH: mean('dH'), sRatio: mean('s'), dV: mean('v'),
+    spread: { dH: spread('dH'), s: spread('s'), v: spread('v') },
+    n: acc.v[1]
+  };
+}
+// 整體飽和度：各色相平均後取中位數，避免單一色系的大幅調整把整體值帶偏
+function globalSaturation(transform, valid) {
+  const perHue = [];
+  for (let d = 0; d < 360; d += 10) {
+    let sum = 0, cnt = 0;
+    for (const s of RECIPE_SV) for (const v of RECIPE_SV) {
+      const a = analyzeColor(transform, valid, d / 360, s, v);
+      if (a && a.sRatio !== null) { sum += a.sRatio; cnt++; }
+    }
+    if (cnt) perHue.push(sum / cnt);
+  }
+  if (!perHue.length) return 1;
+  perHue.sort((a, b) => a - b);
+  const mid = perHue.length >> 1;
+  return perHue.length % 2 ? perHue[mid] : (perHue[mid - 1] + perHue[mid]) / 2;
+}
+
+function computeTags(lut, model, res) {
+  const tags = [];
+  const at = (ch, t) => model.raw[ch][Math.round(t * 255)];
+  const blackAvg = (at(0, 0) + at(1, 0) + at(2, 0)) / 3;
+  const whiteAvg = (at(0, 1) + at(1, 1) + at(2, 1)) / 3;
+  if (blackAvg > 0.035) tags.push('🎞️ 日系底片 / 霧面褪色感 (黑位抬高)');
+  if (whiteAvg < 0.94) tags.push('☁️ 高光柔和壓縮');
+  if (at(0, 0.5) > at(2, 0.5) + 0.03) tags.push('☀️ 中間調偏暖');
+  else if (at(2, 0.5) > at(0, 0.5) + 0.03) tags.push('❄️ 中間調偏冷');
+  if (at(2, 0.2) > at(0, 0.2) + 0.02 && at(0, 0.8) > at(2, 0.8) + 0.02) {
+    tags.push('🎬 青橙分離色調 (暗部冷、亮部暖)');
+  }
+  // 以下用殘差（曲線之後的獨立色彩調整）判定
+  const skin = analyzeColor(res.H, res.valid, 25 / 360, 0.6, 0.7);
+  if (skin && skin.sRatio !== null && skin.sRatio < 0.9 && skin.dV > 0.02) {
+    tags.push('👩 膚色獨立減飽和提亮 (冷白皮傾向)');
+  }
+  const green = analyzeColor(res.H, res.valid, 120 / 360, 0.7, 0.6);
+  const orange = analyzeColor(res.H, res.valid, 30 / 360, 0.7, 0.6);
+  if (green && orange && green.sRatio !== null && orange.sRatio !== null && green.sRatio < 0.6 && orange.sRatio > 0.85) {
+    tags.push('🖤 黑金風格傾向 (保留暖橘、獨立抽乾綠色)');
+  }
+  return tags;
+}
+</script>
+
+<script>
+'use strict';
+// ====================== 介面 ======================
+const state = { view: null, order: 'after', clip: 0, lut: null, fileName: 'Identity', model: null, res: null, resLUT: null, lumLUT: null, recon: null };
+const $ = id => document.getElementById(id);
+const toRGBStr = ([r, g, b]) => `rgb(${Math.round(clamp01(r) * 255)}, ${Math.round(clamp01(g) * 255)}, ${Math.round(clamp01(b) * 255)})`;
+const CH_COLORS = ['#ff5555', '#50fa7b', '#58a6ff'];
+const pct = v => `${(v * 100).toFixed(0)}%`;
+
+function loadLUT(lut, fileName, label) {
+  state.lut = lut;
+  state.fileName = fileName;
+  $('fileName').textContent = label;
+  // 載入檔案後收起拖曳區，改由標題旁的按鈕開檔（拖曳到視窗任意處仍可用）
+  const loaded = fileName !== 'Identity';
+  $('dropZone').hidden = loaded;
+  $('fileBar').hidden = !loaded;
+  $('fileBadge').textContent = label.replace(/^已載入：/, '');
+  // 原檔不是 65³（或含 1D shaper / 純 1D）時，提供重新取樣成 65³ 的匯出
+  $('exportOrig65Btn').hidden = !loaded || (lut.size === 65 && !lut.shaper);
+  rebuildModel();
+}
+
+function rebuildModel() {
+  const kind = $('splineKind').value;
+  const tol = parseFloat($('fitTol').value) / 255;
+  state.model = buildCurveModel(state.lut, { kind, tol });
+  state.order = $('layerOrder').value;
+  state.res = state.order === 'after' ? makeResidual(state.lut, state.model)
+    : state.order === 'before' ? makePreColor(state.lut, state.model)
+    : makeYHold(state.lut);
+  state.resLUT = bakeLUT(state.res.H, 65);
+  state.lumLUT = state.order === 'yhold' ? bakeLUT(state.res.L, 65) : null;
+  state.recon = reconstructionError(state.lut, state.model, state.resLUT, state.order, VERIFY_SAMPLES, state.lumLUT);
+  // 「曲線→顏色」拆法的重建誤差：用來判斷這個 LUT 能不能被「曲線＋顏色層」描述（Log LUT 通常不行）
+  const key = `${state.fileName}|${kind}|${tol}`;
+  if (state.order === 'after') state.afterRecon = { key, r: state.recon };
+  else if (!state.afterRecon || state.afterRecon.key !== key) {
+    state.afterRecon = { key, r: reconstructionError(state.lut, state.model, bakeLUT(makeResidual(state.lut, state.model).H, 33), 'after', 8000) };
+  }
+  state.clip = state.order === 'before' ? clipFraction(state.lut, state.model)
+    : state.order === 'yhold' ? state.recon.gamut : 0;
+  updateOrderLabels();
+  drawRGBChart();
+  renderCurveRecipe();
+  renderTags();
+  renderPreview();
+  renderHSV();
+}
+
+// 依顏色層位置更新各處文字
+function updateOrderLabels() {
+  const o = state.order, Y = o === 'yhold';
+  const t = {
+    after: { btn: '💾 匯出顏色層（曲線之後）3D .cube (65³)', tip: '使用順序：先套曲線 1D，再套此顏色層', title: '四段對照（原圖 / 僅曲線 / 僅顏色層 / 原始 LUT）', resid: '僅顏色層（套原圖為近似）', recon: '曲線→顏色層' },
+    before: { btn: '💾 匯出顏色層（曲線之前）3D .cube (65³)', tip: '使用順序：先套此顏色層，再套曲線 1D', title: '四段對照（原圖 / 僅曲線 / 僅顏色層 / 原始 LUT）', resid: '僅顏色層（精確）', recon: '顏色層→曲線' },
+    yhold: { btn: '💾 匯出顏色層（Y 不變）3D .cube (65³)', tip: '只改色度、亮度 Y′ 維持原圖，可單獨使用', title: '四段對照（原圖 / 僅亮度 / Y 不變 / 原始 LUT）', resid: '僅顏色層（Y 不變）', recon: '兩層分開使用（不重建原 LUT）' }
+  }[o];
+  $('exportResidualBtn').textContent = t.btn;
+  $('exportResidualBtn').title = t.tip;
+  $('exportCurveBtn').textContent = Y ? '💾 匯出亮度層 3D .cube (65³)' : '💾 匯出曲線 1D .cube';
+  $('exportCurveBtn').title = Y ? '只改亮度 Y′、色度維持原圖，可單獨使用' : '擬合後的三通道曲線（與配方完全相同）';
+  $('previewTitle').textContent = t.title;
+}
+
+// ---------- 1. RGB 曲線圖 ----------
+function drawRGBChart() {
+  const m = state.model;
+  const canvas = $('rgbCanvas'), ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  const pad = { l: 42, r: 16, t: 18, b: 32 };
+  const gw = W - pad.l - pad.r, gh = H - pad.t - pad.b;
+  const px = x => pad.l + x * gw, py = y => pad.t + gh - clamp01(y) * gh;
+
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#16191d';
+  ctx.fillRect(pad.l, pad.t, gw, gh);
+  ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+  ctx.lineWidth = 1;
+  ctx.fillStyle = '#8b949e';
+  ctx.font = '11px monospace';
+  for (let i = 0; i <= 4; i++) {
+    const f = i / 4;
+    ctx.beginPath(); ctx.moveTo(px(f), pad.t); ctx.lineTo(px(f), pad.t + gh); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(pad.l, py(f)); ctx.lineTo(pad.l + gw, py(f)); ctx.stroke();
+    ctx.fillText(String(Math.round(f * 255)), pad.l - 30, py(f) + 4);
+    ctx.fillText(String(Math.round(f * 255)), px(f) - 10, pad.t + gh + 16);
+  }
+  ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath(); ctx.moveTo(px(0), py(0)); ctx.lineTo(px(1), py(1)); ctx.stroke();
+  ctx.setLineDash([]);
+
+  const drawPoly = (fn, color, width, alpha) => {
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = color; ctx.lineWidth = width;
+    ctx.beginPath();
+    for (let k = 0; k <= 255; k++) {
+      const x = k / 255, y = fn(k);
+      if (k === 0) ctx.moveTo(px(x), py(y)); else ctx.lineTo(px(x), py(y));
+    }
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  };
+  const drawPts = (pts, color) => {
+    ctx.fillStyle = '#16191d'; ctx.strokeStyle = color; ctx.lineWidth = 2;
+    pts.forEach(([x, y]) => { ctx.beginPath(); ctx.arc(px(x), py(y), 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); });
+  };
+
+  for (let c = 0; c < 3; c++) drawPoly(k => m.raw[c][k], CH_COLORS[c], 1.2, 0.45);
+  if (m.master) {
+    drawPoly(k => m.curves[0](k / 255), '#e6edf3', 2, 1);
+    drawPts(m.fits[0].points, '#e6edf3');
+  } else {
+    for (let c = 0; c < 3; c++) drawPoly(k => m.curves[c](k / 255), CH_COLORS[c], 2, 1);
+    for (let c = 0; c < 3; c++) drawPts(m.fits[c].points, CH_COLORS[c]);
+  }
+  $('rgbPointCount').textContent = m.master
+    ? `主曲線 ${m.fits[0].points.length} 點`
+    : `R ${m.fits[0].points.length} / G ${m.fits[1].points.length} / B ${m.fits[2].points.length} 點`;
+}
+
+// ---------- 曲線配方 ----------
+function renderCurveRecipe() {
+  const m = state.model;
+  const tol255 = m.tol * 255;
+  $('curveRecipeSub').textContent = `${m.kind === 'monotone' ? '單調' : '自然'}三次樣條 · 目標誤差 ≤ ${tol255.toFixed(1)}/255`;
+  const items = [];
+  if (isNonUnitInput(state.lut)) {
+    items.push('<li class="note">⚠ 此 LUT 的輸入域不是 0–1 或含 1D shaper：已依 DOMAIN 正規化，但很可能是 Log/技術 LUT，曲線配方的意義有限。</li>');
+  }
+  if (!m.master) {
+    items.push('<li class="info">三通道的灰階曲線不同，請分別輸入到 R / G / B 通道曲線，主 RGB 曲線保持直線。</li>');
+  }
+  const groups = m.master ? [['RGB 主曲線', 0]] : [['紅 (Red)', 0], ['綠 (Green)', 1], ['藍 (Blue)', 2]];
+  for (const [name, c] of groups) {
+    const f = m.fits[c];
+    const err = f.maxErr * 255;
+    items.push(`<li class="group"><span style="color:${m.master ? '#e6edf3' : CH_COLORS[c]}">${name}</span><span class="badge">${f.points.length} 點 · 最大誤差 ${err.toFixed(1)}/255</span></li>`);
+    f.points.forEach(([x, y], idx) => {
+      const xi = Math.round(x * 255), yi = Math.round(y * 255), diff = yi - xi;
+      const cls = diff > 0 ? 'pos' : (diff < 0 ? 'neg' : '');
+      const label = idx === 0 ? '黑位' : (idx === f.points.length - 1 ? '白位' : `點 ${idx}`);
+      items.push(`<li><span>${label}　輸入 ${xi}</span><span class="badge ${cls}">輸出 ${yi} (${diff > 0 ? '+' : ''}${diff})</span></li>`);
+    });
+    if (f.maxErr > m.tol + 1e-9) {
+      items.push(`<li class="note">⚠ 在點數上限內未達目標誤差，可放寬容忍或改用另一種樣條。</li>`);
+    }
+    m.flats[c].forEach(([a, b]) => {
+      items.push(`<li class="note">⚠ 輸入 ${Math.round(a * 255)}–${Math.round(b * 255)} 近乎平坦：不同輸入被壓成接近的輸出，顏色層在此段無法完全還原。</li>`);
+    });
+  }
+  items.push({
+    after: '<li class="info">曲線 1D .cube 與此配方使用同一條擬合曲線；「先曲線 → 再顏色層 3D」可近似重建原 LUT（實際誤差見預覽下方的離格點驗證）。</li>',
+    before: '<li class="info">曲線 1D .cube 與此配方使用同一條擬合曲線；「先顏色層 3D → 再曲線」可近似重建原 LUT（實際誤差見預覽下方的離格點驗證）。</li>',
+    yhold: '<li class="note">Y 不變模式不使用這條曲線：亮度變化 ΔY′ 會隨顏色而變（3D），已另外匯出成「亮度層」。此曲線僅作灰階上的參考。</li>'
+  }[state.order]);
+  $('rgbRecipeList').innerHTML = items.join('');
+}
+
+function renderTags() {
+  const tags = computeTags(state.lut, state.model, state.res).map(t => `<span class="tag">${t}</span>`);
+  if (isNonUnitInput(state.lut)) tags.push('<span class="tag warn">⚠ 輸入域非 0–1 / 含 shaper：可能是 Log 或技術 LUT</span>');
+  const ar = state.afterRecon && state.afterRecon.r;
+  const poor = ar && (ar.mean > 1 || ar.p95 > 5);
+  if (poor) tags.unshift(`<span class="tag bad">⛔ 拆解不準（重建平均 ${ar.mean.toFixed(1)}、p95 ${ar.p95.toFixed(1)} 色階）：這可能是 Log 風格 LUT，請先用 LUT 減法器扣掉轉換，再把結果丟進來</span>`);
+  else if (tags.length === 0) tags.push('<span class="tag">✅ 標準自然還原色調 (或純曲線調色)</span>');
+  $('semanticTags').innerHTML = tags.join('');
+}
+
+// ---------- 2. HSV 圖與色系配方 ----------
+function currentTransform() {
+  return { fn: state.res.H, valid: state.res.valid };
+}
+
+function renderHSV() {
+  const inS = parseFloat($('inSat').value), inV = parseFloat($('inVal').value);
+  $('inSatVal').textContent = inS.toFixed(2);
+  $('inValVal').textContent = inV.toFixed(2);
+  $('hsvChartTitle').textContent = { after: '2. 顏色層 HSV（曲線之後，以曲線後顏色為基準）', before: '2. 顏色層 HSV（曲線之前，以原色為基準）', yhold: '2. 顏色層 HSV（Y 不變，以原色為基準）' }[state.order];
+  drawHSVChart(inS, inV);
+  renderBandRecipe();
+}
+
+function drawHSVChart(inS, inV) {
+  const { fn, valid } = currentTransform();
+  const canvas = $('hsvCanvas'), ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  const pad = { l: 46, r: 44, t: 28, b: 54 };
+  const gw = W - pad.l - pad.r, gh = H - pad.t - pad.b;
+  ctx.clearRect(0, 0, W, H);
+
+  for (let p = 0; p < gw; p++) {
+    const [r, g, b] = hsvToRgb(p / gw, 0.85, 0.85);
+    ctx.fillStyle = `rgba(${Math.round(r * 255)}, ${Math.round(g * 255)}, ${Math.round(b * 255)}, 0.14)`;
+    ctx.fillRect(pad.l + p, pad.t, 1.5, gh);
+  }
+
+  const yMin = -0.5, yMax = 0.5;
+  const ticks = [-0.4, -0.2, 0, 0.2, 0.4];
+  const mapY = v => pad.t + gh - ((Math.min(Math.max(v, yMin), yMax) - yMin) / (yMax - yMin)) * gh;
+  const H_RANGE = 30; // 右軸 ±30°
+  const mapH = d => pad.t + gh - ((Math.min(Math.max(d, -H_RANGE), H_RANGE) + H_RANGE) / (2 * H_RANGE)) * gh;
+
+  ctx.font = '11px monospace';
+  ticks.forEach(v => {
+    const y = mapY(v), isZero = Math.abs(v) < 1e-6;
+    ctx.strokeStyle = isZero ? 'rgba(255,255,255,0.4)' : 'rgba(255,255,255,0.1)';
+    ctx.setLineDash(isZero ? [4, 4] : []);
+    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(pad.l + gw, y); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#8b949e';
+    ctx.fillText(`${v > 0 ? '+' : ''}${Math.round(v * 100)}%`, pad.l - 40, y + 4);
+  });
+  ctx.fillStyle = '#8be9fd';
+  [-30, -15, 0, 15, 30].forEach(d => ctx.fillText(`${d > 0 ? '+' : ''}${d}°`, pad.l + gw + 5, mapH(d) + 4));
+
+  const markers = [
+    { deg: 0, name: '紅', col: '#ff4d4d' }, { deg: 30, name: '橙', col: '#ff944d' },
+    { deg: 60, name: '黃', col: '#ffdb4d' }, { deg: 120, name: '綠', col: '#4dff88' },
+    { deg: 180, name: '青', col: '#4dffff' }, { deg: 240, name: '藍', col: '#4d94ff' },
+    { deg: 300, name: '洋紅', col: '#ff4dff' }
+  ];
+  ctx.font = '11px sans-serif';
+  markers.forEach(mk => {
+    const x = pad.l + (mk.deg / 360) * gw;
+    ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+    ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, pad.t + gh); ctx.stroke();
+    ctx.fillStyle = mk.col;
+    ctx.beginPath(); ctx.arc(x, pad.t - 16, 4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ccc';
+    ctx.fillText(mk.name, x - 8, pad.t - 4);
+  });
+
+  const sPts = [], vPts = [], hPts = [];
+  for (let d = 0; d <= 360; d++) {
+    const a = analyzeColor(fn, valid, (d % 360) / 360, inS, inV);
+    if (!a) { sPts.push([d, null]); vPts.push([d, null]); hPts.push([d, null]); continue; }
+    sPts.push([d, a.sRatio !== null ? a.sRatio - 1 : null]);
+    vPts.push([d, a.dV]);
+    hPts.push([d, a.dH]);
+  }
+  const plot = (pts, map, color, dash = []) => {
+    ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.setLineDash(dash);
+    ctx.beginPath();
+    let pen = false;
+    pts.forEach(([d, v]) => {
+      if (v === null) { pen = false; return; }
+      const x = pad.l + (d / 360) * gw, y = map(v);
+      if (!pen) { ctx.moveTo(x, y); pen = true; } else ctx.lineTo(x, y);
+    });
+    ctx.stroke(); ctx.setLineDash([]);
+  };
+  plot(sPts, mapY, '#bd93f9');
+  plot(vPts, mapY, '#ffb86c');
+  plot(hPts, mapH, '#8be9fd', [4, 3]);
+
+  const barY1 = pad.t + gh + 8, barY2 = barY1 + 14;
+  ctx.fillStyle = '#8b949e'; ctx.font = '10px sans-serif';
+  ctx.fillText(state.order === 'after' ? '曲線後' : '原色', 4, barY1 + 9);
+  ctx.fillText('+顏色層', 4, barY2 + 9);
+  for (let p = 0; p < gw; p++) {
+    const rgb = hsvToRgb(p / gw, inS, inV);
+    ctx.fillStyle = toRGBStr(rgb);
+    ctx.fillRect(pad.l + p, barY1, 1.5, 11);
+    ctx.fillStyle = (valid && !valid(...rgb)) ? '#333' : toRGBStr(fn(...rgb));
+    ctx.fillRect(pad.l + p, barY2, 1.5, 11);
+  }
+
+  ctx.font = '11px sans-serif';
+  ctx.fillStyle = '#bd93f9'; ctx.fillText('● 飽和比例 (S×−1)', pad.l, H - 4);
+  ctx.fillStyle = '#ffb86c'; ctx.fillText('● 明度差 (ΔV)', pad.l + 125, H - 4);
+  ctx.fillStyle = '#8be9fd'; ctx.fillText('-- 色相偏移 ΔH（右軸）', pad.l + 220, H - 4);
+}
+
+function renderBandRecipe() {
+  const { fn, valid } = currentTransform();
+  $('hslRecipeTitle').textContent = { after: '🎛️ 八大色系配方（顏色層在曲線之後）', before: '🎛️ 八大色系配方（顏色層在曲線之前）', yhold: '🎛️ 八大色系配方（顏色層，Y 不變）' }[state.order];
+  $('hslRecipeSub').textContent = 'S/V 0.35–0.75、色相 ±12° 平均';
+  const bands = [
+    { name: '紅色 (0°)', deg: 0 }, { name: '橙/膚色 (28°)', deg: 28 },
+    { name: '黃色 (60°)', deg: 60 }, { name: '綠色 (120°)', deg: 120 },
+    { name: '青色 (180°)', deg: 180 }, { name: '藍色 (240°)', deg: 240 },
+    { name: '紫色 (275°)', deg: 275 }, { name: '洋紅 (315°)', deg: 315 }
+  ];
+  const gSat = globalSaturation(fn, valid);
+  const fmt = (n, unit) => `${n > 0 ? '+' : ''}${n}${unit}`;
+  const items = [];
+  const gPct = Math.round((gSat - 1) * 100);
+  items.push(`<li class="group"><span>整體飽和度（先套用）</span><span class="badge ${gPct > 0 ? 'pos' : gPct < 0 ? 'neg' : ''}">×${gSat.toFixed(2)} (${fmt(gPct, '%')})</span></li>`);
+  items.push('<li class="info">以下 S 為「套用整體飽和度後」各色系的額外比例；H 為色相角偏移；V 為明度差。</li>');
+  for (const b of bands) {
+    const r = bandRecipe(fn, valid, b.deg);
+    if (!r.n) {
+      items.push(`<li><span>${b.name}</span><span class="badge">無有效取樣（超出曲線輸出範圍）</span></li>`);
+      continue;
+    }
+    const dh = r.dH === null ? 0 : Math.round(r.dH);
+    const ds = r.sRatio === null ? 0 : Math.round((r.sRatio / gSat - 1) * 100);
+    const dv = Math.round(r.dV * 100);
+    const unstable = r.spread.dH > 10 || r.spread.s > 0.25 || r.spread.v > 0.12;
+    const tip = `範圍：H ${r.spread.dH.toFixed(1)}°、S比例 ${r.spread.s.toFixed(2)}、V ${(r.spread.v * 100).toFixed(0)}%`;
+    items.push(`<li title="${tip}"><span>${b.name}${unstable ? ' <span style="color:var(--warn)">⚠ 隨明暗/飽和變化大</span>' : ''}</span><span class="badge">H ${fmt(dh, '°')} | S ${fmt(ds, '%')} | V ${fmt(dv, '%')}</span></li>`);
+  }
+  $('hslRecipeList').innerHTML = items.join('');
+}
+
+// ---------- 3. 四段對照與向量示波器 ----------
+const PANEL_W = 290, PANEL_MAX_H = 260;
+
+// 預設圖樣：色相條 / 膚色漸層 / 灰階
+function makePatternView() {
+  const pw = PANEL_W, ph = 180, px = new Float32Array(pw * ph * 3);
+  for (let y = 0; y < ph; y++)
+    for (let x = 0; x < pw; x++) {
+      const t = x / (pw - 1);
+      let c;
+      if (y < ph * 0.35) c = hsvToRgb(t, 0.85, 0.85);
+      else if (y < ph * 0.7) c = [0.75 + 0.2 * t, 0.52 + 0.25 * t, 0.42 + 0.25 * t];
+      else c = [t, t, t];
+      px.set(c, (y * pw + x) * 3);
+    }
+  // 示波器用：均勻涵蓋整個色域（色相 × 飽和 × 明度）
+  const sc = [];
+  for (let d = 0; d < 360; d += 3)
+    for (let si = 0; si <= 20; si++)
+      for (const v of [0.25, 0.5, 0.75, 1]) sc.push(...hsvToRgb(d / 360, si / 20, v));
+  return { pw, ph, px, scopePx: new Float32Array(sc), label: '預設圖樣（示波器使用完整色域取樣）' };
+}
+
+function pixelsFromImage(img, maxW, maxH) {
+  const k = Math.min(1, maxW / img.width, maxH / img.height);
+  const w = Math.max(1, Math.round(img.width * k)), h = Math.max(1, Math.round(img.height * k));
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const cx = c.getContext('2d');
+  cx.drawImage(img, 0, 0, w, h);
+  const d = cx.getImageData(0, 0, w, h).data, px = new Float32Array(w * h * 3);
+  for (let i = 0, j = 0; i < d.length; i += 4, j += 3) { px[j] = d[i] / 255; px[j + 1] = d[i + 1] / 255; px[j + 2] = d[i + 2] / 255; }
+  return { w, h, px };
+}
+function makeImageView(img, name) {
+  const pv = pixelsFromImage(img, PANEL_W, PANEL_MAX_H);
+  const sc = pixelsFromImage(img, 400, 400);
+  return { pw: pv.w, ph: pv.h, px: pv.px, scopePx: sc.px, label: `測試照片：${name}` };
+}
+
+const STAGES = {
+  orig: () => (r, g, b) => [r, g, b],
+  curve: () => state.order === 'yhold'
+    ? (r, g, b) => state.res.L(r, g, b)
+    : (r, g, b) => state.model.apply(r, g, b),
+  recon: () => {
+    if (state.order === 'after') return (r, g, b) => sampleLUT(state.resLUT, ...state.model.apply(r, g, b));
+    if (state.order === 'before') return (r, g, b) => state.model.apply(...sampleLUT(state.resLUT, r, g, b));
+    // yhold 的兩層是分開單獨使用的，不提供「重建原 LUT」；這裡只回傳顏色層本身
+    return (r, g, b) => sampleLUT(state.resLUT, r, g, b);
+  },
+  resid: () => (r, g, b) => sampleLUT(state.resLUT, r, g, b),
+  lut: () => (r, g, b) => sampleNorm(state.lut, r, g, b)
+};
+
+// 驗證數字的精簡顯示：平均 / p95 / 最大（p99、> 2/255 比例放在 title）
+const f2 = v => v.toFixed(2);
+const statShort = s => `平均 ${f2(s.mean)} · p95 ${f2(s.p95)} · 最大 ${f2(s.max)}`;
+const statLong = s => `平均 ${f2(s.mean)}，p95 ${f2(s.p95)}，p99 ${f2(s.p99)}，最大 ${f2(s.max)}（/255）；> 2/255 的取樣 ${(s.over * 100).toFixed(1)}%`;
+function reconText(recon, order, clip) {
+  const N = `離格點隨機取樣 ${recon.n} 點`;
+  if (order === 'yhold') return {
+    text: `顏色層：亮度偏移 ${statShort(recon.colorY)}；超出色域 ${(recon.gamut * 100).toFixed(1)}%　|　亮度層：色度偏移 ${statShort(recon.lumaC)}；Y′ 差 ${statShort(recon.lumaY)}（/255）`,
+    title: `兩層分開單獨使用，不重建原 LUT（${N}）\n顏色層 |Y′(K)−Y′(原圖)|：${statLong(recon.colorY)}\n顏色層超出 0–1 色域（截斷）：${(recon.gamut * 100).toFixed(1)}%\n亮度層 |CbCr(亮度層)−CbCr(原圖)|：${statLong(recon.lumaC)}\n亮度層 |Y′(亮度層)−Y′(原 LUT)|：${statLong(recon.lumaY)}`
+  };
+  return {
+    text: `重建誤差：${statShort(recon)}（/255）` + (order === 'before' ? `；超出曲線範圍 ${(clip * 100).toFixed(1)}%` : ''),
+    title: `${order === 'after' ? '曲線→顏色層' : '顏色層→曲線'} 對原 LUT（${N}，含 65³ 節點間內插誤差）\n${statLong(recon)}`
+  };
+}
+
+function renderPreview() {
+  const { recon, view } = state;
+  const canvas = $('previewCanvas'), ctx = canvas.getContext('2d');
+  const cellW = PANEL_W, W = cellW * 4, h = view.ph;
+  if (canvas.width !== W || canvas.height !== h) { canvas.width = W; canvas.height = h; }
+  const img = ctx.createImageData(W, h);
+  img.data.fill(0);
+  const off = Math.floor((cellW - view.pw) / 2);
+  const fns = ['orig', 'curve', 'resid', 'lut'].map(k => STAGES[k]());
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < view.pw; x++) {
+      const j = (y * view.pw + x) * 3;
+      const src = [view.px[j], view.px[j + 1], view.px[j + 2]];
+      fns.forEach((fn, p) => {
+        const o = fn(...src), i = (y * W + p * cellW + off + x) * 4;
+        img.data[i] = clamp01(o[0]) * 255; img.data[i + 1] = clamp01(o[1]) * 255; img.data[i + 2] = clamp01(o[2]) * 255; img.data[i + 3] = 255;
+      });
+    }
+  ctx.putImageData(img, 0, 0);
+  ctx.font = '11px sans-serif';
+  const lbl = { after: ['原圖', '僅曲線', '僅顏色層（近似）', '原始 LUT'], before: ['原圖', '僅曲線', '僅顏色層', '原始 LUT'], yhold: ['原圖', '僅亮度', 'Y 不變', '原始 LUT'] }[state.order];
+  lbl.forEach((t, i) => {
+    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    ctx.fillRect(i * cellW + off + 4, 4, ctx.measureText(t).width + 10, 17);
+    ctx.fillStyle = '#fff';
+    ctx.fillText(t, i * cellW + off + 9, 16);
+  });
+  const info = reconText(recon, state.order, state.clip);
+  $('reconInfo').textContent = info.text;
+  $('reconInfo').title = info.title;
+  renderScopes();
+}
+
+function drawScope(canvas, pixels, fn, zoom) {
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, c = W / 2, R = W * 0.47;
+  const k = R / 0.5 * zoom; // Cb/Cr ±0.5 對應到圓周
+  const cnt = new Float32Array(W * W), col = new Float32Array(W * W * 3);
+  let cmax = 0;
+  for (let i = 0; i < pixels.length; i += 3) {
+    const o = fn(pixels[i], pixels[i + 1], pixels[i + 2]).map(clamp01);
+    const [cb, cr] = cbcrOf(...o);
+    const x = Math.round(c + cb * k), y = Math.round(c - cr * k);
+    if (x < 0 || y < 0 || x >= W || y >= W) continue;
+    const p = y * W + x;
+    cnt[p]++;
+    col[p * 3] += o[0]; col[p * 3 + 1] += o[1]; col[p * 3 + 2] += o[2];
+    if (cnt[p] > cmax) cmax = cnt[p];
+  }
+  const img = ctx.createImageData(W, W);
+  const lmax = Math.log1p(cmax || 1);
+  for (let p = 0; p < W * W; p++) {
+    const i = p * 4;
+    if (!cnt[p]) { img.data[i + 3] = 0; continue; }
+    let r = col[p * 3] / cnt[p], g = col[p * 3 + 1] / cnt[p], b = col[p * 3 + 2] / cnt[p];
+    const m = Math.max(r, g, b, 0.15);
+    const a = 0.4 + 0.6 * Math.log1p(cnt[p]) / lmax;
+    // 提亮成全亮度並略微混白，讓暗色像素也看得見
+    img.data[i] = (0.25 + 0.75 * r / m) * 255 * a;
+    img.data[i + 1] = (0.25 + 0.75 * g / m) * 255 * a;
+    img.data[i + 2] = (0.25 + 0.75 * b / m) * 255 * a;
+    img.data[i + 3] = 255;
+  }
+  ctx.clearRect(0, 0, W, W);
+  ctx.putImageData(img, 0, 0);
+
+  // 刻度：外圈、十字、膚色線、75% 色標
+  ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.arc(c, c, R, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(c, c, R / 2, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(c - R, c); ctx.lineTo(c + R, c); ctx.moveTo(c, c - R); ctx.lineTo(c, c + R); ctx.stroke();
+  const skinAng = 123 * Math.PI / 180; // I 軸（膚色線）
+  ctx.strokeStyle = 'rgba(255,180,120,0.55)';
+  ctx.setLineDash([5, 4]);
+  ctx.beginPath(); ctx.moveTo(c, c); ctx.lineTo(c + Math.cos(skinAng) * R, c - Math.sin(skinAng) * R); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.font = '11px sans-serif';
+  [['R', [0.75, 0, 0]], ['Yl', [0.75, 0.75, 0]], ['G', [0, 0.75, 0]], ['Cy', [0, 0.75, 0.75]], ['B', [0, 0, 0.75]], ['Mg', [0.75, 0, 0.75]]]
+    .forEach(([name, rgb]) => {
+      const [cb, cr] = cbcrOf(...rgb);
+      const x = c + cb * k, y = c - cr * k;
+      ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+      ctx.strokeRect(x - 5, y - 5, 10, 10);
+      ctx.fillStyle = 'rgba(255,255,255,0.75)';
+      ctx.fillText(name, x + 8, y + 4);
+    });
+}
+
+// 示波器跟著「拆法」：前 = 顏色層的輸入，後 = 套上顏色層之後
+function renderScopes() {
+  const v = state.view, zoom = parseFloat($('scopeZoom').value);
+  const cfg = {
+    after: { before: 'curve', after: 'recon', bl: '僅曲線', al: '曲線→顏色層', note: '只差顏色層（接在曲線之後），就是顏色層的精確效果。' },
+    before: { before: 'orig', after: 'resid', bl: '原圖', al: '僅顏色層', note: '顏色層直接套原圖，就是「只做顏色調整」的精確效果。' },
+    yhold: { before: 'orig', after: 'resid', bl: '原圖', al: 'Y 不變', note: '只改色度、亮度不動；形狀應與原始 LUT 幾乎相同。' }
+  }[state.order];
+  $('scopeBeforeLabel').textContent = `前（${cfg.bl}）`;
+  $('scopeAfterLabel').textContent = `後（${cfg.al}）`;
+  drawScope($('scopeBefore'), v.scopePx, STAGES[cfg.before](), zoom);
+  drawScope($('scopeAfterCanvas'), v.scopePx, STAGES[cfg.after](), zoom);
+  $('scopeNote').textContent = `${v.label}　·　虛線 = 膚色線（I 軸），方框 = 75% 色標；點越往外 = 越飽和，繞圓心轉 = 色相偏移\n✓ ${cfg.note}`;
+}
+
+// ---------- 匯出 ----------
+const fmt6 = v => v.toFixed(6);
+function download(text, name) {
+  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+const safeName = () => state.fileName.replace(/[\\/:*?"<>|]/g, '_');
+
+function exportLumaLayer() {
+  const { lut } = state;
+  const baked = state.lumLUT || bakeLUT(state.res.L, 65);
+  writeCube3D(baked, 'Luma_YOnly', lut);
+}
+function writeCube3D(baked, tag, srcLut) {
+  const size = baked.size, d = baked.data;
+  const lines = [`TITLE "${safeName()}_${tag}"`, `LUT_3D_SIZE ${size}`];
+  if (srcLut && isNonUnitInput(srcLut)) {
+    const { min, max } = inputRange(srcLut);
+    lines.push(`DOMAIN_MIN ${min.map(fmt6).join(' ')}`, `DOMAIN_MAX ${max.map(fmt6).join(' ')}`);
+  }
+  for (let i = 0; i < size * size * size; i++) {
+    lines.push(`${fmt6(d[i * 3])} ${fmt6(d[i * 3 + 1])} ${fmt6(d[i * 3 + 2])}`);
+  }
+  download(lines.join('\n') + '\n', `${safeName()}_${tag}.cube`);
+}
+
+// 原 LUT 直接重新取樣成 65³（含 shaper 一併烘進 3D），沿用原輸入域
+function exportOrig65() {
+  const { lut } = state;
+  writeCube3D(bakeLUT((r, g, b) => sampleNorm(lut, r, g, b), 65), '65', lut);
+}
+
+function exportCurve1D() {
+  if (state.order === 'yhold') { exportLumaLayer(); return; }
+  const { model, lut } = state;
+  const N = 1024;
+  const { min, max } = inputRange(lut);
+  const lines = [`TITLE "${safeName()}_Curve"`, `LUT_1D_SIZE ${N}`];
+  // 顏色層在之前時，曲線的輸入是顏色層的輸出（0–1 正規化值），不需 DOMAIN
+  if (state.order === 'after' && isNonUnitInput(lut)) {
+    lines.push(`DOMAIN_MIN ${min.map(fmt6).join(' ')}`, `DOMAIN_MAX ${max.map(fmt6).join(' ')}`);
+  }
+  for (let i = 0; i < N; i++) {
+    const t = i / (N - 1);
+    lines.push(model.apply(t, t, t).map(fmt6).join(' '));
+  }
+  download(lines.join('\n') + '\n', `${safeName()}_Curve.cube`);
+}
+
+function exportResidual3D() {
+  const tag = { after: 'Color_AfterCurve', before: 'Color_BeforeCurve', yhold: 'Color_YHold' }[state.order];
+  // 曲線之後：輸入是曲線輸出（0–1）；其他：直接接收原始輸入，沿用原 LUT 的輸入域
+  writeCube3D(state.resLUT, tag, state.order === 'after' ? null : state.lut);
+}
+
+// ---------- 事件 ----------
+const dropZone = $('dropZone'), fileInput = $('fileInput'), dragOverlay = $('dragOverlay');
+let dragCounter = 0;
+dropZone.addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', e => {
+  if (e.target.files && e.target.files.length > 0) { handleFile(e.target.files[0]); e.target.value = ''; }
+});
+window.addEventListener('dragenter', e => { e.preventDefault(); dragCounter++; dragOverlay.classList.add('active'); });
+window.addEventListener('dragover', e => e.preventDefault());
+window.addEventListener('dragleave', e => {
+  e.preventDefault();
+  if (--dragCounter <= 0) { dragCounter = 0; dragOverlay.classList.remove('active'); }
+});
+window.addEventListener('drop', e => {
+  e.preventDefault();
+  dragCounter = 0;
+  dragOverlay.classList.remove('active');
+  if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) handleFile(e.dataTransfer.files[0]);
+});
+
+function isImageFile(file) {
+  return (file.type && file.type.startsWith('image/')) || /\.(jpe?g|png|webp|gif|bmp|avif)$/i.test(file.name);
+}
+function loadImageFile(file) {
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = () => {
+    state.view = makeImageView(img, file.name);
+    URL.revokeObjectURL(url);
+    renderPreview();
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); alert('無法讀取這張圖片'); };
+  img.src = url;
+}
+
+function handleFile(file) {
+  if (isImageFile(file)) { loadImageFile(file); return; }
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const lut = parseCube(e.target.result);
+      const desc = lut.shaper && lut.size === 2
+        ? `1D ${lut.shaper.size}`
+        : `${lut.size}×${lut.size}×${lut.size}${lut.shaper ? ` + 1D shaper ${lut.shaper.size}` : ''}`;
+      loadLUT(lut, file.name.replace(/\.cube$/i, ''), `已載入：${file.name} (${desc})`);
+    } catch (err) {
+      alert(err.message);
+    }
+  };
+  reader.readAsText(file);
+}
+
+// 按鈕組：行為與 select 相同（.value + change 事件）
+document.querySelectorAll('.seg').forEach(seg => {
+  const act = seg.querySelector('button.active') || seg.querySelector('button');
+  seg.value = act.dataset.v;
+  seg.addEventListener('click', e => {
+    const btn = e.target.closest('button');
+    if (!btn || btn.dataset.v === seg.value) return;
+    seg.querySelectorAll('button').forEach(b => b.classList.toggle('active', b === btn));
+    seg.value = btn.dataset.v;
+    seg.dispatchEvent(new Event('change'));
+  });
+});
+$('openFileBtn').addEventListener('click', () => fileInput.click());
+$('exportOrig65Btn').addEventListener('click', exportOrig65);
+$('exportCurveBtn').addEventListener('click', exportCurve1D);
+$('loadImageBtn').addEventListener('click', () => $('imageInput').click());
+$('imageInput').addEventListener('change', e => {
+  if (e.target.files && e.target.files.length > 0) { loadImageFile(e.target.files[0]); e.target.value = ''; }
+});
+$('resetImageBtn').addEventListener('click', () => { state.view = makePatternView(); renderPreview(); });
+$('scopeZoom').addEventListener('change', renderScopes);
+$('exportResidualBtn').addEventListener('click', exportResidual3D);
+$('splineKind').addEventListener('change', rebuildModel);
+$('fitTol').addEventListener('change', rebuildModel);
+$('layerOrder').addEventListener('change', rebuildModel);
+$('inSat').addEventListener('input', renderHSV);
+$('inVal').addEventListener('input', renderHSV);
+
+state.view = makePatternView();
+loadLUT(createIdentityLUT(17), 'Identity', '目前狀態：預設線性基準 (Identity LUT 17×17×17)');
+</script>
+</body>
+</html>

@@ -103,6 +103,10 @@ a{color:inherit}
 // One entry per work. kind: "app" for tools and SPAs, "page" for articles and static pages.
 // art picks the drawing for the frame; bg is the frame's own colour; leave art out for a plain lettered frame.
 const ENTRIES = [
+  {kind:'app', title:'LUT 減法器', href:'/apps/lut-subtractor/', art:'minus', bg:'#1C1F24', fg:'#58A6FF',
+   desc:'把「Log → 風格」的 LUT 扣掉官方的「Log → 709」轉換，得到 709 進、風格出的 LUT。全部在瀏覽器裡算，不上傳檔案。'},
+  {kind:'app', title:'3D LUT 逆向工程器', href:'/apps/lut-reverse/', art:'curves', bg:'#121417', fg:'#E6EDF3',
+   desc:'把一個 LUT 拆成 RGB 曲線和顏色層，列出曲線控制點和八大色系的調整配方。減法器算出的 LUT 可以直接丟進來分析。'},
   {kind:'app', title:'540 號旋律試聽', href:'/apps/melody540/', art:'roll', bg:'#0F4C5C', fg:'#F2B544',
    desc:'每秒把 1–540 的號碼編成 3 個五聲音階的音，可以切換同步方式、伴奏和和聲色彩，邊聽邊看鋼琴捲軸。'},
   {kind:'page', title:'高可靠性日誌收容系統架構圖', href:'/pages/log-architecture', art:'tree', bg:'#2E3A59', fg:'#9FD3E6',
@@ -147,6 +151,28 @@ const ART = {
       const ha=(h%12+m/60)*Math.PI/6, ma=m*Math.PI/30;
       return s+`<line x1="${x}" y1="150" x2="${x+40*Math.sin(ha)}" y2="${150-40*Math.cos(ha)}" stroke="${c}" stroke-width="5" stroke-linecap="round"/><line x1="${x}" y1="150" x2="${x+60*Math.sin(ma)}" y2="${150-60*Math.cos(ma)}" stroke="${c}" stroke-width="3" stroke-linecap="round"/>`;};
     return face(110,10,10)+face(290,4,40)+`<path d="M188 150 h24" stroke="${c}" stroke-width="2" stroke-dasharray="4 4"/>`;
+  },
+  minus(c){ // two lattice cubes: the style LUT minus the conversion LUT
+    const cube=(x,o)=>{let s='';
+      const P=(i,j,k)=>[x+i*30+k*14,200-j*30-k*14];
+      for(let i=0;i<3;i++)for(let j=0;j<3;j++)for(let k=0;k<3;k++){const [px,py]=P(i,j,k);
+        if(i<2){const [qx,qy]=P(i+1,j,k);s+=`<line x1="${px}" y1="${py}" x2="${qx}" y2="${qy}" stroke="${c}" stroke-width="1.5" opacity="${o}"/>`;}
+        if(j<2){const [qx,qy]=P(i,j+1,k);s+=`<line x1="${px}" y1="${py}" x2="${qx}" y2="${qy}" stroke="${c}" stroke-width="1.5" opacity="${o}"/>`;}
+        if(k<2){const [qx,qy]=P(i,j,k+1);s+=`<line x1="${px}" y1="${py}" x2="${qx}" y2="${qy}" stroke="${c}" stroke-width="1.5" opacity="${o}"/>`;}
+        s+=`<circle cx="${px}" cy="${py}" r="3.5" fill="${c}" opacity="${o}"/>`;}
+      return s;};
+    return cube(40,1)+`<line x1="180" y1="150" x2="220" y2="150" stroke="${c}" stroke-width="6" stroke-linecap="round"/>`+cube(250,.45);
+  },
+  curves(){ // the R, G and B curves pulled from a LUT's grey axis
+    const C=[['#FF5555',.10,.92,.62],['#50FA7B',.05,.98,.55],['#58A6FF',.16,.86,.70]];
+    let s='';for(let i=0;i<=4;i++){s+=`<line x1="${60+i*70}" y1="20" x2="${60+i*70}" y2="280" stroke="#E6EDF3" opacity=".12"/><line x1="60" y1="${20+i*65}" x2="340" y2="${20+i*65}" stroke="#E6EDF3" opacity=".12"/>`;}
+    s+=`<line x1="60" y1="280" x2="340" y2="20" stroke="#E6EDF3" stroke-dasharray="5 5" opacity=".35"/>`;
+    // S-curve from black level b to white level w, passing m at the midpoint
+    C.forEach(([col,b,w,m])=>{const sm=t=>t<.5?m*(2*t)**2:1-(1-m)*(2*(1-t))**2, y=t=>280-260*(b+(w-b)*sm(t));
+      let d='';for(let k=0;k<=40;k++){const t=k/40;d+=(k?'L':'M')+(60+280*t).toFixed(1)+' '+y(t).toFixed(1);}
+      s+=`<path d="${d}" fill="none" stroke="${col}" stroke-width="3"/>`;
+      [.25,.5,.75].forEach(t=>{s+=`<circle cx="${60+280*t}" cy="${y(t)}" r="5" fill="#121417" stroke="${col}" stroke-width="2"/>`;});});
+    return s;
   },
   letter(c,e){return `<text x="200" y="190" text-anchor="middle" font-size="150" font-weight="900" fill="${c}" font-family="Noto Sans TC,sans-serif">${esc([...e.title][0])}</text>`;}
 };

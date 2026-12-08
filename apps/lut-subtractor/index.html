@@ -1,0 +1,1206 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LUT 減法器（扣除轉換 LUT）v2.9</title>
+  <style>
+    :root {
+      --bg: #121417; --card: #1c1f24; --border: #2e333b; --text: #e6edf3;
+      --muted: #8b949e; --accent: #58a6ff; --warn: #e3b341; --ok: #56d364;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; padding: 24px; background: var(--bg); color: var(--text); }
+    .container { max-width: 1240px; margin: 0 auto; }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; flex-wrap: wrap; gap: 10px; }
+    h1 { font-size: 1.4rem; margin: 0; }
+    .sub { color: var(--muted); font-size: 0.88rem; margin: 0 0 20px; }
+    .sub code { background: #252a32; padding: 1px 6px; border-radius: 4px; color: #79c0ff; }
+    .slots { display: grid; grid-template-columns: 1fr auto 1fr; gap: 14px; align-items: stretch; margin-bottom: 20px; }
+    @media (max-width: 800px) { .slots { grid-template-columns: 1fr; } .minus { display: none; } }
+    .slot {
+      border: 2px dashed var(--border); border-radius: 12px; padding: 20px; background: var(--card);
+      cursor: pointer; transition: 0.2s; text-align: center; user-select: none;
+    }
+    .slot:hover, .slot.over { border-color: var(--accent); background: #22272e; }
+    .slot.filled { border-style: solid; }
+    .slot .role { font-size: 1rem; font-weight: 600; margin-bottom: 4px; }
+    .slot .hint { font-size: 0.82rem; color: var(--muted); }
+    .slot .fname { margin-top: 10px; font-family: monospace; font-size: 0.85rem; color: #79c0ff; word-break: break-all; }
+    .minus { display: flex; align-items: center; font-size: 2rem; color: var(--muted); }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-bottom: 20px; }
+    .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 10px; }
+    .card h2 { font-size: 0.98rem; margin: 0; }
+    .controls { display: flex; gap: 10px; align-items: center; font-size: 0.82rem; color: var(--muted); flex-wrap: wrap; }
+    .btn {
+      background: rgba(88, 166, 255, 0.15); color: var(--accent); border: 1px solid rgba(88, 166, 255, 0.45);
+      padding: 7px 14px; border-radius: 8px; font-size: 0.85rem; font-weight: 600; cursor: pointer; transition: 0.18s;
+    }
+    .btn:hover { background: rgba(88, 166, 255, 0.28); }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-sm { padding: 4px 10px; font-size: 0.8rem; }
+    .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; vertical-align: middle; }
+    .seg button { background: #252a32; color: var(--muted); border: none; border-right: 1px solid var(--border); padding: 5px 10px; font-size: 0.8rem; cursor: pointer; }
+    .seg button:last-child { border-right: none; }
+    .seg button.active { background: rgba(88, 166, 255, 0.22); color: var(--accent); font-weight: 600; }
+    .progress { height: 6px; background: #252a32; border-radius: 3px; overflow: hidden; margin-top: 10px; }
+    .progress > div { height: 100%; width: 0; background: var(--accent); transition: width 0.1s; }
+    .stats { list-style: none; padding: 0; margin: 0; font-size: 0.88rem; line-height: 1.8; }
+    .verdict { border-radius: 10px; padding: 14px 16px; margin-bottom: 14px; border: 1px solid; }
+    .verdict .v-title { font-size: 1.05rem; font-weight: 700; margin-bottom: 4px; }
+    .verdict .v-sub { font-size: 0.88rem; color: var(--text); line-height: 1.6; }
+    .verdict.good { background: rgba(86,211,100,0.10); border-color: rgba(86,211,100,0.45); }
+    .verdict.good .v-title { color: var(--ok); }
+    .verdict.fair { background: rgba(227,179,65,0.10); border-color: rgba(227,179,65,0.45); }
+    .verdict.fair .v-title { color: var(--warn); }
+    .verdict.bad { background: rgba(255,123,114,0.10); border-color: rgba(255,123,114,0.45); }
+    .verdict.bad .v-title { color: #ff7b72; }
+    .qtable { width: 100%; border-collapse: collapse; font-size: 0.88rem; margin-bottom: 6px; }
+    .qtable th { text-align: left; color: var(--muted); font-weight: 500; font-size: 0.8rem; padding: 4px 8px; border-bottom: 1px solid var(--border); }
+    .qtable td { padding: 8px; border-bottom: 1px solid rgba(255,255,255,0.06); vertical-align: middle; }
+    .qtable td.ex { color: var(--muted); font-size: 0.82rem; }
+    .qtable .num { font-family: monospace; white-space: nowrap; }
+    .bar { height: 6px; border-radius: 3px; background: #252a32; width: 120px; overflow: hidden; margin-top: 4px; }
+    .bar > i { display: block; height: 100%; }
+    .grade { white-space: nowrap; font-weight: 600; }
+    .grade.g0 { color: var(--ok); } .grade.g1 { color: var(--warn); } .grade.g2 { color: #ff7b72; }
+    .sub-h { font-size: 0.85rem; color: var(--muted); margin: 14px 0 4px; }
+    .notes { margin: 10px 0 0; padding-left: 18px; font-size: 0.86rem; line-height: 1.7; }
+    .notes li { margin-bottom: 4px; }
+    details.more { margin-top: 12px; font-size: 0.84rem; }
+    details.more summary { cursor: pointer; color: var(--accent); }
+    details.more table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+    details.more th, details.more td { padding: 4px 6px; border-bottom: 1px solid rgba(255,255,255,0.06); text-align: right; font-family: monospace; }
+    details.more th:first-child, details.more td:first-child { text-align: left; font-family: inherit; }
+    details.more p { color: var(--muted); margin: 8px 0 0; line-height: 1.6; }
+    .stats li { display: flex; justify-content: space-between; gap: 10px; border-bottom: 1px solid rgba(255,255,255,0.06); padding: 3px 0; }
+    .stats li:last-child { border-bottom: none; }
+    .stats li.note { display: block; color: var(--warn); font-size: 0.82rem; }
+    .stats li.info { display: block; color: var(--muted); font-size: 0.82rem; }
+    .badge { font-family: monospace; background: #2b313a; padding: 2px 8px; border-radius: 4px; color: #79c0ff; white-space: nowrap; }
+    .badge.ok { color: var(--ok); } .badge.warn { color: var(--warn); }
+    canvas { width: 100%; display: block; border-radius: 6px; }
+    .method { font-size: 0.84rem; color: var(--muted); line-height: 1.7; margin: 0; padding-left: 18px; }
+    .drag-overlay {
+      position: fixed; inset: 0; background: rgba(18, 20, 23, 0.85); border: 4px dashed var(--accent); z-index: 9999;
+      display: none; align-items: center; justify-content: center; font-size: 1.3rem; font-weight: bold; color: var(--accent);
+      pointer-events: none; text-align: center;
+    }
+    .drag-overlay.active { display: flex; }
+    [hidden] { display: none !important; }
+    .lib-row { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; padding: 7px 10px; border-radius: 8px; border: 1px solid transparent; font-size: 0.85rem; }
+    .lib-row:nth-child(odd) { background: rgba(255,255,255,0.03); }
+    .lib-row.inA, .lib-row.inB { border-color: rgba(88,166,255,0.45); }
+    .lib-name { font-family: monospace; color: #79c0ff; word-break: break-all; }
+    .lib-desc { color: var(--muted); font-size: 0.78rem; margin-left: 6px; font-family: sans-serif; }
+    .lib-tag { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 5px; background: rgba(88,166,255,0.22); color: var(--accent); font-size: 0.75rem; font-family: sans-serif; }
+    .lib-btns { display: flex; gap: 6px; }
+    .lib-btns .on { background: rgba(88,166,255,0.4); color: #fff; }
+    .lib-del { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 0.95rem; padding: 2px 6px; }
+    .lib-del:hover { color: #ff7b72; }
+    .warn-text { color: var(--warn, #e3b341); }
+    .slot .hint.rule { color: var(--text); opacity: .85; line-height: 1.6; }
+    .lib-tag.rec { background: rgba(63,185,80,0.18); color: var(--ok); }
+    .lib-empty { color: var(--muted); font-size: 0.85rem; padding: 6px 2px; }
+    details.compose { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 10px; }
+    details.compose summary { cursor: pointer; font-size: 0.88rem; color: var(--text); }
+    details.compose select { background: #252a32; color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 4px 6px; font-size: 0.82rem; max-width: 260px; }
+    details.compose .chint { color: var(--muted); font-size: 0.8rem; margin-top: 6px; line-height: 1.6; }
+  </style>
+</head>
+<body>
+<div class="drag-overlay" id="dragOverlay">放到上方的框裡指定用途<br>（放在其他地方：依序填入空的框；照片會當成測試畫面，預設當 709，可在預覽區切換）</div>
+
+<div class="container">
+  <header>
+    <h1>➖ LUT 減法器（v2.9）</h1>
+    <span style="color: var(--muted); font-size: 0.85rem;">全離線純本地端</span>
+  </header>
+  <p class="sub">風格 LUT ＝ 原 LUT ∘ 轉換⁻¹：把「Log → 風格」的 LUT 扣掉官方的「Log → 709」轉換，得到 <code>709 進 → 風格出</code> 的 LUT。結果可以直接丟進逆向工程器分析。</p>
+
+  <div class="slots">
+    <div class="slot" id="slotA" data-slot="A">
+      <div class="role">① 原 LUT（Log → 風格）</div>
+      <div class="hint">例：富士 F-Log2 C 的 ASTIA、ETERNA 等風格 LUT。拖曳或點擊選擇 .cube</div>
+      <div class="fname" id="nameA">尚未載入</div>
+    </div>
+    <div class="minus">−</div>
+    <div class="slot" id="slotB" data-slot="B">
+      <div class="role">② 要扣掉的轉換 LUT（Log → 709）</div>
+      <div class="hint rule">怎麼選：你的 709 素材<b>已經有顏色</b>（機內 709、手機、成品）→ 放 <b>PROVIA</b>；素材是<b>從 Log 轉出來</b>的 → 放 <b>12 號＋PROVIA 曲線</b>（在下方「合成基準」做一次就會記住）。Log 格式必須和 ① 相同。</div>
+      <div class="fname" id="nameB">尚未載入</div>
+    </div>
+  </div>
+  <div class="card" id="libCard">
+    <div class="card-header">
+      <h2>📚 LUT 庫</h2>
+      <span class="controls" id="libNote">載入過的 LUT 都記在這個瀏覽器，下次打開還在；按 ① ② 直接換</span>
+    </div>
+    <div id="libList"></div>
+    <details class="compose">
+      <summary>合成基準：轉換 LUT ＋ 另一個 LUT 的灰階曲線</summary>
+      <div class="controls" style="margin-top: 8px;">
+        轉換 <select id="cmpConv"></select>
+        ＋ 灰階曲線取自 <select id="cmpCurve"></select>
+        <button class="btn btn-sm" id="cmpBtn">合成並加入庫</button>
+      </div>
+      <div class="chint">先套轉換 LUT，再把每個通道套上另一個 LUT 的灰階曲線（三通道平均，逐通道套用）。例：<code>FLog2C_to_FLog2C-709</code> ＋ <code>PROVIA</code> ＝ 富士的 709 色域轉換（含色域壓縮，不是純矩陣）＋逐通道的 PROVIA 影調。注意這不是色彩學上的標準 709：逐通道套曲線會讓暗部顏色變濃、高光顏色變淡，也會有幾度的色相偏移，PROVIA 本身也有這種特性。兩個 LUT 的 Log 輸入格式必須相同。</div>
+    </details>
+  </div>
+
+  <input type="file" id="fileA" accept=".cube,.CUBE" hidden />
+  <input type="file" id="fileB" accept=".cube,.CUBE" hidden />
+
+  <div class="card">
+    <div class="card-header">
+      <h2>計算</h2>
+      <div class="controls">
+        <label>輸出尺寸 <div class="seg" id="outSize"><button type="button" data-v="33">33³（快）</button><button type="button" data-v="65" class="active">65³</button></div></label>
+        <button class="btn" id="runBtn" disabled>▶ 計算風格 LUT</button>
+        <button class="btn" id="exportBtn" disabled>💾 匯出風格 LUT .cube</button>
+      </div>
+    </div>
+    <div class="controls" id="status">請先載入兩個 LUT。</div>
+    <div class="progress"><div id="bar"></div></div>
+  </div>
+
+  <div class="card" id="resultCard" hidden>
+    <div class="card-header"><h2>驗證結果</h2></div>
+    <div id="stats"></div>
+  </div>
+
+  <div class="card" id="previewCard" hidden>
+    <div class="card-header">
+      <h2>四段對照</h2>
+      <div class="controls">
+        <label>測試畫面是 <div class="seg" id="imgKind"><button type="button" data-v="709" class="active" title="已轉成 709 的畫面或一般照片">709</button><button type="button" data-v="log" title="未套任何 LUT 的 Log 截圖">Log</button></div></label>
+        <button class="btn btn-sm" id="loadImageBtn">🖼️ 載入測試畫面</button>
+        <button class="btn btn-sm" id="resetImageBtn">預設圖樣</button>
+        <input type="file" id="imageInput" accept="image/*" hidden />
+      </div>
+    </div>
+    <canvas id="previewCanvas" width="1160" height="180"></canvas>
+    <p style="font-size: 0.8rem; color: var(--muted); margin: 10px 0 0; text-align: center;" id="previewNote"></p>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><h2>ℹ️ 方法與限制</h2></div>
+    <ul class="method">
+      <li>對輸出網格上每個 709 顏色 y，用數值方法（阻尼牛頓法）求出 Log 顏色 x，使「轉換(x) = y」，再取「原 LUT(x)」作為風格 LUT 的值。</li>
+      <li>轉換 LUT 壓扁的地方是多對一，不同的 Log 顏色會變成同一個 709 顏色，例如：高光壓到 1；超出 709 的顏色被壓縮；影調曲線把黑位以下的碼值都壓成 0。原 LUT 若在這些地方保留了差異，同一個 709 顏色就有好幾個說得通的答案，風格 LUT 只能挑其中一個，挑法會影響結果。工具逐點求解時讓答案沿網格連續；兩種求解順序（由亮往暗、由暗往亮）會挑到不同的解，所以先用 33³ 試算兩種，取「接近實拍」驗證誤差較小的。</li>
+      <li>數值反推偶爾會停在平坦區、沒收斂。殘差超過 1 色階時，工具會換多個起點重解；重解後仍失敗的，才算「轉換範圍外」。</li>
+      <li>有些 709 顏色是轉換永遠產生不出來的，它們的值由最接近的可達顏色推得，只影響實際不會出現的顏色，統計為「轉換範圍外」。</li>
+      <li>「合成基準」：轉換 LUT 之後，每個通道再套另一個 LUT 灰階軸（三通道平均、強制單調）的曲線。例如 12 號（富士的色域轉換，含色域壓縮）＋ PROVIA 的曲線，就是「富士色域轉換＋逐通道的 PROVIA 影調」，可用來從任何同格式的風格 LUT 扣出 709 → 709 的風格。它不是色彩學上的標準 709：逐通道套曲線會讓暗部顏色變濃、高光顏色變淡，並有幾度的色相偏移，PROVIA 本身也是如此。</li>
+      <li>兩個 LUT 的 Log 輸入必須是同一種格式（同一種 Log 曲線與色域），否則扣除的結果沒有意義，工具無法替你判斷。</li>
+    </ul>
+  </div>
+</div>
+
+<script id="core">
+'use strict';
+// ====================== 核心運算（無 DOM） ======================
+// ==================== 共用核心 v1 ====================
+// 「3D LUT 逆向工程器」與「LUT 減法器」逐字相同的區塊：.cube 讀寫、取樣、亂數、誤差統計。
+// 修改時兩個檔案要一起改（可用 diff 比對兩檔的這一段）。
+const clamp01 = v => Math.min(Math.max(v, 0), 1);
+const UNIT_DOMAIN = [[0, 0, 0], [1, 1, 1]];
+
+function createIdentityLUT(size = 17) {
+  const data = new Float32Array(size * size * size * 3);
+  let ptr = 0;
+  for (let b = 0; b < size; b++)
+    for (let g = 0; g < size; g++)
+      for (let r = 0; r < size; r++) {
+        data[ptr++] = r / (size - 1);
+        data[ptr++] = g / (size - 1);
+        data[ptr++] = b / (size - 1);
+      }
+  return { size, data, domainMin: [0, 0, 0], domainMax: [1, 1, 1], shaper: null };
+}
+
+// 支援：純 3D、純 1D、1D shaper + 3D（Resolve 格式，1D 資料在前）
+function parseCube(text) {
+  const lines = text.split(/\r?\n/);
+  let size3 = 0, size1 = 0;
+  let domainMin = null, domainMax = null, range1 = null, range3 = null;
+  const values = [];
+
+  for (const raw of lines) {
+    const line = raw.split('#')[0].trim();
+    if (!line) continue;
+    if (/^[-+.\d]/.test(line)) {
+      const parts = line.split(/\s+/);
+      if (parts.length >= 3) {
+        const r = Number(parts[0]), g = Number(parts[1]), b = Number(parts[2]);
+        if (Number.isFinite(r) && Number.isFinite(g) && Number.isFinite(b)) values.push(r, g, b);
+      }
+      continue;
+    }
+    const parts = line.split(/\s+/);
+    const key = parts[0].toUpperCase();
+    const nums = parts.slice(1).map(Number);
+    const ok = k => nums.length >= k && nums.slice(0, k).every(Number.isFinite);
+    switch (key) {
+      case 'LUT_3D_SIZE': size3 = parseInt(parts[1], 10) || 0; break;
+      case 'LUT_1D_SIZE': size1 = parseInt(parts[1], 10) || 0; break;
+      case 'DOMAIN_MIN': if (ok(3)) domainMin = nums.slice(0, 3); break;
+      case 'DOMAIN_MAX': if (ok(3)) domainMax = nums.slice(0, 3); break;
+      case 'LUT_1D_INPUT_RANGE': if (ok(2)) range1 = nums.slice(0, 2); break;
+      case 'LUT_3D_INPUT_RANGE': if (ok(2)) range3 = nums.slice(0, 2); break;
+      default: break; // TITLE 及其他關鍵字
+    }
+  }
+
+  const n = values.length / 3;
+  const rangeTo3 = r => r ? [[r[0], r[0], r[0]], [r[1], r[1], r[1]]] : null;
+  const dom = (domainMin && domainMax) ? [domainMin, domainMax] : null;
+
+  if (size3 > 1 && size1 > 1) {
+    const need = size1 + size3 ** 3;
+    if (n < need) throw new Error(`資料點不足：需要 ${need}（1D ${size1} + 3D ${size3}³），讀到 ${n}`);
+    const sr = rangeTo3(range1) || dom || UNIT_DOMAIN;
+    const dr = rangeTo3(range3) || UNIT_DOMAIN;
+    return {
+      size: size3,
+      data: new Float32Array(values.slice(size1 * 3, need * 3)),
+      domainMin: dr[0], domainMax: dr[1],
+      shaper: { size: size1, data: new Float32Array(values.slice(0, size1 * 3)), min: sr[0], max: sr[1] }
+    };
+  }
+  if (size3 > 1) {
+    const need = size3 ** 3;
+    if (n < need) throw new Error(`資料點不足：需要 ${need}（${size3}³），讀到 ${n}`);
+    const dr = dom || rangeTo3(range3) || UNIT_DOMAIN;
+    return { size: size3, data: new Float32Array(values.slice(0, need * 3)), domainMin: dr[0], domainMax: dr[1], shaper: null };
+  }
+  if (size1 > 1) {
+    if (n < size1) throw new Error(`資料點不足：需要 ${size1}（1D），讀到 ${n}`);
+    const sr = dom || rangeTo3(range1) || UNIT_DOMAIN;
+    const lut = createIdentityLUT(2); // 2³ 恆等網格在三線性內插下是精確的
+    lut.shaper = { size: size1, data: new Float32Array(values.slice(0, size1 * 3)), min: sr[0], max: sr[1] };
+    return lut;
+  }
+  throw new Error(`無法解析 .cube 檔案：找不到 LUT_3D_SIZE 或 LUT_1D_SIZE（讀到 ${n} 個數據點）`);
+}
+
+function sample1D(sh, c, v) {
+  const norm = (v - sh.min[c]) / ((sh.max[c] - sh.min[c]) || 1);
+  const p = clamp01(norm) * (sh.size - 1);
+  const i = Math.floor(p);
+  if (i >= sh.size - 1) return sh.data[(sh.size - 1) * 3 + c];
+  const f = p - i;
+  return sh.data[i * 3 + c] * (1 - f) + sh.data[(i + 1) * 3 + c] * f;
+}
+
+function sampleLUT(lut, r, g, b) {
+  if (lut.shaper) {
+    r = sample1D(lut.shaper, 0, r);
+    g = sample1D(lut.shaper, 1, g);
+    b = sample1D(lut.shaper, 2, b);
+  }
+  const { size, data, domainMin, domainMax } = lut;
+  const maxIdx = size - 1;
+  const x = clamp01((r - domainMin[0]) / ((domainMax[0] - domainMin[0]) || 1)) * maxIdx;
+  const y = clamp01((g - domainMin[1]) / ((domainMax[1] - domainMin[1]) || 1)) * maxIdx;
+  const z = clamp01((b - domainMin[2]) / ((domainMax[2] - domainMin[2]) || 1)) * maxIdx;
+  const x0 = Math.min(Math.floor(x), maxIdx), x1 = Math.min(x0 + 1, maxIdx);
+  const y0 = Math.min(Math.floor(y), maxIdx), y1 = Math.min(y0 + 1, maxIdx);
+  const z0 = Math.min(Math.floor(z), maxIdx), z1 = Math.min(z0 + 1, maxIdx);
+  const dx = x - x0, dy = y - y0, dz = z - z0;
+  const idx = (ix, iy, iz) => ((iz * size + iy) * size + ix) * 3;
+  const i000 = idx(x0, y0, z0), i100 = idx(x1, y0, z0), i010 = idx(x0, y1, z0), i110 = idx(x1, y1, z0);
+  const i001 = idx(x0, y0, z1), i101 = idx(x1, y0, z1), i011 = idx(x0, y1, z1), i111 = idx(x1, y1, z1);
+  const res = [0, 0, 0];
+  for (let i = 0; i < 3; i++) {
+    const c00 = data[i000 + i] * (1 - dx) + data[i100 + i] * dx;
+    const c01 = data[i001 + i] * (1 - dx) + data[i101 + i] * dx;
+    const c10 = data[i010 + i] * (1 - dx) + data[i110 + i] * dx;
+    const c11 = data[i011 + i] * (1 - dx) + data[i111 + i] * dx;
+    const c0 = c00 * (1 - dy) + c10 * dy;
+    const c1 = c01 * (1 - dy) + c11 * dy;
+    res[i] = c0 * (1 - dz) + c1 * dz;
+  }
+  return res;
+}
+
+// LUT 的輸入範圍（第一段：shaper 或 3D 的 DOMAIN）
+function inputRange(lut) {
+  return lut.shaper ? { min: lut.shaper.min, max: lut.shaper.max } : { min: lut.domainMin, max: lut.domainMax };
+}
+function isNonUnitInput(lut) {
+  const { min, max } = inputRange(lut);
+  return !!lut.shaper || min.some(v => Math.abs(v) > 1e-6) || max.some(v => Math.abs(v - 1) > 1e-6);
+}
+// 0–1 正規化座標 → 實際輸入值；以正規化座標取樣（自動對應到 DOMAIN／shaper 範圍）
+function denorm(lut, x) {
+  const { min, max } = inputRange(lut);
+  return [min[0] + x[0] * (max[0] - min[0]), min[1] + x[1] * (max[1] - min[1]), min[2] + x[2] * (max[2] - min[2])];
+}
+function sampleNorm(lut, r, g, b) { return sampleLUT(lut, ...denorm(lut, [r, g, b])); }
+
+function hsvToRgb(h, s, v) {
+  const f = (n, k = (n + h * 6) % 6) => v - v * s * Math.max(Math.min(k, 4 - k, 1), 0);
+  return [f(5), f(3), f(1)];
+}
+// 固定種子的線性同餘亂數（Numerical Recipes 常數），回傳 [0,1)；結果可重現
+const lcg = seed => { let s = seed >>> 0; return () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296; };
+// 誤差統計（單位 /255）：平均、p95、p99、最大、> thr 色階的比例（百分位取 nearest-rank）
+function errStats(errs, thr = 2) {
+  const n = errs.length;
+  if (!n) return { n: 0, mean: 0, p95: 0, p99: 0, max: 0, over: 0 };
+  const a = Float64Array.from(errs).sort();
+  let sum = 0, over = 0;
+  for (let i = 0; i < n; i++) { sum += a[i]; if (a[i] > thr) over++; }
+  const q = p => a[Math.min(n - 1, Math.max(0, Math.ceil(p * n) - 1))];
+  return { n, mean: sum / n, p95: q(0.95), p99: q(0.99), max: a[n - 1], over: over / n };
+}
+// 3D LUT → .cube 文字（輸入域不是 0–1 時寫入 DOMAIN_MIN/MAX；shaper 不寫，呼叫端應先烘進 3D）
+function cubeText(L, title) {
+  const n = L.size, d = L.data, f6 = v => v.toFixed(6), lines = [`TITLE "${title}"`, `LUT_3D_SIZE ${n}`];
+  const unit = L.domainMin.every(v => Math.abs(v) < 1e-9) && L.domainMax.every(v => Math.abs(v - 1) < 1e-9);
+  if (!unit) lines.push(`DOMAIN_MIN ${L.domainMin.map(f6).join(' ')}`, `DOMAIN_MAX ${L.domainMax.map(f6).join(' ')}`);
+  for (let i = 0; i < n * n * n; i++) lines.push(`${f6(d[i * 3])} ${f6(d[i * 3 + 1])} ${f6(d[i * 3 + 2])}`);
+  return lines.join('\n') + '\n';
+}
+// ==================== 共用核心結束 ====================
+
+// ---------- 反推轉換 LUT ----------
+// 正向取樣表 + 空間雜湊，用來找初始猜測值
+function makeForwardIndex(B, n = 33, cells = 24) {
+  const N = n * n * n, xs = new Float32Array(N * 3), ys = new Float32Array(N * 3);
+  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  let p = 0;
+  for (let b = 0; b < n; b++)
+    for (let g = 0; g < n; g++)
+      for (let r = 0; r < n; r++, p++) {
+        const x = [r / (n - 1), g / (n - 1), b / (n - 1)];
+        const y = sampleNorm(B, ...x);
+        for (let c = 0; c < 3; c++) {
+          xs[p * 3 + c] = x[c]; ys[p * 3 + c] = y[c];
+          lo[c] = Math.min(lo[c], y[c]); hi[c] = Math.max(hi[c], y[c]);
+        }
+      }
+  const span = lo.map((l, c) => (hi[c] - l) || 1);
+  const cellOf = (v, c) => Math.min(cells - 1, Math.max(0, Math.floor((v - lo[c]) / span[c] * cells)));
+  const buckets = new Array(cells ** 3);
+  for (let i = 0; i < N; i++) {
+    const k = (cellOf(ys[i * 3 + 2], 2) * cells + cellOf(ys[i * 3 + 1], 1)) * cells + cellOf(ys[i * 3], 0);
+    (buckets[k] || (buckets[k] = [])).push(i);
+  }
+  const nearest = y => {
+    const c0 = [0, 1, 2].map(c => cellOf(y[c], c));
+    let best = -1, bestD = Infinity, foundRing = -1;
+    for (let ring = 0; ring < cells; ring++) {
+      if (foundRing >= 0 && ring > foundRing + 1) break;
+      for (let dz = -ring; dz <= ring; dz++)
+        for (let dy = -ring; dy <= ring; dy++)
+          for (let dx = -ring; dx <= ring; dx++) {
+            if (Math.max(Math.abs(dx), Math.abs(dy), Math.abs(dz)) !== ring) continue;
+            const X = c0[0] + dx, Y = c0[1] + dy, Z = c0[2] + dz;
+            if (X < 0 || Y < 0 || Z < 0 || X >= cells || Y >= cells || Z >= cells) continue;
+            const list = buckets[(Z * cells + Y) * cells + X];
+            if (!list) continue;
+            for (const i of list) {
+              const d0 = ys[i * 3] - y[0], d1 = ys[i * 3 + 1] - y[1], d2 = ys[i * 3 + 2] - y[2];
+              const d = d0 * d0 + d1 * d1 + d2 * d2;
+              if (d < bestD) { bestD = d; best = i; }
+            }
+          }
+      if (best >= 0 && foundRing < 0) foundRing = ring;
+    }
+    return best < 0 ? [0.5, 0.5, 0.5] : [xs[best * 3], xs[best * 3 + 1], xs[best * 3 + 2]];
+  };
+  return { nearest };
+}
+
+function solve3(A, b) { // Cramer
+  const det = M => M[0][0] * (M[1][1] * M[2][2] - M[1][2] * M[2][1]) - M[0][1] * (M[1][0] * M[2][2] - M[1][2] * M[2][0]) + M[0][2] * (M[1][0] * M[2][1] - M[1][1] * M[2][0]);
+  const D = det(A);
+  if (Math.abs(D) < 1e-18) return null;
+  return [0, 1, 2].map(k => det(A.map((row, i) => row.map((v, j) => j === k ? b[i] : v))) / D);
+}
+
+// 阻尼牛頓法（Levenberg–Marquardt），x 為 0–1 正規化 Log 座標，限制在 [0,1]
+function solveInverse(B, y, x0, maxIter = 30) {
+  let x = x0.slice();
+  const F = v => { const o = sampleNorm(B, ...v); return [o[0] - y[0], o[1] - y[1], o[2] - y[2]]; };
+  let f = F(x), cost = f[0] * f[0] + f[1] * f[1] + f[2] * f[2], lambda = 1e-3;
+  for (let it = 0; it < maxIter && cost > 1e-14; it++) {
+    const J = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+    for (let k = 0; k < 3; k++) {
+      const h = x[k] > 0.999 ? -1e-3 : 1e-3;
+      const xp = x.slice(); xp[k] += h;
+      const fp = F(xp);
+      for (let i = 0; i < 3; i++) J[i][k] = (fp[i] - f[i]) / h;
+    }
+    const JTJ = [0, 1, 2].map(i => [0, 1, 2].map(j => J[0][i] * J[0][j] + J[1][i] * J[1][j] + J[2][i] * J[2][j]));
+    const JTf = [0, 1, 2].map(i => J[0][i] * f[0] + J[1][i] * f[1] + J[2][i] * f[2]);
+    let accepted = false;
+    for (let t = 0; t < 8; t++) {
+      const A = JTJ.map((row, i) => row.map((v, j) => i === j ? v + lambda * (v + 1e-9) : v));
+      const dx = solve3(A, JTf.map(v => -v));
+      if (!dx) { lambda *= 10; continue; }
+      const xn = x.map((v, i) => clamp01(v + dx[i]));
+      const fn = F(xn), cn = fn[0] * fn[0] + fn[1] * fn[1] + fn[2] * fn[2];
+      if (cn < cost) { x = xn; f = fn; cost = cn; lambda = Math.max(lambda * 0.3, 1e-9); accepted = true; break; }
+      lambda *= 10;
+    }
+    if (!accepted) break;
+  }
+  return { x, err: Math.max(Math.abs(f[0]), Math.abs(f[1]), Math.abs(f[2])) };
+}
+
+const tick = () => new Promise(r => setTimeout(r, 0));
+
+// 主程序：S(y) = A(B⁻¹(y))，y 為 709 網格
+// 依序逐點求解，暖啟動取已解的相鄰點（解會沿網格連續）；殘差 > 1/255 時換多個起點重解。
+// desc=true 由亮往暗、false 由暗往亮：轉換 LUT 多對一（同一個 709 對到好幾個 Log）時，兩種順序會挑到不同的解，
+// 哪個較好取決於 LUT，由 run() 先以 33³ 試算、用「接近實拍」取樣的驗證誤差決定。
+// 由中心往外：格點依離立方體中心的「殼層」由內往外解（同一層先解面中心、後解邊角），暖啟動優先取內層已解的鄰點。
+// 邊界面（某通道 = 0 或 1，例如過曝高光）因此從內部連續延伸出去，不會被從另一個邊界掃過來的解帶偏。
+async function subtractCenterOut(A, B, size = 65, onProgress = () => {}) {
+  const index = makeForwardIndex(B);
+  const N = size, M = N - 1, c0 = M / 2;
+  const X = new Float32Array(N * N * N * 3), data = new Float32Array(N * N * N * 3), err = new Float32Array(N * N * N), done = new Uint8Array(N * N * N);
+  const at = (r, g, b) => (b * N + g) * N + r;
+  const cost = (x, y) => { const o = sampleNorm(B, ...x); return Math.max(Math.abs(o[0] - y[0]), Math.abs(o[1] - y[1]), Math.abs(o[2] - y[2])); };
+  const rnd = lcg(4242);
+  const shell = (r, g, b) => Math.max(Math.abs(r - c0), Math.abs(g - c0), Math.abs(b - c0));
+  const eu = p => (p[0] - c0) ** 2 + (p[1] - c0) ** 2 + (p[2] - c0) ** 2;
+  const nodes = [];
+  for (let b = 0; b < N; b++) for (let g = 0; g < N; g++) for (let r = 0; r < N; r++) nodes.push([r, g, b]);
+  nodes.sort((p, q) => shell(...p) - shell(...q) || eu(p) - eu(q));
+  const NB = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+  let retried = 0, rescued = 0;
+  const step = N * N;
+  for (let k = 0; k < nodes.length; k++) {
+    const [r, g, b] = nodes[k];
+    const y = [r / M, g / M, b / M], sh = shell(r, g, b), inner = [], same = [];
+    for (const [dr, dg, db] of NB) {
+      const R = r + dr, G = g + dg, Bq = b + db;
+      if (R < 0 || G < 0 || Bq < 0 || R > M || G > M || Bq > M) continue;
+      const i = at(R, G, Bq);
+      if (!done[i]) continue;
+      (shell(R, G, Bq) < sh ? inner : same).push(i);
+    }
+    const cands = inner.length ? inner : same;
+    let x0 = null, cb = Infinity;
+    for (const i of cands) { const x = [X[i * 3], X[i * 3 + 1], X[i * 3 + 2]], c = cost(x, y); if (c < cb) { cb = c; x0 = x; } }
+    if (!x0) x0 = index.nearest(y);
+    let sol = solveInverse(B, y, x0);
+    if (sol.err > 1 / 255) {
+      retried++;
+      const starts = [];
+      for (const i of same.concat(inner)) starts.push([X[i * 3], X[i * 3 + 1], X[i * 3 + 2]]);
+      starts.push(index.nearest(y));
+      starts.push(sol.x.map(v => 0.15 + 0.7 * v));
+      for (let q = 0; q < 6; q++) starts.push([rnd(), rnd(), rnd()]);
+      for (const s0 of starts) { const alt = solveInverse(B, y, s0, 40); if (alt.err < sol.err) sol = alt; if (sol.err <= 1 / 255) break; }
+      if (sol.err <= 1 / 255) rescued++;
+    }
+    const i = at(r, g, b);
+    X.set(sol.x, i * 3); err[i] = sol.err; done[i] = 1;
+    data.set(sampleLUT(A, ...denorm(B, sol.x)), i * 3);
+    if ((k + 1) % step === 0) { onProgress((k + 1) / nodes.length); await tick(); }
+  }
+  onProgress(1);
+  const style = { size: N, data, domainMin: [0, 0, 0], domainMax: [1, 1, 1], shaper: null };
+  const { min, max } = inputRange(B);
+  const Xd = new Float32Array(X.length);
+  for (let i = 0; i < X.length; i += 3) for (let c = 0; c < 3; c++) Xd[i + c] = min[c] + X[i + c] * (max[c] - min[c]);
+  return { style, inverse: { size: N, data: Xd, domainMin: [0, 0, 0], domainMax: [1, 1, 1], shaper: null }, err, X, retried, rescued };
+}
+// order：'asc' 由暗往亮、'desc' 由亮往暗（也接受 true/false）、'center' 由中心往外
+async function subtractLUT(A, B, size = 65, onProgress = () => {}, order = 'desc') {
+  if (order === 'center') return subtractCenterOut(A, B, size, onProgress);
+  return subtractScan(A, B, size, onProgress, order === true || order === 'desc');
+}
+async function subtractScan(A, B, size = 65, onProgress = () => {}, desc = true) {
+  const index = makeForwardIndex(B);
+  const N = size, M = N - 1;
+  const X = new Float32Array(N * N * N * 3), data = new Float32Array(N * N * N * 3), err = new Float32Array(N * N * N);
+  const at = (r, g, b) => (b * N + g) * N + r;
+  const cost = (x, y) => { const o = sampleNorm(B, ...x); return Math.max(Math.abs(o[0] - y[0]), Math.abs(o[1] - y[1]), Math.abs(o[2] - y[2])); };
+  const rnd = lcg(4242);
+  let retried = 0, rescued = 0;
+  const ord = k => desc ? M - k : k, st = desc ? 1 : -1;
+  for (let kb = 0; kb <= M; kb++) { const b = ord(kb);
+    for (let kg = 0; kg <= M; kg++) { const g = ord(kg);
+      for (let kr = 0; kr <= M; kr++) { const r = ord(kr);
+        const y = [r / M, g / M, b / M];
+        const cands = [];
+        if (kr > 0) cands.push(at(r + st, g, b));
+        if (kg > 0) cands.push(at(r, g + st, b));
+        if (kb > 0) cands.push(at(r, g, b + st));
+        let x0 = null, c0 = Infinity;
+        for (const i of cands) {
+          const x = [X[i * 3], X[i * 3 + 1], X[i * 3 + 2]], c = cost(x, y);
+          if (c < c0) { c0 = c; x0 = x; }
+        }
+        if (!x0) x0 = index.nearest(y);
+        let sol = solveInverse(B, y, x0);
+        if (sol.err > 1 / 255) {
+          retried++;
+          const starts = [index.nearest(y)];
+          for (const i of cands) starts.push([X[i * 3], X[i * 3 + 1], X[i * 3 + 2]]);
+          starts.push(sol.x.map(v => 0.15 + 0.7 * v));            // 從邊界往內拉
+          for (let k = 0; k < 6; k++) starts.push([rnd(), rnd(), rnd()]);
+          for (const s0 of starts) {
+            const alt = solveInverse(B, y, s0, 40);
+            if (alt.err < sol.err) sol = alt;
+            if (sol.err <= 1 / 255) break;
+          }
+          if (sol.err <= 1 / 255) rescued++;
+        }
+        const i = at(r, g, b);
+        X.set(sol.x, i * 3);
+        err[i] = sol.err;
+        data.set(sampleLUT(A, ...denorm(B, sol.x)), i * 3);
+      } }
+    onProgress((kb + 1) / N);
+    await tick();
+  }
+  const style = { size: N, data, domainMin: [0, 0, 0], domainMax: [1, 1, 1], shaper: null };
+  const { min, max } = inputRange(B);
+  const Xd = new Float32Array(X.length);
+  for (let i = 0; i < X.length; i += 3) for (let c = 0; c < 3; c++) Xd[i + c] = min[c] + X[i + c] * (max[c] - min[c]);
+  const inverse = { size: N, data: Xd, domainMin: [0, 0, 0], domainMax: [1, 1, 1], shaper: null };
+  return { style, inverse, err, X, retried, rescued };
+}
+
+const SAT_BINS = [
+  { key: 'normal', label: '一般顏色（709 飽和度 < 0.4：膚色、天空、一般景物）', lo: 0, hi: 0.4 },
+  { key: 'mid', label: '偏飽和（0.4–0.6）', lo: 0.4, hi: 0.6 },
+  { key: 'high', label: '高飽和（≥ 0.6：霓虹、LED、鮮豔花朵）', lo: 0.6, hi: 1.01 }
+];
+// 與 Log 格式無關的「近實拍」取樣：沿轉換 LUT 的灰軸、在畫面可見亮度範圍內取灰階位置，
+// 再往隨機方向偏離灰軸（Log 空間距離 0.2·u²：中位數約 0.05，接近實拍顏色的分布）
+function nearNeutralLog(B, n, seed = 31337) {
+  const rnd = lcg(seed);
+  const K = 256, vis = [];
+  for (let k = 0; k <= K; k++) { const t = k / K, o = sampleNorm(B, t, t, t), m = (o[0] + o[1] + o[2]) / 3; if (m > 0.02 && m < 0.98) vis.push(t); }
+  const lo = vis.length ? vis[0] : 0, hi = vis.length ? vis[vis.length - 1] : 1;
+  const out = [];
+  while (out.length < n) {
+    const t = lo + (hi - lo) * rnd();
+    let d = [rnd() - 0.5, rnd() - 0.5, rnd() - 0.5];
+    const m = (d[0] + d[1] + d[2]) / 3; d = d.map(v => v - m);
+    const a = Math.max(...d.map(Math.abs)) || 1, u = rnd(), r = 0.2 * u * u;
+    out.push(d.map(v => clamp01(t + v / a * r)));
+  }
+  return out;
+}
+function verifyNear(A, B, style, n = 20000, seed) {
+  const errs = [];
+  for (const x of nearNeutralLog(B, n, seed)) {
+    const ref = sampleLUT(A, ...denorm(B, x)).map(clamp01), out = sampleLUT(style, ...sampleNorm(B, ...x).map(clamp01)).map(clamp01);
+    errs.push(Math.max(...ref.map((v, k) => Math.abs(v - out[k]))) * 255);
+  }
+  return errStats(errs);
+}
+// 驗證：比較 原 LUT(x) 與 風格(轉換(x))，單位 /255。
+// 主要組別用「接近實拍」取樣（nearNeutralLog），依轉換後 709 畫面的飽和度分組；
+// 另以整個 Log 立方體均勻取樣當壓力測試（大多是現實不會出現的極端組合）。
+// 分組：近黑（最亮通道 < 3%）→ 被基準壓到邊界（709 最暗通道 < 8 色階，多半是超出 709 的顏色）→ 近白（最亮通道 > 97%）→ 其餘依飽和度三組。
+// 每個樣本只屬於一組，各組樣本數加總 = 全部。
+function verifySubtract(A, B, style, n = 60000) {
+  const err1 = x => {
+    const ref = sampleLUT(A, ...denorm(B, x)).map(clamp01);
+    const conv = sampleNorm(B, ...x).map(clamp01);
+    const out = sampleLUT(style, ...conv).map(clamp01);
+    return { e: Math.max(...ref.map((v, k) => Math.abs(v - out[k]))) * 255, y: conv };
+  };
+  const near = [], clipped = [], dark = [], bright = [];
+  const bins = SAT_BINS.map(b => ({ key: b.key, label: b.label, lo: b.lo, hi: b.hi, errs: [] }));
+  for (const x of nearNeutralLog(B, n, 777)) {
+    const { e, y } = err1(x);
+    near.push(e);
+    const mx = Math.max(...y), mn = Math.min(...y);
+    if (mx < 0.03) { dark.push(e); continue; }
+    if (mn * 255 < 8) { clipped.push(e); continue; }
+    if (mx > 0.97) { bright.push(e); continue; }
+    const S = (mx - mn) / mx;
+    bins.find(b => S >= b.lo && S < b.hi).errs.push(e);
+  }
+  const rnd = lcg(12345);
+  const cube = [];
+  for (let i = 0; i < 40000; i++) cube.push(err1([rnd(), rnd(), rnd()]).e);
+  return {
+    near: errStats(near), clipped: errStats(clipped), dark: errStats(dark), bright: errStats(bright), all: errStats(cube),
+    bins: bins.map(b => ({ key: b.key, label: b.label, ...errStats(b.errs) }))
+  };
+}
+// 解的唯一性估計：在輸出格點的子樣本上，用不同的初始猜測（固定種子的隨機起點、立方體對角起點）重新求解，
+// 兩邊都收斂（誤差 ≤ 1/255）但風格值（原 LUT(x)）相差 > 2/255 的比例 → 減數 LUT 多對一、解不唯一
+function nonUniqueFraction(A, B, X, size, stride = 4) {
+  const rnd = lcg(987654);
+  const M = size - 1, idx = [];
+  for (let v = 0; v <= M; v += stride) idx.push(v);
+  if (idx[idx.length - 1] !== M) idx.push(M);
+  let tested = 0, conv = 0, diff = 0, maxD = 0;
+  for (const b of idx) for (const g of idx) for (const r of idx) {
+    const i = (b * size + g) * size + r, y = [r / M, g / M, b / M];
+    const x1 = [X[i * 3], X[i * 3 + 1], X[i * 3 + 2]];
+    const o1 = sampleNorm(B, ...x1);
+    tested++;
+    if (Math.max(...o1.map((v, k) => Math.abs(v - y[k]))) > 1 / 255) continue;
+    conv++;
+    const a1 = sampleLUT(A, ...denorm(B, x1)).map(clamp01);
+    let d = 0;
+    for (const x0 of [[rnd(), rnd(), rnd()], x1.map(v => 1 - v)]) {
+      const s = solveInverse(B, y, x0, 40);
+      if (s.err > 1 / 255) continue;
+      const a2 = sampleLUT(A, ...denorm(B, s.x)).map(clamp01);
+      d = Math.max(d, ...a1.map((v, k) => Math.abs(v - a2[k])));
+    }
+    d *= 255;
+    if (d > 2) diff++;
+    maxD = Math.max(maxD, d);
+  }
+  return { tested, converged: conv, frac: conv ? diff / conv : 0, max: maxD };
+}
+
+// 合成基準：B' = T ∘ conv。T 是 src 灰軸（三通道平均、強制單調）的曲線，逐通道套在 conv 的每個格點輸出上（不重新取樣）
+function grayCurveOf(lut) {
+  const N = 4096, ys = new Float64Array(N);
+  for (let i = 0; i < N; i++) { const x = i / (N - 1); const o = sampleLUT(lut, x, x, x); ys[i] = (o[0] + o[1] + o[2]) / 3; }
+  for (let i = 1; i < N; i++) if (ys[i] < ys[i - 1]) ys[i] = ys[i - 1];
+  return v => { const x = clamp01(v) * (N - 1), i = Math.min(N - 2, Math.floor(x)), t = x - i; return ys[i] + (ys[i + 1] - ys[i]) * t; };
+}
+function composeLUT(conv, src) {
+  if (conv.shaper) throw new Error('轉換 LUT 帶有 1D shaper，目前不支援合成。');
+  const T = grayCurveOf(src);
+  const out = { size: conv.size, data: new Float32Array(conv.data.length), domainMin: conv.domainMin, domainMax: conv.domainMax, shaper: null };
+  for (let i = 0; i < conv.data.length; i++) out.data[i] = T(conv.data[i]);
+  return out;
+}
+
+// 高光邊緣平順度：沿 709 色相環、低飽和（S ≤ 0.3），亮度從 253 到 255（剛好碰到過曝邊界）時，
+// 風格 LUT 的輸出跳了多少。跳超過 8 色階的比例 > 10% 判為「注意」（實拍的過曝天空、燈光邊緣會出現撕裂色塊）。
+function highlightEdgeCheck(style) {
+  let big = 0, cnt = 0, max = 0;
+  for (let h = 0; h < 360; h += 2) for (let s = 0.02; s <= 0.3 + 1e-9; s += 0.01) {
+    const a = sampleLUT(style, ...hsvToRgb(h / 360, s, 1)), b = sampleLUT(style, ...hsvToRgb(h / 360, s, 1 - 2 / 255));
+    const d = Math.max(...a.map((x, k) => Math.abs(x - b[k]))) * 255;
+    cnt++; if (d > 8) big++; if (d > max) max = d;
+  }
+  return { frac: big / cnt, max, ok: big / cnt <= 0.1 };
+}
+function outOfRangeFraction(err, tol = 1 / 255) {
+  let k = 0;
+  for (let i = 0; i < err.length; i++) if (err[i] > tol) k++;
+  return k / err.length;
+}
+// 轉換 LUT 的多對一程度：輸出變化極小的格點比例（截斷區）
+function flatFraction(B, n = 17) {
+  let flat = 0, cnt = 0;
+  const h = 1 / (n - 1);
+  for (let b = 0; b < n; b++)
+    for (let g = 0; g < n; g++)
+      for (let r = 0; r < n; r++) {
+        const x = [r * h, g * h, b * h], o = sampleNorm(B, ...x);
+        let minMove = Infinity;
+        for (let k = 0; k < 3; k++) {
+          const xp = x.slice(); xp[k] = x[k] < 1 ? x[k] + h * 0.5 : x[k] - h * 0.5;
+          const op = sampleNorm(B, ...xp);
+          minMove = Math.min(minMove, Math.max(...op.map((v, i) => Math.abs(v - o[i]))));
+        }
+        if (minMove < 0.5 / 255) flat++;
+        cnt++;
+      }
+  return flat / cnt;
+}
+</script>
+
+<script>
+'use strict';
+// ====================== 介面 ======================
+const $ = id => document.getElementById(id);
+const state = { A: null, B: null, idA: null, idB: null, nameA: '', nameB: '', result: null, view: null, busy: false, token: 0, rerun: false };
+// 設定（①②、輸出尺寸）一改就遞增 token；正在算的那一輪發現 token 不符就丟棄結果，結束後用新設定重算
+function invalidate() {
+  state.token++;
+  if (state.busy) state.rerun = true;
+  // 設定一改，舊的判定和預覽就不再對應目前的 ①②，立刻收起來
+  if (state.result) {
+    state.result = null;
+    $('resultCard').hidden = true;
+    $('previewCard').hidden = true;
+    $('exportBtn').disabled = true;
+  }
+}
+
+document.querySelectorAll('.seg').forEach(seg => {
+  seg.value = (seg.querySelector('button.active') || seg.querySelector('button')).dataset.v;
+  seg.addEventListener('click', e => {
+    const btn = e.target.closest('button');
+    if (!btn || btn.dataset.v === seg.value) return;
+    seg.querySelectorAll('button').forEach(b => b.classList.toggle('active', b === btn));
+    seg.value = btn.dataset.v;
+    seg.dispatchEvent(new Event('change'));
+  });
+});
+
+function setStatus(t) { $('status').textContent = t; }
+
+// ---------- LUT 庫（IndexedDB；不能用時只記在這次） ----------
+const lib = { items: [], parsed: new Map(), db: null, persist: true };
+const LS_LAST = 'lutsub.last';
+function idbOpen() {
+  return new Promise((res, rej) => {
+    try {
+      const r = indexedDB.open('lut-subtractor', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('luts', { keyPath: 'id' });
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    } catch (e) { rej(e); }
+  });
+}
+function idbReq(mode, fn) {
+  return new Promise((res, rej) => {
+    if (!lib.db) return res(null);
+    try {
+      const tx = lib.db.transaction('luts', mode), st = tx.objectStore('luts'), r = fn(st);
+      tx.oncomplete = () => res(r && r.result);
+      tx.onerror = () => rej(tx.error);
+    } catch (e) { rej(e); }
+  });
+}
+function lutDesc(lut) { return lut.shaper && lut.size === 2 ? `1D ${lut.shaper.size}` : `${lut.size}³${lut.shaper ? ' + 1D shaper' : ''}`; }
+function getParsed(id) {
+  if (!lib.parsed.has(id)) { const it = lib.items.find(x => x.id === id); lib.parsed.set(id, parseCube(it.text)); }
+  return lib.parsed.get(id);
+}
+async function addToLib(name, text) {
+  const lut = parseCube(text);                       // 先確認讀得懂再存
+  let it = lib.items.find(x => x.name === name);
+  if (it) { it.text = text; it.desc = lutDesc(lut); it.added = Date.now(); }
+  else { it = { id: 'L' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, text, desc: lutDesc(lut), added: Date.now() }; lib.items.push(it); }
+  lib.parsed.set(it.id, lut);
+  try { await idbReq('readwrite', st => st.put(it)); }
+  catch (e) { lib.persist = false; noteLib(); }
+  renderLib();
+  return it.id;
+}
+async function removeFromLib(id) {
+  lib.items = lib.items.filter(x => x.id !== id);
+  lib.parsed.delete(id);
+  try { await idbReq('readwrite', st => st.delete(id)); } catch (e) {}
+  ['A', 'B'].forEach(slot => { if (state['id' + slot] === id) clearSlot(slot); });
+  renderLib();
+}
+function noteLib() {
+  if (!lib.persist) $('libNote').textContent = '這個瀏覽器不能長期記住（重新整理後會清空），這次開著時仍可按 ① ② 直接換';
+}
+function saveLast() { try { localStorage.setItem(LS_LAST, JSON.stringify({ A: state.idA, B: state.idB })); } catch (e) {} }
+function clearSlot(slot) {
+  invalidate();
+  state[slot] = null; state['id' + slot] = null; state['name' + slot] = '';
+  $('name' + slot).textContent = '尚未載入';
+  $('slot' + slot).classList.remove('filled');
+  state.result = null; $('exportBtn').disabled = true;
+  syncRunBtn(); saveLast(); renderLib();
+}
+function syncRunBtn() { if (!state.busy) $('runBtn').disabled = !(state.A && state.B); }
+function useLut(id, slot, autoRun = true) {
+  const it = lib.items.find(x => x.id === id);
+  if (!it) return;
+  let lut;
+  try { lut = getParsed(id); } catch (err) { alert(err.message); return; }
+  invalidate();
+  state[slot] = lut; state['id' + slot] = id; state['name' + slot] = it.name;
+  $('name' + slot).textContent = `${it.name}.cube（${it.desc}）`;
+  $('slot' + slot).classList.add('filled');
+  state.result = null; $('exportBtn').disabled = true;
+  renderLib(); syncRunBtn(); saveLast();
+  if (state.A && state.B) { if (autoRun) run(); else setStatus('已還原上次的 ① ②，按「計算風格 LUT」開始。'); }
+  else setStatus(`請再載入${state.A ? '②轉換 LUT' : '①原 LUT'}，或從 LUT 庫選一個。`);
+}
+// 依檔名辨認兩個定案基準，在 LUT 庫標出來（使用者不用記）
+function baseHint(name) {
+  if (/_plus_.*provia.*_curve$|plusPROVIAcurve/i.test(name)) return '建議當 ②：素材從 Log 轉出';
+  if (/provia/i.test(name) && !/_minus_|_from_|_plus_/i.test(name)) return '建議當 ②：素材已有顏色';
+  return '';
+}
+function renderLib() {
+  const box = $('libList');
+  box.innerHTML = '';
+  if (!lib.items.length) { box.innerHTML = '<div class="lib-empty">還沒有 LUT。拖進上面的 ① ② 框，就會自動記到這裡。</div>'; }
+  const items = [...lib.items].sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant'));
+  for (const it of items) {
+    const row = document.createElement('div');
+    const inA = state.idA === it.id, inB = state.idB === it.id;
+    row.className = 'lib-row' + (inA ? ' inA' : '') + (inB ? ' inB' : '');
+    const nm = document.createElement('div');
+    nm.innerHTML = `<span class="lib-name"></span><span class="lib-desc">${it.desc}</span>` + (inA ? '<span class="lib-tag">① 使用中</span>' : '') + (inB ? '<span class="lib-tag">② 使用中</span>' : '');
+    nm.querySelector('.lib-name').textContent = it.name;
+    const rec = baseHint(it.name);
+    if (rec) { const t = document.createElement('span'); t.className = 'lib-tag rec'; t.textContent = rec; nm.appendChild(t); }
+    const btns = document.createElement('div'); btns.className = 'lib-btns';
+    [['A', '設為 ①'], ['B', '設為 ②']].forEach(([slot, t]) => {
+      const b = document.createElement('button');
+      b.className = 'btn btn-sm' + (state['id' + slot] === it.id ? ' on' : '');
+      b.textContent = t;
+      b.title = slot === 'A' ? '當原 LUT（Log → 風格）' : '當要扣掉的轉換 LUT（Log → 709）';
+      b.addEventListener('click', () => useLut(it.id, slot));
+      btns.appendChild(b);
+    });
+    const del = document.createElement('button');
+    del.className = 'lib-del'; del.textContent = '✕'; del.title = '從 LUT 庫移除';
+    del.addEventListener('click', () => { if (confirm(`從 LUT 庫移除「${it.name}」？`)) removeFromLib(it.id); });
+    row.append(nm, btns, del);
+    box.appendChild(row);
+  }
+  // 合成選單
+  ['cmpConv', 'cmpCurve'].forEach(selId => {
+    const sel = $(selId), keep = sel.value;
+    sel.innerHTML = items.length ? '' : '<option value="">（LUT 庫是空的）</option>';
+    for (const it of items) { const o = document.createElement('option'); o.value = it.id; o.textContent = it.name; sel.appendChild(o); }
+    if (items.some(x => x.id === keep)) sel.value = keep;
+    else {
+      const guess = items.find(x => selId === 'cmpConv' ? /709/i.test(x.name) && !/provia|astia|eterna|wdr|_plus_|_minus_/i.test(x.name) : /provia/i.test(x.name) && !/_plus_|_minus_/i.test(x.name));
+      if (guess) sel.value = guess.id;
+    }
+  });
+  if (items.length > 1 && $('cmpConv').value === $('cmpCurve').value) {
+    const other = items.find(x => x.id !== $('cmpConv').value);
+    $('cmpCurve').value = other.id;
+  }
+  $('cmpBtn').disabled = items.length < 2;
+}
+async function composeBase() {
+  const cid = $('cmpConv').value, kid = $('cmpCurve').value;
+  if (!cid || !kid) return;
+  if (cid === kid) { alert('請選兩個不同的 LUT。'); return; }
+  const conv = getParsed(cid), src = getParsed(kid);
+  let out;
+  try { out = composeLUT(conv, src); } catch (err) { alert(err.message); return; }
+  const cn = lib.items.find(x => x.id === cid).name, kn = lib.items.find(x => x.id === kid).name;
+  const name = `${cn}_plus_${kn}_curve`;
+  const id = await addToLib(name, cubeText(out, name));
+  useLut(id, 'B');
+}
+async function initLib() {
+  try {
+    lib.db = await idbOpen();
+    const all = await idbReq('readonly', st => st.getAll());
+    lib.items = all || [];
+  } catch (e) { lib.db = null; lib.persist = false; }
+  noteLib(); renderLib();
+  try {
+    const last = JSON.parse(localStorage.getItem(LS_LAST) || 'null');
+    if (last) {
+      if (last.A && lib.items.some(x => x.id === last.A)) useLut(last.A, 'A', false);
+      if (last.B && lib.items.some(x => x.id === last.B)) useLut(last.B, 'B', false);
+    }
+  } catch (e) {}
+}
+
+function readCube(file, slot) {
+  const reader = new FileReader();
+  reader.onload = async e => {
+    try {
+      const id = await addToLib(file.name.replace(/\.cube$/i, ''), e.target.result);
+      useLut(id, slot);
+    } catch (err) { alert(err.message); }
+  };
+  reader.readAsText(file);
+}
+
+async function run() {
+  if (!state.A || !state.B || state.busy) return;
+  state.busy = true; state.rerun = false;
+  $('runBtn').disabled = true; $('exportBtn').disabled = true;
+  // 這一輪全程只用開始時的快照
+  const job = { A: state.A, B: state.B, nameA: state.nameA, nameB: state.nameB, size: parseInt($('outSize').value, 10), token: state.token };
+  const STALE = new Error('stale');
+  const check = () => { if (job.token !== state.token) throw STALE; };
+  const bar = (lo, hi) => p => { check(); $('bar').style.width = `${(lo + p * (hi - lo)).toFixed(1)}%`; };
+  setStatus('計算中…');
+  const t0 = performance.now();
+  try {
+    // 先用 33³ 試三種求解順序，挑「接近實拍」取樣誤差最小的
+    const ORDERS = [['asc', '由暗往亮'], ['desc', '由亮往暗'], ['center', '由中心往外']];
+    const trial = {};
+    for (let k = 0; k < ORDERS.length; k++) {
+      const [o] = ORDERS[k];
+      setStatus(`比較三種求解順序（33³ 試算 ${k + 1}/3）…`);
+      const r = await subtractLUT(job.A, job.B, 33, bar(k * 10, k * 10 + 10), o);
+      check();
+      trial[o] = { res: r, score: verifyNear(job.A, job.B, r.style, 12000, 99) };
+    }
+    const pick = ORDERS.map(([o]) => o).reduce((a, b) => trial[b].score.mean < trial[a].score.mean ? b : a);
+    const pickName = ORDERS.find(([o]) => o === pick)[1];
+    let res;
+    if (job.size === 33) { res = trial[pick].res; $('bar').style.width = '100%'; }
+    else {
+      setStatus(`計算中（${job.size}³，${pickName}逐點反推）…`); await tick(); check();
+      res = await subtractLUT(job.A, job.B, job.size, bar(30, 100), pick);
+    }
+    res.order = { pick, name: pickName, scores: ORDERS.map(([o, n]) => ({ o, n, mean: trial[o].score.mean })) };
+    setStatus('驗證中…'); await tick(); check();
+    res.verify = verifySubtract(job.A, job.B, res.style);
+    res.outside = outOfRangeFraction(res.err);
+    res.flat = flatFraction(job.B);
+    res.hl = highlightEdgeCheck(res.style);
+    setStatus('檢查解的唯一性…'); await tick(); check();
+    res.nonUnique = nonUniqueFraction(job.A, job.B, res.X, job.size);
+    check();
+    Object.assign(res, { A: job.A, B: job.B, nameA: job.nameA, nameB: job.nameB, size: job.size });
+    state.result = res;
+    setStatus(`完成，用時 ${((performance.now() - t0) / 1000).toFixed(1)} 秒。`);
+    renderStats();
+    if (!state.view) state.view = makePatternView();
+    renderPreview();
+    $('exportBtn').disabled = false;
+  } catch (err) {
+    if (err === STALE) state.rerun = true;
+    else setStatus('計算失敗：' + err.message);
+  } finally {
+    state.busy = false;
+    syncRunBtn();
+    if (state.rerun) { state.rerun = false; if (state.A && state.B) { setStatus('設定已變更，用新設定重新計算…'); run(); } }
+  }
+}
+
+
+// ---------- 驗證結果：易讀版 ----------
+// 誤差單位 /255 ＝ 8-bit 的一個色階。依「平均」與「最差 1%（p99）」判斷肉眼可見程度
+function gradeOf(b) {
+  if (!b || !b.n) return null;
+  if (b.mean <= 1 && b.p99 <= 3) return 0;      // 看不出
+  if (b.mean <= 3 && b.p99 <= 15) return 1;     // 細看才看得出
+  return 2;                                     // 看得出
+}
+const GRADE_TEXT = ['● 看不出差別', '● 仔細比才看得出', '● 看得出差別'];
+const GRADE_COLOR = ['var(--ok)', 'var(--warn)', '#ff7b72'];
+function qualityRow(name, example, b) {
+  const g = gradeOf(b);
+  if (g === null) return `<tr><td>${name}</td><td class="ex">${example}</td><td colspan="2" class="ex">沒有樣本</td></tr>`;
+  const w = Math.min(100, Math.log10(1 + b.mean) / Math.log10(1 + 30) * 100);
+  return `<tr title="平均 ${b.mean.toFixed(2)}／p95 ${b.p95.toFixed(1)}／p99 ${b.p99.toFixed(1)}／最大 ${b.max.toFixed(0)}（/255），樣本 ${b.n}">
+    <td>${name}</td><td class="ex">${example}</td>
+    <td><span class="num">平均 ${b.mean.toFixed(1)}　最差 1%：${b.p99.toFixed(0)}　<span style="opacity:.6">（${b.n} 個樣本）</span></span><div class="bar"><i style="width:${w.toFixed(0)}%;background:${GRADE_COLOR[g]}"></i></div></td>
+    <td><span class="grade g${g}">${GRADE_TEXT[g]}</span></td></tr>`;
+}
+function qualityTable(rows) {
+  return `<table class="qtable"><tr><th>顏色</th><th>常見於</th><th>和原版的差異（色階）</th><th>肉眼</th></tr>${rows.join('')}</table>`;
+}
+function detailRow(label, b) {
+  if (!b || !b.n) return '';
+  return `<tr><td>${label}</td><td>${b.n}</td><td>${b.mean.toFixed(2)}</td><td>${b.p95.toFixed(1)}</td><td>${b.p99.toFixed(1)}</td><td>${b.max.toFixed(0)}</td><td>${(b.over * 100).toFixed(1)}%</td></tr>`;
+}
+function detailTable(rows) {
+  return `<table><tr><th>組別</th><th>樣本</th><th>平均</th><th>p95</th><th>p99</th><th>最大</th><th>&gt;2 色階</th></tr>${rows.join('')}</table>`;
+}
+const UNIT_NOTE = '<p>單位都是「色階」（8-bit 的 0–255 中的一格）。平均＝所有樣本的平均差；p95／p99＝95%／99% 的樣本差異在這個值以內（最差 5%／1% 的門檻）；最大＝取樣中最差的一個。判定：平均 ≤1 且最差 1% ≤3 為「看不出」，平均 ≤3 且最差 1% ≤15 為「仔細比才看得出」，其餘為「看得出」。</p>';
+function verdictBox(cls, title, sub) {
+  return `<div class="verdict ${cls}"><div class="v-title">${title}</div><div class="v-sub">${sub}</div></div>`;
+}
+
+function renderStats() {
+  const { verify, outside, flat, nonUnique, hl } = state.result;
+  const [normal, mid, high] = verify.bins, clip = verify.clipped;
+  const gN = gradeOf(normal), gM = gradeOf(mid), gH = gradeOf(high), gC = gradeOf(clip);
+  const nu = nonUnique ? nonUnique.frac : 0;
+  const clipBad = gC === 2 || gradeOf(verify.bright) === 2; // 超出 709 或過曝高光任一列看得出差別
+  let box;
+  if (gN === 2) {
+    box = verdictBox('bad', '✗ 不建議使用：連一般顏色都有明顯差異',
+      '最常見的原因是兩個 LUT 的 Log 格式或版本不同，或 ② 放的不是適合當基準的 LUT（例如黑白 LUT）。請先確認兩個檔案來自同一個 LUT 包。');
+  } else if (gH === 2 || gM === 2) {
+    box = verdictBox('fair', gN === 0 ? '△ 一般畫面可以使用；部分鮮豔顏色會有差距' : '△ 大致可用：一般畫面要仔細比才看得出差別；部分鮮豔顏色會有差距',
+      (gN === 0 ? '膚色、天空、一般景物和原版幾乎一樣。' : '一般顏色接近原版但不是完全一樣。')
+      + [gM === 2 ? '鮮豔的衣服、花' : null, gH === 2 ? '非常鮮豔的顏色' : null].filter(Boolean).join('，以及')
+      + '和原版會看得出差別。');
+  } else {
+    const allGood = gN === 0 && (gM ?? 0) === 0 && (gH ?? 0) === 0;
+    box = verdictBox(allGood ? 'good' : 'fair', '✓ 可以使用：709 範圍內的顏色都接近原版',
+      clipBad ? '只有超出 709、被 ② 壓到邊界的極鮮豔顏色（霓虹、LED、舞台燈的色光）和過曝高光還原不了，見表格最後兩列。' : '從一般顏色到鮮豔顏色，和原 LUT 的差異都很小。');
+  }
+  const notes = [];
+  if (clipBad) notes.push('<b>最後兩列為什麼不準：</b>② 會把好幾個超出 709 的鮮豔顏色壓成同一個 709 顏色（某個通道貼到 0）。壓在一起之後就分不回原本是哪一個，任何減法都還原不了；過曝高光也一樣，② 已經把高光細節截掉了。在 709 範圍內的顏色不受影響。');
+  if (hl) notes.push(hl.ok
+    ? `<b>高光邊緣平順：通過。</b>接近過曝的淡色（飽和度 ≤ 0.3），亮度從 253 到 255 時輸出不會突然跳色（跳超過 8 色階的只有 ${(hl.frac * 100).toFixed(0)}%）。`
+    : `<b class="warn-text">高光邊緣平順：注意。</b>接近過曝的淡色，亮度從 253 到 255 時有 ${(hl.frac * 100).toFixed(0)}% 會跳超過 8 色階（最多 ${hl.max.toFixed(0)}），過曝的天空、燈光邊緣可能出現撕裂狀色塊。`);
+  if (nu > 0.01) notes.push(`<b>約 ${(nu * 100).toFixed(1)}% 的格點有好幾個「都說得通」的答案</b>（最大相差 ${nonUnique.max.toFixed(0)} 色階）。同樣的設定重算結果完全相同；改輸出尺寸或換 ② 時，這些格點可能不同。集中在被壓到邊界的顏色，不是計算錯誤。`);
+  notes.push('驗證方式：取接近實拍的顏色（Log 灰軸附近、畫面可見的亮度範圍），用 ② 轉出 709 再套匯出的風格 LUT，和直接套 ① 比較。');
+  const details = `<details class="more"><summary>詳細數據</summary>
+    ${detailTable([detailRow('接近實拍（全部）', verify.near), detailRow('　├ 一般顏色（飽和度 &lt; 0.4）', normal), detailRow('　├ 偏飽和（0.4–0.6）', mid), detailRow('　├ 高飽和（≥ 0.6，未貼到邊界）', high), detailRow('　├ 被 ② 壓到邊界（709 最暗通道 &lt; 8 色階）', clip), detailRow('　├ 近黑（最亮通道 &lt; 3%）', verify.dark), detailRow('　└ 近白（最亮通道 &gt; 97%）', verify.bright), detailRow('壓力測試：整個 Log 立方體（多為現實不會出現的組合）', verify.all)])}
+    ${state.result.order ? `<p>求解順序：${state.result.order.name}（33³ 試算的接近實拍平均誤差：${state.result.order.scores.map(x => `${x.n} ${x.mean.toFixed(2)}`).join('、')}，取最小者）。② 把好幾個 Log 顏色壓成同一個 709 顏色時，不同順序會挑到不同的解。</p>` : ''}
+    <p>轉換範圍外的 709 格點（多起點重解後仍產生不出來的顏色，值只是延伸填補，實際不會用到）：${(outside * 100).toFixed(1)}%　·　② 壓扁或截斷（多對一）的格點：${(flat * 100).toFixed(1)}%${nonUnique ? `　·　多解格點：抽樣 ${nonUnique.converged}/${nonUnique.tested} 個，${(nu * 100).toFixed(1)}%，最大差 ${nonUnique.max.toFixed(0)}` : ''}</p>
+    ${UNIT_NOTE}</details>`;
+  $('stats').innerHTML = box + qualityTable([
+    qualityRow('一般顏色', '膚色、天空、景物', normal),
+    qualityRow('偏鮮豔', '鮮豔的衣服、花', mid),
+    qualityRow('非常鮮豔', '709 範圍內最鮮豔的顏色', high),
+    qualityRow('超出 709 的顏色', '霓虹、LED、舞台燈的色光（被 ② 壓到邊界）', clip),
+    qualityRow('過曝高光', '天空、燈光等最亮通道 > 97% 的地方（被 ② 截掉的高光細節還原不了）', verify.bright)
+  ]) + `<ul class="notes">${notes.map(n => `<li>${n}</li>`).join('')}</ul>` + details;
+  $('resultCard').hidden = false;
+}
+
+
+// ---------- 預覽 ----------
+const PANEL_W = 290, PANEL_MAX_H = 260;
+function makePatternView() {
+  // 以 709 的測試圖樣經反轉換得到 Log 畫面
+  return { kind: 'pattern', pw: PANEL_W, ph: 180, px: null, label: '預設圖樣：709 色相條／膚色／灰階，經反推轉換成 Log 畫面' };
+}
+function patternPixels(pw, ph) {
+  const px = new Float32Array(pw * ph * 3), inv = state.result.inverse;
+  for (let y = 0; y < ph; y++)
+    for (let x = 0; x < pw; x++) {
+      const t = x / (pw - 1);
+      let c;
+      if (y < ph * 0.35) c = hsvToRgb(t, 0.75, 0.85);
+      else if (y < ph * 0.7) c = [0.75 + 0.2 * t, 0.52 + 0.25 * t, 0.42 + 0.25 * t];
+      else c = [t, t, t];
+      px.set(sampleLUT(inv, ...c), (y * pw + x) * 3);
+    }
+  return px;
+}
+function imageView(img, name) {
+  const k = Math.min(1, PANEL_W / img.width, PANEL_MAX_H / img.height);
+  const w = Math.max(1, Math.round(img.width * k)), h = Math.max(1, Math.round(img.height * k));
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const cx = c.getContext('2d'); cx.drawImage(img, 0, 0, w, h);
+  const d = cx.getImageData(0, 0, w, h).data, px = new Float32Array(w * h * 3);
+  for (let i = 0, j = 0; i < d.length; i += 4, j += 3) { px[j] = d[i] / 255; px[j + 1] = d[i + 1] / 255; px[j + 2] = d[i + 2] / 255; }
+  return { kind: 'image', pw: w, ph: h, px, name };
+}
+
+// 每個像素回傳 [Log 實際值, 709 值, 是否為 709 輸入]
+function pixelPipeline(v, px, j) {
+  const B = state.result.B, inv = state.result.inverse;
+  const { min, max } = inputRange(B);
+  const c = [px[j], px[j + 1], px[j + 2]];
+  if (v.kind === 'pattern') return { log: c, y709: sampleLUT(B, ...c) };
+  if ($('imgKind').value === '709') {
+    // 709 畫面：反推回 Log（超出轉換範圍的顏色取最接近的可達值）
+    return { log: sampleLUT(inv, ...c), y709: c };
+  }
+  const log = [min[0] + c[0] * (max[0] - min[0]), min[1] + c[1] * (max[1] - min[1]), min[2] + c[2] * (max[2] - min[2])];
+  return { log, y709: sampleLUT(B, ...log) };
+}
+
+function renderPreview() {
+  if (!state.result) return;
+  const v = state.view, { A, B } = state.result, S = state.result.style;
+  const px = v.kind === 'pattern' ? patternPixels(v.pw, v.ph) : v.px;
+  const is709 = (v.kind === 'pattern' || $('imgKind').value === '709');
+  const canvas = $('previewCanvas'), ctx = canvas.getContext('2d');
+  const W = PANEL_W * 4, h = v.ph;
+  if (canvas.width !== W || canvas.height !== h) { canvas.width = W; canvas.height = h; }
+  const img = ctx.createImageData(W, h);
+  const off = Math.floor((PANEL_W - v.pw) / 2);
+  const { min, max } = inputRange(B);
+  const showLog = l => l.map((q, c) => (q - min[c]) / ((max[c] - min[c]) || 1));
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < v.pw; x++) {
+      const j = (y * v.pw + x) * 3;
+      const p = pixelPipeline(v, px, j);
+      const outs = [
+        showLog(p.log),
+        p.y709,
+        sampleLUT(A, ...p.log),
+        sampleLUT(S, ...p.y709)
+      ];
+      outs.forEach((o, q) => {
+        const i = (y * W + q * PANEL_W + off + x) * 4;
+        img.data[i] = clamp01(o[0]) * 255; img.data[i + 1] = clamp01(o[1]) * 255; img.data[i + 2] = clamp01(o[2]) * 255; img.data[i + 3] = 255;
+      });
+    }
+  ctx.putImageData(img, 0, 0);
+  ctx.font = '11px sans-serif';
+  const labels = is709
+    ? ['Log（由 709 反推）', '709 原圖', '原 LUT（套在反推的 Log）', '709 → 風格 LUT']
+    : ['Log 原圖', '僅官方轉換', '原 LUT', '轉換 → 風格 LUT'];
+  labels.forEach((t, i) => {
+    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    ctx.fillRect(i * PANEL_W + off + 4, 4, ctx.measureText(t).width + 10, 17);
+    ctx.fillStyle = '#fff';
+    ctx.fillText(t, i * PANEL_W + off + 9, 16);
+  });
+  let note;
+  if (v.kind === 'pattern') note = '預設圖樣：709 色相條／膚色／灰階（固定以 709 畫面處理）';
+  else note = is709 ? `709 測試畫面：${v.name}` : `Log 測試畫面：${v.name}（須與兩個 LUT 的 Log 格式相同）`;
+  note += is709
+    ? '　·　第 4 格就是把風格 LUT 套在 709 素材上的實際效果；第 3 格是同一畫面若從 Log 直接套原 LUT 的樣子，兩者應該一樣。高飽和色若超出官方轉換能產生的範圍，反推的 Log 只是近似。'
+    : '　·　第 3、4 格應該一樣；第 4 格去掉官方轉換的部分，就是匯出的風格 LUT。';
+  $('previewNote').textContent = note;
+  $('imgKind').querySelectorAll('button').forEach(b => { b.disabled = v.kind === 'pattern'; b.style.opacity = v.kind === 'pattern' ? 0.45 : ''; });
+  $('imgKind').title = v.kind === 'pattern' ? '預設圖樣固定以 709 畫面處理；載入自己的畫面後才能切換' : '';
+  $('previewCard').hidden = false;
+}
+
+// ---------- 匯出 ----------
+function downloadText(text, name) {
+  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+function exportStyle() {
+  const safe = t => t.replace(/[\\/:*?"<>|]/g, '_');
+  const r = state.result;
+  // 輸出尺寸接在最後；名稱本來就以 _33/_65 結尾時不重複
+  const name = safe(`${r.nameA}_minus_${r.nameB}`.replace(/_(17|33|65)$/, '') + `_${r.size}`);
+  downloadText(cubeText(state.result.style, name), `${name}.cube`);
+}
+
+// ---------- 事件 ----------
+const isImage = f => (f.type && f.type.startsWith('image/')) || /\.(jpe?g|png|webp|bmp|avif|tiff?)$/i.test(f.name);
+function loadImage(file) {
+  const url = URL.createObjectURL(file), img = new Image();
+  img.onload = () => { state.view = imageView(img, file.name); URL.revokeObjectURL(url); renderPreview(); };
+  img.onerror = () => { URL.revokeObjectURL(url); alert('無法讀取這張圖片'); };
+  img.src = url;
+}
+
+['A', 'B'].forEach(slot => {
+  const el = $('slot' + slot), input = $('file' + slot);
+  el.addEventListener('click', () => input.click());
+  input.addEventListener('change', e => { if (e.target.files[0]) { readCube(e.target.files[0], slot); e.target.value = ''; } });
+  el.addEventListener('dragover', e => { e.preventDefault(); el.classList.add('over'); });
+  el.addEventListener('dragleave', () => el.classList.remove('over'));
+  el.addEventListener('drop', e => {
+    e.preventDefault(); e.stopPropagation();
+    el.classList.remove('over');
+    dragCounter = 0; $('dragOverlay').classList.remove('active');
+    const f = e.dataTransfer.files[0];
+    if (f) readCube(f, slot);
+  });
+});
+
+let dragCounter = 0;
+window.addEventListener('dragenter', e => { e.preventDefault(); dragCounter++; $('dragOverlay').classList.add('active'); });
+window.addEventListener('dragover', e => e.preventDefault());
+window.addEventListener('dragleave', e => { e.preventDefault(); if (--dragCounter <= 0) { dragCounter = 0; $('dragOverlay').classList.remove('active'); } });
+window.addEventListener('drop', e => {
+  e.preventDefault();
+  dragCounter = 0; $('dragOverlay').classList.remove('active');
+  const files = [...(e.dataTransfer.files || [])];
+  // 先決定每個檔案的位置再讀（讀檔是非同步的，不能等讀完才判斷空位）
+  const free = ['A', 'B'].filter(k => !state[k]);
+  for (const f of files) {
+    if (isImage(f)) { if (state.result) loadImage(f); continue; }
+    const slot = free.shift();
+    if (slot) readCube(f, slot);
+  }
+});
+
+$('runBtn').addEventListener('click', run);
+$('cmpBtn').addEventListener('click', composeBase);
+$('exportBtn').addEventListener('click', exportStyle);
+$('outSize').addEventListener('change', () => { invalidate(); state.result = null; $('exportBtn').disabled = true; if (state.A && state.B && !state.busy) run(); });
+$('loadImageBtn').addEventListener('click', () => $('imageInput').click());
+$('imgKind').addEventListener('change', renderPreview);
+$('imageInput').addEventListener('change', e => { if (e.target.files[0]) { loadImage(e.target.files[0]); e.target.value = ''; } });
+$('resetImageBtn').addEventListener('click', () => { state.view = makePatternView(); renderPreview(); });
+initLib();
+</script>
+</body>
+</html>
