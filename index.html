@@ -6,18 +6,24 @@
 <title>sinnoken</title>
 <meta name="description" content="sinnoken 自己做的小工具和頁面">
 <link rel="icon" href="/favicon.ico">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;900&family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
+<link rel="preload" href="/fonts/noto-serif-tc-900.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/lxgw-wenkai-tc-400.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 /* VOICE: a personal reel: plain words, one work per frame
    IDEA: a strip of colour-negative film; the amber base is the page, each work is a positive frame on it
    PICTURE: every frame carries a drawing made from its own subject (piano roll, tree, mesh, orbits, clocks)
-   COLOUR and TYPE: amber film base, brown edge ink, each frame its own colour field; Big Shoulders for edge codes and the name, Noto Sans TC for text
+   COLOUR and TYPE: amber film base, brown edge ink, each frame its own colour field; Big Shoulders for edge codes and the name, Noto Serif TC 900 for titles, LXGW WenKai TC for text
    LAYOUT: phone = vertical strip, one frame per screen with scroll snap; desktop = horizontal strip with perforations top and bottom; last frame is the credits list */
-:root{--base:#DB8B35;--base2:#C9782A;--ink:#2A1608;--light:#FFF7EC;--hole:#2A1608}
+/* fonts are subset to this page's characters by tools/subset_fonts.py and served from /fonts */
+@font-face{font-family:"Noto Serif TC";font-weight:900;font-display:swap;src:url(/fonts/noto-serif-tc-900.woff2) format("woff2")}
+@font-face{font-family:"LXGW WenKai TC";font-weight:400;font-display:swap;src:url(/fonts/lxgw-wenkai-tc-400.woff2) format("woff2")}
+@font-face{font-family:"LXGW WenKai TC";font-weight:700;font-display:swap;src:url(/fonts/lxgw-wenkai-tc-700.woff2) format("woff2")}
+@font-face{font-family:"Big Shoulders Display";font-weight:700;font-display:swap;src:url(/fonts/big-shoulders-700.woff2) format("woff2")}
+@font-face{font-family:"Big Shoulders Display";font-weight:900;font-display:swap;src:url(/fonts/big-shoulders-900.woff2) format("woff2")}
+:root{--serif:"Noto Serif TC","Noto Serif CJK TC","PMingLiU",serif;--text:"LXGW WenKai TC","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;--base:#DB8B35;--base2:#C9782A;--ink:#2A1608;--light:#FFF7EC;--hole:#2A1608}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%}
-body{background:var(--base);color:var(--ink);font:16px/1.6 "Noto Sans TC",system-ui,sans-serif;overflow:hidden}
+body{background:var(--base);color:var(--ink);font:17px/1.65 var(--text);overflow:hidden}
 a{color:inherit}
 :focus-visible{outline:3px solid var(--light);outline-offset:3px}
 
@@ -34,7 +40,7 @@ a{color:inherit}
 .art svg{position:absolute;inset:0;width:100%;height:100%}
 .cap{padding:20px 22px 24px;display:grid;gap:8px;max-width:62ch}
 .kind{font-size:14px;opacity:.8}
-.cap h2{margin:0;font:900 clamp(26px,6vw,40px)/1.15 "Noto Sans TC",sans-serif;text-wrap:balance}
+.cap h2{margin:0;font:900 clamp(26px,6vw,40px)/1.2 var(--serif);text-wrap:balance}
 .cap p{margin:0;font-size:16px;opacity:.9}
 .go{justify-self:start;margin-top:8px;display:inline-flex;align-items:center;min-height:48px;padding:0 22px;border-radius:999px;
   background:var(--light);color:var(--bg);font-weight:700;text-decoration:none}
@@ -43,7 +49,7 @@ a{color:inherit}
 .nav{position:fixed;right:max(52px,env(safe-area-inset-right));top:max(32px,env(safe-area-inset-top));display:flex;align-items:center;gap:2px;z-index:2;
   padding:3px;border-radius:999px;background:var(--light);border:2px solid var(--ink);box-shadow:0 2px 10px rgb(42 22 8 / .25)}
 .nav button{min-width:44px;min-height:44px;padding:0 12px;border-radius:999px;border:0;background:transparent;color:var(--ink);
-  font:700 15px "Noto Sans TC",sans-serif;cursor:pointer;touch-action:manipulation}
+  font:700 15px var(--text);cursor:pointer;touch-action:manipulation}
 .nav button:disabled{opacity:.3;cursor:default}
 .nav button:not(:disabled):hover{background:rgb(42 22 8 / .1)}
 .nav .idx{font-size:14px;border-left:1px solid rgb(42 22 8 / .25);border-radius:0 999px 999px 0}
@@ -55,7 +61,7 @@ a{color:inherit}
 /* chapter cards: printed straight on the film base, like the title */
 .chapter .shot{background:transparent;color:var(--ink);border:3px solid var(--ink);grid-template-rows:1fr auto;padding:0}
 .chead{align-self:end;padding:0 22px}
-.chead h2{margin:0;font:900 clamp(48px,14vw,120px)/1 "Noto Sans TC",sans-serif}
+.chead h2{margin:0;font:900 clamp(48px,14vw,120px)/1.05 var(--serif)}
 .chead p{margin:8px 0 0;font-size:17px}
 .cin{margin:0;padding:14px 22px 24px 44px;font-size:15px;columns:2 180px;column-gap:28px}
 .cin li{break-inside:avoid}
@@ -64,12 +70,12 @@ a{color:inherit}
 .cin button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .toc{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
 .toc button{min-height:44px;padding:0 14px;border-radius:999px;border:2px solid var(--ink);background:transparent;color:var(--ink);
-  font:700 15px "Noto Sans TC",sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+  font:700 15px var(--text);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
 .toc button small{font:700 13px "Big Shoulders Display",sans-serif;opacity:.7}
 .toc button:hover{background:var(--ink);color:var(--base)}
 .toc button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .roll section{break-inside:avoid;margin-bottom:10px}
-.roll h3{margin:10px 0 2px;font:700 14px "Noto Sans TC",sans-serif;opacity:.7}
+.roll h3{margin:10px 0 2px;font:700 14px var(--text);opacity:.7}
 .roll ol{list-style:none;margin:0;padding:0}
 
 /* title frame */
@@ -81,7 +87,7 @@ a{color:inherit}
 
 /* credits frame */
 .credits .shot{background:var(--ink);color:var(--light);grid-template-rows:auto 1fr}
-.credits h2{margin:0;padding:84px 22px 8px;font:900 32px/1.1 "Noto Sans TC",sans-serif}
+.credits h2{margin:0;padding:84px 22px 8px;font:900 32px/1.15 var(--serif)}
 .roll{margin:0;padding:8px 22px 24px;overflow:auto}
 .roll a{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:baseline;padding:10px 0;border-bottom:1px solid rgb(255 247 236 / .2);text-decoration:none}
 .roll a span:last-child{font-size:14px;opacity:.7;white-space:nowrap}
@@ -306,7 +312,7 @@ const ART = {
     for(let i=0;i<6;i++){const y=70+i*30;s+=`<line x1="280" y1="${y}" x2="370" y2="${y}" stroke="${c}" stroke-width="1.5" opacity=".4"/><rect x="284" y="${y+8}" width="${30+(i*17)%30}" height="9" rx="4" fill="${c}" opacity=".75"/><rect x="${352-(i%3)*6}" y="${y+8}" width="${14+(i%3)*6}" height="9" rx="4" fill="${c}"/>`;}
     return s;
   },
-  letter(c,e){return `<text x="200" y="190" text-anchor="middle" font-size="150" font-weight="900" fill="${c}" font-family="Noto Sans TC,sans-serif">${esc([...e.title][0])}</text>`;}
+  letter(c,e){return `<text x="200" y="190" text-anchor="middle" font-size="150" font-weight="900" fill="${c}" font-family="Noto Serif TC,serif">${esc([...e.title][0])}</text>`;}
 };
 
 const esc=s=>String(s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
