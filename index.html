@@ -3,89 +3,174 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>sinnoken 的工具與頁面</title>
-<meta name="description" content="自己做的單頁工具（SPA）與文章頁面索引">
+<title>sinnoken</title>
+<meta name="description" content="sinnoken 自己做的小工具和頁面">
 <link rel="icon" href="/favicon.ico">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;900&family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
 <style>
-/* VOICE: a personal shelf, plain and quick to scan
-   IDEA: a card catalogue drawer: each item is an index card with a tab for its kind
-   PICTURE: the catalogue itself, cards grouped under drawer labels
-   COLOUR and TYPE: white / near-black ink, one teal accent for apps, a warm grey for pages; Space Grotesk headings, Noto Sans TC text
-   LAYOUT: title and search, then one section per kind, cards in a wrapping grid that stacks on phones */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121314);--ink:light-dark(#151515,#f1f1f1);--mut:light-dark(#686868,#9c9c9c);
-  --line:light-dark(#e7e7e7,#2a2c2f);--card:light-dark(#fafafa,#191b1d);--app:#0d7680;--page:light-dark(#8a6d3b,#c9a66b)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* VOICE: a personal reel: plain words, one work per frame
+   IDEA: a strip of colour-negative film; the amber base is the page, each work is a positive frame on it
+   PICTURE: every frame carries a drawing made from its own subject (piano roll, tree, mesh, orbits, clocks)
+   COLOUR and TYPE: amber film base, brown edge ink, each frame its own colour field; Big Shoulders for edge codes and the name, Noto Sans TC for text
+   LAYOUT: phone = vertical strip, one frame per screen with scroll snap; desktop = horizontal strip with perforations top and bottom; last frame is the credits list */
+:root{--base:#DB8B35;--base2:#C9782A;--ink:#2A1608;--light:#FFF7EC;--hole:#2A1608}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
-.wrap{max-width:1100px;margin:0 auto;padding:clamp(28px,5vw,64px) max(5vw,16px)}
-h1{font:700 clamp(30px,5vw,46px)/1.1 "Space Grotesk","Noto Sans TC",sans-serif;margin:0 0 8px;text-wrap:balance}
-.sub{color:var(--mut);margin:0 0 24px}
-.search{width:100%;max-width:420px;font:16px "Noto Sans TC",sans-serif;min-height:46px;padding:0 14px;border:2px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
-.search:focus-visible{outline:3px solid var(--app);outline-offset:2px}
-section{margin-top:36px}
-h2{display:flex;align-items:baseline;gap:10px;font:700 20px "Noto Sans TC",sans-serif;margin:0 0 14px;padding-bottom:8px;border-bottom:2px solid var(--ink)}
-h2 small{font:500 14px "Space Grotesk",sans-serif;color:var(--mut)}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px}
-a.card{display:grid;gap:6px;padding:16px 18px 18px;border-radius:12px;background:var(--card);border:1px solid var(--line);color:inherit;text-decoration:none;
-  border-top:5px solid var(--k);transition:transform .15s,box-shadow .15s}
-a.card:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgb(0 0 0 / .08)}
-a.card:focus-visible{outline:3px solid var(--k);outline-offset:3px}
-.card .kind{font:700 12px "Noto Sans TC",sans-serif;color:var(--k)}
-.card h3{margin:0;font:700 18px/1.3 "Noto Sans TC",sans-serif}
-.card p{margin:0;color:var(--mut);font-size:15px}
-.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
-.tags span{font-size:13px;padding:1px 8px;border-radius:999px;border:1px solid var(--line);color:var(--mut)}
-.empty{color:var(--mut)}
-footer{margin-top:48px;color:var(--mut);font-size:14px;border-top:1px solid var(--line);padding-top:14px}
-@media(prefers-reduced-motion:reduce){a.card{transition:none}a.card:hover{transform:none}}
+html,body{margin:0;height:100%}
+body{background:var(--base);color:var(--ink);font:16px/1.6 "Noto Sans TC",system-ui,sans-serif;overflow:hidden}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--light);outline-offset:3px}
+
+/* the strip */
+.reel{height:100svh;overflow-y:auto;overflow-x:hidden;scroll-snap-type:y mandatory;overscroll-behavior:contain;
+  padding:0 40px;background:
+   radial-gradient(circle at 14px 50%,var(--hole) 0 5px,transparent 5.5px) left top/40px 26px repeat-y,
+   radial-gradient(circle at 26px 50%,var(--hole) 0 5px,transparent 5.5px) right top/40px 26px repeat-y,var(--base)}
+.frame{position:relative;height:100svh;scroll-snap-align:start;scroll-snap-stop:always;padding:22px 0;display:grid}
+.edge{position:absolute;font:700 12px/1 "Big Shoulders Display",sans-serif;letter-spacing:.04em;color:var(--ink);opacity:.75;
+  writing-mode:vertical-rl;right:-17px;top:22px}
+.shot{display:grid;grid-template-rows:minmax(0,1fr) auto;border-radius:6px;overflow:hidden;background:var(--bg);color:var(--light)}
+.art{position:relative;min-height:0}
+.art svg{position:absolute;inset:0;width:100%;height:100%}
+.cap{padding:20px 22px 24px;display:grid;gap:8px;max-width:62ch}
+.kind{font-size:14px;opacity:.8}
+.cap h2{margin:0;font:900 clamp(26px,6vw,40px)/1.15 "Noto Sans TC",sans-serif;text-wrap:balance}
+.cap p{margin:0;font-size:16px;opacity:.9}
+.go{justify-self:start;margin-top:8px;display:inline-flex;align-items:center;min-height:48px;padding:0 22px;border-radius:999px;
+  background:var(--light);color:var(--bg);font-weight:700;text-decoration:none}
+
+/* title frame */
+.title .shot{background:transparent;color:var(--ink);grid-template-rows:1fr auto;border:3px solid var(--ink)}
+.title .shot{container-type:inline-size}
+.name{align-self:end;padding:0 20px;font:900 min(20cqi,200px)/.85 "Big Shoulders Display",sans-serif;letter-spacing:-.01em;white-space:nowrap}
+.title .cap p{opacity:1;font-size:17px}
+.hint{font-size:14px}
+
+/* credits frame */
+.credits .shot{background:var(--ink);color:var(--light);grid-template-rows:auto 1fr}
+.credits h2{margin:0;padding:24px 22px 8px;font:900 32px/1.1 "Noto Sans TC",sans-serif}
+.roll{list-style:none;margin:0;padding:8px 22px 24px;display:grid;align-content:start;gap:4px;overflow:auto}
+.roll a{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:baseline;padding:10px 0;border-bottom:1px solid rgb(255 247 236 / .2);text-decoration:none}
+.roll a span:last-child{font-size:14px;opacity:.7;white-space:nowrap}
+.roll a:hover span:first-child{text-decoration:underline}
+
+/* desktop: the film runs sideways */
+@media (min-width:760px){
+  .reel{height:100svh;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;display:flex;align-items:center;gap:28px;
+    padding:0 6vw;background:
+     radial-gradient(circle at 50% 50%,var(--hole) 0 6px,transparent 6.5px) left calc(50% - min(33vh,300px) - 44px) /28px 30px repeat-x,
+     radial-gradient(circle at 50% 50%,var(--hole) 0 6px,transparent 6.5px) left calc(50% + min(33vh,300px) + 44px) /28px 30px repeat-x,var(--base)}
+  .frame{flex:none;height:min(66vh,600px);width:min(66vh*.8,480px);padding:0;scroll-snap-align:center}
+  .title.frame{width:min(66vh*1.1,660px)}
+  .credits.frame{width:min(66vh*.9,540px)}
+  .edge{writing-mode:horizontal-tb;right:auto;left:0;top:auto;bottom:-24px}
+  .shot{height:100%}
+  .reel::after{content:"";flex:none;width:1px}
+}
+@media (prefers-reduced-motion:no-preference){
+  .reel.wind{animation:wind 1s cubic-bezier(.2,.7,.2,1) both}
+  @keyframes wind{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+  @media (min-width:760px){@keyframes wind{from{transform:translateX(18vw);opacity:0}to{transform:none;opacity:1}}}
+}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <h1>工具與頁面</h1>
-  <p class="sub">自己做的單頁工具（SPA）和文章頁面，都是直接在瀏覽器打開就能用的單一檔案。</p>
-  <input class="search" id="q" type="search" placeholder="搜尋標題、說明或標籤" aria-label="搜尋">
-  <div id="list"></div>
-  <footer>新增項目：把檔案放進 <code>apps/</code> 或 <code>pages/</code>，再在本頁的 <code>ENTRIES</code> 加一筆。</footer>
-</div>
+<main class="reel wind" id="reel" tabindex="-1" aria-label="sinnoken 的作品，一格一件"></main>
 <script>
 {
-// One entry per item. kind: "app" for tools and SPAs, "page" for articles and static pages.
+// One entry per work. kind: "app" for tools and SPAs, "page" for articles and static pages.
+// art picks the drawing for the frame; bg is the frame's own colour; leave art out for a plain lettered frame.
 const ENTRIES = [
-  {kind:'app',  title:'540 號旋律試聽', href:'/apps/melody540/',
-   desc:'每秒把 1–540 的號碼編成 3 個五聲音階的音，可切換同步結構、伴奏走法和色彩，邊聽邊看鋼琴捲軸。',
-   tags:['Web Audio','聲波傳輸','音樂']},
-  {kind:'page', title:'高可靠性日誌收容系統架構圖', href:'/pages/log-architecture',
-   desc:'用樹狀圖畫出日誌從收集、傳輸到存儲的系統架構。', tags:['架構圖','D3']},
-  {kind:'page', title:'關於我：韓子傑', href:'/pages/hanzijie-tech',
-   desc:'網路工程師的自我介紹：工作經驗與技能專長。', tags:['自我介紹']},
-  {kind:'page', title:'宇宙探索', href:'/pages/cosmos',
-   desc:'介紹宇宙探索的歷史與宇宙起源的文章。', tags:['文章']},
-  {kind:'page', title:'時光戀語：穿越時空的心靈邂逅', href:'/pages/love-story-time-travel',
-   desc:'穿越時空的愛情故事摘要。', tags:['故事']},
+  {kind:'app', title:'540 號旋律試聽', href:'/apps/melody540/', art:'roll', bg:'#0F4C5C', fg:'#F2B544',
+   desc:'每秒把 1–540 的號碼編成 3 個五聲音階的音，可以切換同步方式、伴奏和和聲色彩，邊聽邊看鋼琴捲軸。'},
+  {kind:'page', title:'高可靠性日誌收容系統架構圖', href:'/pages/log-architecture', art:'tree', bg:'#2E3A59', fg:'#9FD3E6',
+   desc:'日誌從收集、傳輸到存儲的整套系統，畫成一棵可以點開的樹。'},
+  {kind:'page', title:'關於我：韓子傑', href:'/pages/hanzijie-tech', art:'mesh', bg:'#3D4F2F', fg:'#E7D49B',
+   desc:'網路工程師的自我介紹：做過的專案和擅長的技術。'},
+  {kind:'page', title:'宇宙探索', href:'/pages/cosmos', art:'orbit', bg:'#14183F', fg:'#FFCC00',
+   desc:'從古人仰望星空到現代太空探險，談宇宙探索的歷史與宇宙的起源。'},
+  {kind:'page', title:'時光戀語：穿越時空的心靈邂逅', href:'/pages/love-story-time-travel', art:'clock', bg:'#7A2943', fg:'#F7C6D3',
+   desc:'一段穿越時空的愛情故事摘要。'},
 ];
-const KINDS = [
-  {kind:'app',  label:'工具與 SPA', color:'var(--app)'},
-  {kind:'page', label:'文章與頁面', color:'var(--page)'},
-];
-const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const list = document.getElementById('list'), q = document.getElementById('q');
-function render(){
-  const term = q.value.trim().toLowerCase();
-  const hit = e => !term || [e.title, e.desc, ...e.tags].join(' ').toLowerCase().includes(term);
-  list.innerHTML = KINDS.map(k => {
-    const items = ENTRIES.filter(e => e.kind === k.kind && hit(e));
-    const cards = items.map(e => `<a class="card" href="${esc(e.href)}" style="--k:${k.color}">
-        <span class="kind">${esc(k.label)}</span><h3>${esc(e.title)}</h3><p>${esc(e.desc)}</p>
-        <div class="tags">${e.tags.map(t => `<span>${esc(t)}</span>`).join('')}</div></a>`).join('');
-    return `<section><h2>${esc(k.label)}<small>${items.length}</small></h2>` +
-      (items.length ? `<div class="grid">${cards}</div>` : `<p class="empty">沒有符合的項目。</p>`) + `</section>`;
-  }).join('');
-}
-q.addEventListener('input', render);
-render();
+const KIND = {app:{label:'工具', go:'打開工具'}, page:{label:'頁面', go:'閱讀頁面'}};
+
+// drawings, one per subject, in a 400 x 300 box
+const ART = {
+  roll(c){ // piano roll: 9 pitch rows, three notes per second
+    const rows=9, notes=[[0,2,5],[1,4,4],[2,3,6],[3,5,8],[4,4,2],[5,6,7],[6,3,1],[7,5,6]];
+    let s='';for(let r=0;r<rows;r++)s+=`<rect x="0" y="${r*33}" width="400" height="33" fill="${c}" opacity="${r%2?0:.07}"/>`;
+    notes.forEach((d,i)=>d.forEach((p,k)=>{s+=`<rect x="${i*50+k*16+3}" y="${(8-p)*33+6}" width="13" height="21" rx="3" fill="${c}" opacity="${i===3?1:.75}"/>`;}));
+    return s+`<line x1="175" y1="0" x2="175" y2="300" stroke="${c}" stroke-width="2"/>`;
+  },
+  tree(c){ // root, three branches, leaves
+    const L=[[60,70,[30,90]],[200,150,[150,200,250]],[340,70,[310,370]]];
+    let s=`<circle cx="200" cy="40" r="14" fill="${c}"/>`;
+    L.forEach(([x,y,leaves])=>{s+=`<path d="M200 54 C200 ${y-40},${x} ${y-40},${x} ${y-12}" stroke="${c}" stroke-width="2" fill="none"/><circle cx="${x}" cy="${y}" r="10" fill="${c}"/>`;
+      leaves.forEach(lx=>{s+=`<path d="M${x} ${y+10} L${lx} ${y+90}" stroke="${c}" stroke-width="1.5" opacity=".7"/><circle cx="${lx}" cy="${y+96}" r="6" fill="none" stroke="${c}" stroke-width="2"/>`;});});
+    return s;
+  },
+  mesh(c){ // network: routers joined by links
+    const P=[[70,80],[190,50],[320,90],[110,200],[240,170],[350,230],[200,260]],E=[[0,1],[1,2],[0,3],[1,4],[2,4],[3,4],[4,5],[3,6],[4,6],[5,6],[2,5]];
+    return E.map(([a,b])=>`<line x1="${P[a][0]}" y1="${P[a][1]}" x2="${P[b][0]}" y2="${P[b][1]}" stroke="${c}" stroke-width="2" opacity=".6"/>`).join('')+
+      P.map(([x,y],i)=>`<rect x="${x-13}" y="${y-9}" width="26" height="18" rx="4" fill="${i===4?c:'none'}" stroke="${c}" stroke-width="2"/>`).join('');
+  },
+  orbit(c){ // a star, orbits and planets
+    let s=`<circle cx="200" cy="150" r="22" fill="${c}"/>`;
+    [[60,.3,7],[100,1.9,11],[140,3.6,8],[180,5.2,14]].forEach(([r,a,p])=>{s+=`<ellipse cx="200" cy="150" rx="${r}" ry="${r*.55}" fill="none" stroke="${c}" stroke-width="1.5" opacity=".55"/><circle cx="${200+r*Math.cos(a)}" cy="${150+r*.55*Math.sin(a)}" r="${p}" fill="${c}"/>`;});
+    return s;
+  },
+  clock(c){ // two clocks, two times
+    const face=(x,h,m)=>{let s=`<circle cx="${x}" cy="150" r="78" fill="none" stroke="${c}" stroke-width="3"/>`;
+      for(let i=0;i<12;i++){const a=i*Math.PI/6;s+=`<line x1="${x+66*Math.sin(a)}" y1="${150-66*Math.cos(a)}" x2="${x+74*Math.sin(a)}" y2="${150-74*Math.cos(a)}" stroke="${c}" stroke-width="2"/>`;}
+      const ha=(h%12+m/60)*Math.PI/6, ma=m*Math.PI/30;
+      return s+`<line x1="${x}" y1="150" x2="${x+40*Math.sin(ha)}" y2="${150-40*Math.cos(ha)}" stroke="${c}" stroke-width="5" stroke-linecap="round"/><line x1="${x}" y1="150" x2="${x+60*Math.sin(ma)}" y2="${150-60*Math.cos(ma)}" stroke="${c}" stroke-width="3" stroke-linecap="round"/>`;};
+    return face(110,10,10)+face(290,4,40)+`<path d="M188 150 h24" stroke="${c}" stroke-width="2" stroke-dasharray="4 4"/>`;
+  },
+  letter(c,e){return `<text x="200" y="190" text-anchor="middle" font-size="150" font-weight="900" fill="${c}" font-family="Noto Sans TC,sans-serif">${esc([...e.title][0])}</text>`;}
+};
+
+const esc=s=>String(s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const total=ENTRIES.length+2;
+const edge=i=>`<span class="edge" aria-hidden="true">SINNOKEN 2026&nbsp;&nbsp;▸${String(i).padStart(2,'0')}&nbsp;&nbsp;/${String(total).padStart(2,'0')}</span>`;
+
+const titleFrame=`<section class="frame title" aria-label="開場">${edge(1)}<div class="shot">
+  <div class="name">sinnoken</div>
+  <div class="cap"><p>自己做的小工具和頁面，一格一件。</p>
+  <p class="hint" id="hint">往上滑看下一格</p></div></div></section>`;
+
+const workFrames=ENTRIES.map((e,i)=>{const k=KIND[e.kind]||KIND.page, draw=ART[e.art]||ART.letter;
+  return `<section class="frame" aria-label="${esc(e.title)}">${edge(i+2)}<div class="shot" style="--bg:${esc(e.bg||'#333')}">
+  <div class="art"><svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${draw(e.fg||'#FFF7EC',e)}</svg></div>
+  <div class="cap"><span class="kind">${k.label}</span><h2>${esc(e.title)}</h2><p>${esc(e.desc)}</p>
+  <a class="go" href="${esc(e.href)}">${k.go}</a></div></div></section>`;}).join('');
+
+const credits=`<section class="frame credits" aria-label="片尾">${edge(total)}<div class="shot"><h2>片尾：全部 ${ENTRIES.length} 件</h2>
+  <ol class="roll">${ENTRIES.map(e=>`<li><a href="${esc(e.href)}"><span>${esc(e.title)}</span><span>${(KIND[e.kind]||KIND.page).label}</span></a></li>`).join('')}</ol></div></section>`;
+
+const reel=document.getElementById('reel');
+reel.innerHTML=titleFrame+workFrames+credits;
+
+const wide=matchMedia('(min-width:760px)');
+const setHint=()=>{document.getElementById('hint').textContent=wide.matches?'往右捲動，或按 ← → 鍵':'往上滑看下一格';};
+setHint();wide.addEventListener('change',setHint);
+
+// on desktop a mouse wheel moves the film sideways
+reel.addEventListener('wheel',ev=>{
+  if(!wide.matches||Math.abs(ev.deltaX)>Math.abs(ev.deltaY))return;
+  ev.preventDefault();reel.scrollBy({left:ev.deltaY,behavior:'auto'});
+},{passive:false});
+
+// arrow keys step one frame
+const frames=[...reel.querySelectorAll('.frame')];
+let cur=0;
+const io=new IntersectionObserver(es=>es.forEach(en=>{if(en.isIntersecting)cur=frames.indexOf(en.target);}),{root:reel,threshold:.6});
+frames.forEach(f=>io.observe(f));
+function step(d){const n=Math.max(0,Math.min(frames.length-1,cur+d));frames[n].scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',inline:'center',block:'start'});}
+document.addEventListener('keydown',ev=>{
+  if(ev.target.closest&&ev.target.closest('input,textarea'))return;
+  if(['ArrowRight','ArrowDown','PageDown'].includes(ev.key)){ev.preventDefault();step(1);}
+  if(['ArrowLeft','ArrowUp','PageUp'].includes(ev.key)){ev.preventDefault();step(-1);}
+});
 }
 </script>
 </body>
