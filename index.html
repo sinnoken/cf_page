@@ -49,6 +49,23 @@ a{color:inherit}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media (prefers-reduced-motion:no-preference){.reel{scroll-behavior:smooth}}
 
+/* chapter cards: printed straight on the film base, like the title */
+.chapter .shot{background:transparent;color:var(--ink);border:3px solid var(--ink);grid-template-rows:1fr auto;padding:0}
+.chead{align-self:end;padding:0 22px}
+.chead h2{margin:0;font:900 clamp(48px,14vw,120px)/1 "Noto Sans TC",sans-serif}
+.chead p{margin:8px 0 0;font-size:17px}
+.cin{margin:0;padding:14px 22px 24px 44px;font-size:15px;columns:2 180px;column-gap:28px}
+.cin li{break-inside:avoid;padding:2px 0}
+.toc{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.toc button{min-height:44px;padding:0 14px;border-radius:999px;border:2px solid var(--ink);background:transparent;color:var(--ink);
+  font:700 15px "Noto Sans TC",sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.toc button small{font:700 13px "Big Shoulders Display",sans-serif;opacity:.7}
+.toc button:hover{background:var(--ink);color:var(--base)}
+.toc button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.roll section{break-inside:avoid;margin-bottom:10px}
+.roll h3{margin:10px 0 2px;font:700 14px "Noto Sans TC",sans-serif;opacity:.7}
+.roll ol{list-style:none;margin:0;padding:0}
+
 /* title frame */
 .title .shot{background:transparent;color:var(--ink);grid-template-rows:1fr auto;border:3px solid var(--ink)}
 .title .shot{container-type:inline-size}
@@ -59,7 +76,7 @@ a{color:inherit}
 /* credits frame */
 .credits .shot{background:var(--ink);color:var(--light);grid-template-rows:auto 1fr}
 .credits h2{margin:0;padding:24px 22px 8px;font:900 32px/1.1 "Noto Sans TC",sans-serif}
-.roll{list-style:none;margin:0;padding:8px 22px 24px;display:grid;align-content:start;gap:4px;overflow:auto}
+.roll{margin:0;padding:8px 22px 24px;overflow:auto}
 .roll a{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:baseline;padding:10px 0;border-bottom:1px solid rgb(255 247 236 / .2);text-decoration:none}
 .roll a span:last-child{font-size:14px;opacity:.7;white-space:nowrap}
 .roll a:hover span:first-child{text-decoration:underline}
@@ -82,7 +99,11 @@ a{color:inherit}
   .nav{top:auto;right:auto;left:50%;transform:translateX(-50%);bottom:max(20px,env(safe-area-inset-bottom))}
   .credits .shot{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
   .credits h2{padding:32px 36px 8px}
-  .roll{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:36px;padding:8px 36px 28px}
+  .roll{columns:3;column-gap:32px;padding:4px 36px 24px}
+  .roll a{padding:6px 0}
+  .chapter .shot{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:1fr}
+  .chead{padding:0 0 36px 36px}
+  .cin{align-self:end;columns:1;padding:0 36px 40px 56px;font-size:17px}
 }
 @media (prefers-reduced-motion:no-preference){
   .reel.wind{animation:wind 1s cubic-bezier(.2,.7,.2,1) both}
@@ -100,25 +121,63 @@ a{color:inherit}
 <p class="vh" id="status" role="status" aria-live="polite"></p>
 <script>
 {
-// One entry per work. kind: "app" for tools and SPAs, "page" for articles and static pages.
-// art picks the drawing for the frame; bg is the frame's own colour; leave art out for a plain lettered frame.
-const ENTRIES = [
-  {kind:'app', title:'LUT 減法器', href:'/apps/lut-subtractor/', art:'minus', bg:'#1C1F24', fg:'#58A6FF',
-   desc:'把「Log → 風格」的 LUT 扣掉官方的「Log → 709」轉換，得到 709 進、風格出的 LUT。全部在瀏覽器裡算，不上傳檔案。'},
-  {kind:'app', title:'3D LUT 逆向工程器', href:'/apps/lut-reverse/', art:'curves', bg:'#121417', fg:'#E6EDF3',
-   desc:'把一個 LUT 拆成 RGB 曲線和顏色層，列出曲線控制點和八大色系的調整配方。減法器算出的 LUT 可以直接丟進來分析。'},
-  {kind:'app', title:'540 號旋律試聽', href:'/apps/melody540/', art:'roll', bg:'#0F4C5C', fg:'#F2B544',
+// Chapters of the reel, in order. Each work:
+//   link: 'site' = hosted on this site, 'web' = its own website, 'repo' = only the GitHub repository
+//   kind: 'tool' or 'page'; art picks the frame's drawing; bg is the frame's own colour
+const GH='https://github.com/sinnoken/', GP='https://sinnoken.github.io/';
+const CHAPTERS = [
+ {name:'影音同步', note:'多機拍攝的對時：同步板、時間碼、用聲音傳號碼', items:[
+  {kind:'tool', link:'web', title:'slate-sync', href:GP+'slate-sync/', art:'slate', bg:'#1E1E1E', fg:'#FFD400',
+   desc:'把手機變成同步板，在每段開頭和結尾拍一下。分析器讀每個檔案，算出真正的開始時間和校正後的長度，長時間多機拍攝也能對到同一格。'},
+  {kind:'tool', link:'web', title:'esphome-ltc-sync', href:GP+'esphome-ltc-sync/', art:'ltc', bg:'#13343B', fg:'#7FE3C1',
+   desc:'用 ESP32 和 ESPHome 做的無線同步 SMPTE LTC 時間碼產生器。每台相機和錄音機各掛一顆，用手機熱點對時，網頁上可以直接燒錄韌體。'},
+  {kind:'tool', link:'site', title:'540 號旋律試聽', href:'/apps/melody540/', art:'roll', bg:'#0F4C5C', fg:'#F2B544',
    desc:'每秒把 1–540 的號碼編成 3 個五聲音階的音，可以切換同步方式、伴奏和和聲色彩，邊聽邊看鋼琴捲軸。'},
-  {kind:'page', title:'高可靠性日誌收容系統架構圖', href:'/pages/log-architecture', art:'tree', bg:'#2E3A59', fg:'#9FD3E6',
+ ]},
+ {name:'調色', note:'把 LUT 拆開來看：扣掉轉換、拆成曲線和顏色', items:[
+  {kind:'tool', link:'site', title:'LUT 減法器', href:'/apps/lut-subtractor/', art:'minus', bg:'#1C1F24', fg:'#58A6FF',
+   desc:'把「Log → 風格」的 LUT 扣掉官方的「Log → 709」轉換，得到 709 進、風格出的 LUT。全部在瀏覽器裡算，不上傳檔案。'},
+  {kind:'tool', link:'site', title:'3D LUT 逆向工程器', href:'/apps/lut-reverse/', art:'curves', bg:'#121417', fg:'#E6EDF3',
+   desc:'把一個 LUT 拆成 RGB 曲線和顏色層，列出曲線控制點和八大色系的調整配方。減法器算出的 LUT 可以直接丟進來分析。'},
+ ]},
+ {name:'網路', note:'拓樸、路由、防火牆和連線監測', items:[
+  {kind:'tool', link:'web', title:'topo-mikrotik', href:GP+'topo-mikrotik/', art:'tiers', bg:'#3B1F2B', fg:'#FF9EB5',
+   desc:'從 MikroTik RouterOS 的指令輸出，一次整理出網路現況：拓樸、介面、VLAN、MAC 與 IP 位置、路由、防火牆，並列出資料之間的矛盾和缺漏。'},
+  {kind:'tool', link:'web', title:'Topocide', href:GP+'topocide/', art:'ring', bg:'#2B2D42', fg:'#EDF2F4',
+   desc:'OSPF 骨幹網路的韌性稽核：模擬線路或路由器故障後流量怎麼繞、哪些鏈路會塞車，並找出更好的 cost 設定。'},
+  {kind:'tool', link:'web', title:'topo-lldp', href:'https://topo-lldp.cornyhornet9994.cc/', art:'ports', bg:'#0E3B43', fg:'#9FE7F5',
+   desc:'貼上設備的 LLDP、ARP、路由輸出，就在瀏覽器裡畫出網路拓樸，還能稽核 VLAN、對照 ARP 表、分析路由。'},
+  {kind:'tool', link:'repo', title:'routeros-rsc', href:GH+'routeros-rsc', art:'list', bg:'#3A2A12', fg:'#FFC870',
+   desc:'給 MikroTik RouterOS 直接匯入的防火牆位址清單，由公開的威脅情資和掃描來源產生，每天自動更新。'},
+  {kind:'tool', link:'repo', title:'go-deadman', href:GH+'go-deadman', art:'spark', bg:'#161B22', fg:'#3FB950',
+   desc:'在終端機同時監看多個目標的延遲、抖動和掉包，單一執行檔，Windows、Linux、macOS 都能用。'},
+  {kind:'tool', link:'repo', title:'turnstile-gate', href:GH+'turnstile-gate', art:'gate', bg:'#24304A', fg:'#F6A04D',
+   desc:'單檔 Go 反向代理，在 NAS、路由器管理頁這類改不了程式的自架服務前，加一道 Cloudflare Turnstile 人機驗證。'},
+ ]},
+ {name:'其他工具', note:'看影片、記帳', items:[
+  {kind:'tool', link:'repo', title:'cardboard-vr180', href:GH+'cardboard-vr180', art:'vr', bg:'#20103A', fg:'#C7A6FF',
+   desc:'Android 原生 VR180 播放器，從 NAS 或手機播放 8K 左右並排影片，配 Cardboard 眼鏡觀看，只用硬體解碼。'},
+  {kind:'tool', link:'web', title:'帳單轉帳本', href:GP+'credit-card-ledger/', art:'card', bg:'#1F3A2E', fg:'#F3E3B5',
+   desc:'把台灣信用卡的 PDF 電子帳單轉成記帳活頁簿的明細，再匯出成 Excel。全部在瀏覽器裡處理，帳單和密碼都不會上傳。'},
+ ]},
+ {name:'文章與頁面', note:'介紹、文章和架構圖', items:[
+  {kind:'page', link:'site', title:'高可靠性日誌收容系統架構圖', href:'/pages/log-architecture', art:'tree', bg:'#2E3A59', fg:'#9FD3E6',
    desc:'日誌從收集、傳輸到存儲的整套系統，畫成一棵可以點開的樹。'},
-  {kind:'page', title:'關於我：韓子傑', href:'/pages/hanzijie-tech', art:'mesh', bg:'#3D4F2F', fg:'#E7D49B',
+  {kind:'page', link:'site', title:'關於我：韓子傑', href:'/pages/hanzijie-tech', art:'mesh', bg:'#3D4F2F', fg:'#E7D49B',
    desc:'網路工程師的自我介紹：做過的專案和擅長的技術。'},
-  {kind:'page', title:'宇宙探索', href:'/pages/cosmos', art:'orbit', bg:'#14183F', fg:'#FFCC00',
+  {kind:'page', link:'site', title:'宇宙探索', href:'/pages/cosmos', art:'orbit', bg:'#14183F', fg:'#FFCC00',
    desc:'從古人仰望星空到現代太空探險，談宇宙探索的歷史與宇宙的起源。'},
-  {kind:'page', title:'時光戀語：穿越時空的心靈邂逅', href:'/pages/love-story-time-travel', art:'clock', bg:'#7A2943', fg:'#F7C6D3',
+  {kind:'page', link:'site', title:'時光戀語：穿越時空的心靈邂逅', href:'/pages/love-story-time-travel', art:'clock', bg:'#7A2943', fg:'#F7C6D3',
    desc:'一段穿越時空的愛情故事摘要。'},
+ ]},
 ];
-const KIND = {app:{label:'工具', go:'打開工具'}, page:{label:'頁面', go:'閱讀頁面'}};
+// what the frame's label and button say, by where the link goes
+const LINK = {
+  site:{tool:['工具','打開工具'], page:['頁面','閱讀頁面']},
+  web: {tool:['網頁','打開網頁'], page:['網頁','打開網頁']},
+  repo:{tool:['原始碼','到 GitHub 看'], page:['原始碼','到 GitHub 看']},
+};
+const labelOf=e=>(LINK[e.link]||LINK.site)[e.kind]||LINK.site.tool;
 
 // drawings, one per subject, in a 400 x 300 box
 const ART = {
@@ -174,30 +233,106 @@ const ART = {
       [.25,.5,.75].forEach(t=>{s+=`<circle cx="${60+280*t}" cy="${y(t)}" r="5" fill="#121417" stroke="${col}" stroke-width="2"/>`;});});
     return s;
   },
+  slate(c){ // clapperboard with a running timecode
+    let s=`<rect x="70" y="110" width="260" height="150" rx="8" fill="none" stroke="${c}" stroke-width="4"/>`;
+    s+=`<g transform="rotate(-12 70 105)"><rect x="70" y="72" width="260" height="34" fill="${c}"/>`;
+    for(let i=0;i<6;i++)s+=`<path d="M${88+i*44} 72 l22 0 l-16 34 l-22 0z" fill="#1E1E1E"/>`;
+    s+=`</g><rect x="70" y="110" width="260" height="34" fill="${c}"/>`;
+    for(let i=0;i<6;i++)s+=`<path d="M${88+i*44} 110 l22 0 l-16 34 l-22 0z" fill="#1E1E1E"/>`;
+    return s+`<text x="200" y="218" text-anchor="middle" font-size="44" font-weight="700" fill="${c}" font-family="Big Shoulders Display,sans-serif" letter-spacing="2">01:02:03:24</text>`;
+  },
+  ltc(c){ // biphase-mark timecode signal: a transition every bit, an extra one for each 1
+    const bits=[0,1,1,0,1,0,0,1,1,1,0,1,0,0,1,0];let y=90,x=30,d=`M30 ${y}`;
+    bits.forEach(b=>{y=y===90?210:90;d+=` V${y} H${x+11.5}`;if(b){y=y===90?210:90;d+=` V${y}`;}x+=21.5;d+=` H${x}`;});
+    return `<path d="${d}" fill="none" stroke="${c}" stroke-width="4" stroke-linejoin="round"/>`+
+      bits.map((b,i)=>`<text x="${41+i*21.5}" y="250" text-anchor="middle" font-size="15" fill="${c}" opacity=".7" font-family="Big Shoulders Display,sans-serif">${b}</text>`).join('');
+  },
+  tiers(c){ // layered topology: core, distribution, access
+    const rows=[[200],[110,290],[60,140,260,340]];let s='';
+    rows.forEach((r,i)=>r.forEach(x=>{const y=60+i*90;
+      if(i){rows[i-1].forEach(px=>{if(Math.abs(px-x)<160)s+=`<line x1="${px}" y1="${y-90+12}" x2="${x}" y2="${y-12}" stroke="${c}" stroke-width="2" opacity=".55"/>`;});}
+      s+=`<rect x="${x-26}" y="${y-12}" width="52" height="24" rx="5" fill="${i?'none':c}" stroke="${c}" stroke-width="2.5"/>`;}));
+    return s;
+  },
+  ring(c){ // backbone ring with one failed link and the detour
+    const N=7,P=[...Array(N)].map((_,i)=>[200+120*Math.cos(i/N*2*Math.PI-Math.PI/2),150+110*Math.sin(i/N*2*Math.PI-Math.PI/2)]);let s='';
+    P.forEach((p,i)=>{const q=P[(i+1)%N];if(i!==1)s+=`<line x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}" stroke="${c}" stroke-width="3" opacity=".7"/>`;});
+    const [a,b]=[P[1],P[2]],mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;
+    s+=`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${c}" stroke-width="3" stroke-dasharray="6 6" opacity=".4"/><path d="M${mx-12} ${my-12} l24 24 M${mx+12} ${my-12} l-24 24" stroke="${c}" stroke-width="5" stroke-linecap="round"/>`;
+    s+=`<line x1="${P[0][0]}" y1="${P[0][1]}" x2="${P[4][0]}" y2="${P[4][1]}" stroke="${c}" stroke-width="2" opacity=".35"/>`;
+    return s+P.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="11" fill="#2B2D42" stroke="${c}" stroke-width="3"/>`).join('');
+  },
+  ports(c){ // two switches, their ports and the LLDP neighbours between them
+    const sw=(y)=>{let s=`<rect x="50" y="${y}" width="300" height="46" rx="6" fill="none" stroke="${c}" stroke-width="3"/>`;
+      for(let i=0;i<12;i++)s+=`<rect x="${64+i*23}" y="${y+14}" width="16" height="18" rx="2" fill="${[1,4,9].includes(i)?c:'none'}" stroke="${c}" stroke-width="1.5"/>`;return s;};
+    return sw(50)+sw(204)+[1,4,9].map((i,k)=>`<path d="M${72+i*23} 96 C${72+i*23} 150,${72+[2,6,10][k]*23} 150,${72+[2,6,10][k]*23} 204" fill="none" stroke="${c}" stroke-width="2.5" stroke-dasharray="${k===1?'6 5':''}"/>`).join('');
+  },
+  list(c){ // address-list rows, most of them dropped
+    let s='';for(let i=0;i<7;i++){const y=40+i*34,drop=i!==2&&i!==5;
+      s+=`<rect x="60" y="${y}" width="${150+((i*37)%90)}" height="12" rx="6" fill="${c}" opacity="${drop?.85:.35}"/>`;
+      s+=drop?`<circle cx="320" cy="${y+6}" r="11" fill="none" stroke="${c}" stroke-width="3"/><line x1="312" y1="${y+14}" x2="328" y2="${y-2}" stroke="${c}" stroke-width="3"/>`
+             :`<path d="M311 ${y+6} l6 6 l12 -12" fill="none" stroke="${c}" stroke-width="3" opacity=".5"/>`;}
+    return s;
+  },
+  spark(c){ // per-target latency bars; a gap is packet loss
+    let s='';const rnd=(i,j)=>((i*73+j*41)%23)/23;
+    for(let r=0;r<5;r++){const y=50+r*48;s+=`<rect x="30" y="${y}" width="60" height="10" rx="5" fill="${c}" opacity=".5"/>`;
+      for(let k=0;k<26;k++){const loss=(r===3&&k>15&&k<19),h=loss?0:6+22*rnd(r,k);
+        s+=loss?`<rect x="${110+k*10}" y="${y-18}" width="6" height="28" fill="#FF7B72" opacity=".9"/>`:`<rect x="${110+k*10}" y="${y+10-h}" width="6" height="${h}" fill="${c}" opacity="${.45+.55*(k/26)}"/>`;}}
+    return s;
+  },
+  gate(c){ // a gate in front of a server: only checked visitors pass
+    let s=`<path d="M120 250 V110 a80 80 0 0 1 160 0 V250" fill="none" stroke="${c}" stroke-width="6"/>`;
+    for(let i=0;i<5;i++)s+=`<line x1="${140+i*30}" y1="${120-(i===2?14:i%4===0?-6:4)}" x2="${140+i*30}" y2="250" stroke="${c}" stroke-width="3" opacity=".6"/>`;
+    s+=`<circle cx="200" cy="150" r="34" fill="#24304A" stroke="${c}" stroke-width="4"/><path d="M184 150 l11 11 l22 -22" fill="none" stroke="${c}" stroke-width="5" stroke-linecap="round"/>`;
+    return s+`<rect x="320" y="150" width="50" height="100" rx="5" fill="none" stroke="${c}" stroke-width="3"/><line x1="330" y1="175" x2="360" y2="175" stroke="${c}" stroke-width="2"/><line x1="330" y1="195" x2="360" y2="195" stroke="${c}" stroke-width="2"/>`;
+  },
+  vr(c){ // side-by-side half-domes seen through two lenses
+    const eye=x=>`<circle cx="${x}" cy="150" r="78" fill="none" stroke="${c}" stroke-width="4"/><path d="M${x-78} 150 a78 78 0 0 1 156 0" fill="${c}" opacity=".18"/>`+
+      [...Array(5)].map((_,i)=>`<path d="M${x-78+i*39} 150 Q${x} ${70+i*0} ${x+78-i*39} 150" fill="none" stroke="${c}" stroke-width="1.5" opacity=".5"/>`).join('')+`<line x1="${x-78}" y1="150" x2="${x+78}" y2="150" stroke="${c}" stroke-width="2"/>`;
+    return eye(110)+eye(290);
+  },
+  card(c){ // a card and the ledger rows it turns into
+    let s=`<g transform="rotate(-8 130 120)"><rect x="40" y="60" width="180" height="114" rx="12" fill="none" stroke="${c}" stroke-width="4"/><rect x="60" y="92" width="34" height="26" rx="4" fill="${c}" opacity=".8"/><line x1="60" y1="148" x2="190" y2="148" stroke="${c}" stroke-width="4" stroke-dasharray="14 8"/></g>`;
+    s+=`<path d="M236 150 h30 m-10 -10 l10 10 l-10 10" fill="none" stroke="${c}" stroke-width="3"/>`;
+    for(let i=0;i<6;i++){const y=70+i*30;s+=`<line x1="280" y1="${y}" x2="370" y2="${y}" stroke="${c}" stroke-width="1.5" opacity=".4"/><rect x="284" y="${y+8}" width="${30+(i*17)%30}" height="9" rx="4" fill="${c}" opacity=".75"/><rect x="${352-(i%3)*6}" y="${y+8}" width="${14+(i%3)*6}" height="9" rx="4" fill="${c}"/>`;}
+    return s;
+  },
   letter(c,e){return `<text x="200" y="190" text-anchor="middle" font-size="150" font-weight="900" fill="${c}" font-family="Noto Sans TC,sans-serif">${esc([...e.title][0])}</text>`;}
 };
 
 const esc=s=>String(s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-const total=ENTRIES.length+2;
+// frames: title, then each chapter's card and its works, then the credits
+const FR=[{type:'title'}];
+CHAPTERS.forEach((ch,ci)=>{FR.push({type:'chapter',ch,ci});ch.items.forEach(e=>FR.push({type:'work',e,ch}));});
+FR.push({type:'credits'});
+const total=FR.length, ALL=CHAPTERS.reduce((n,ch)=>n+ch.items.length,0);
 const edge=i=>`<span class="edge" aria-hidden="true">SINNOKEN 2026&nbsp;&nbsp;▸${String(i).padStart(2,'0')}&nbsp;&nbsp;/${String(total).padStart(2,'0')}</span>`;
-
 const pos=i=>`${i} / ${total}`;
-const titleFrame=`<section class="frame title" role="group" aria-roledescription="slide" aria-label="${pos(1)}：開場">${edge(1)}<div class="shot">
-  <div class="name">sinnoken</div>
-  <div class="cap"><p>自己做的小工具和頁面，一格一件。</p>
-  <p class="hint" id="hint">往上滑看下一格</p></div></div></section>`;
+const chapterAt=ci=>FR.findIndex(f=>f.type==='chapter'&&f.ci===ci);
+const ext=href=>/^https?:/.test(href)?' rel="noopener"':'';
 
-const workFrames=ENTRIES.map((e,i)=>{const k=KIND[e.kind]||KIND.page, draw=ART[e.art]||ART.letter;
-  return `<section class="frame" role="group" aria-roledescription="slide" aria-label="${pos(i+2)}：${esc(e.title)}">${edge(i+2)}<div class="shot" style="--bg:${esc(e.bg||'#333')}">
-  <div class="art"><svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${draw(e.fg||'#FFF7EC',e)}</svg></div>
-  <div class="cap"><span class="kind">${k.label}</span><h2>${esc(e.title)}</h2><p>${esc(e.desc)}</p>
-  <a class="go" href="${esc(e.href)}">${k.go}</a></div></div></section>`;}).join('');
-
-const credits=`<section class="frame credits" role="group" aria-roledescription="slide" aria-label="${pos(total)}：片尾">${edge(total)}<div class="shot"><h2>片尾：全部 ${ENTRIES.length} 件</h2>
-  <ol class="roll">${ENTRIES.map(e=>`<li><a href="${esc(e.href)}"><span>${esc(e.title)}</span><span>${(KIND[e.kind]||KIND.page).label}</span></a></li>`).join('')}</ol></div></section>`;
+function frameHTML(f,i){
+  const head=label=>`<section class="frame ${f.type==='work'?'':f.type}" role="group" aria-roledescription="slide" aria-label="${pos(i+1)}：${esc(label)}">${edge(i+1)}`;
+  if(f.type==='title') return head('開場')+`<div class="shot">
+    <div class="name">sinnoken</div>
+    <div class="cap"><p>自己做的小工具和頁面，一格一件，共 ${ALL} 件。</p>
+    <nav class="toc" aria-label="跳到章節">${CHAPTERS.map((ch,ci)=>`<button type="button" data-goto="${chapterAt(ci)}">${esc(ch.name)}<small>${ch.items.length}</small></button>`).join('')}</nav>
+    <p class="hint" id="hint">往上滑看下一格</p></div></div></section>`;
+  if(f.type==='chapter') return head(f.ch.name)+`<div class="shot">
+    <div class="chead"><h2>${esc(f.ch.name)}</h2><p>${esc(f.ch.note)}</p></div>
+    <ol class="cin">${f.ch.items.map(e=>`<li>${esc(e.title)}</li>`).join('')}</ol></div></section>`;
+  if(f.type==='work'){const e=f.e,[label,go]=labelOf(e),draw=ART[e.art]||ART.letter;
+    return head(e.title)+`<div class="shot" style="--bg:${esc(e.bg||'#333')}">
+    <div class="art"><svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${draw(e.fg||'#FFF7EC',e)}</svg></div>
+    <div class="cap"><span class="kind">${esc(f.ch.name)}：${label}</span><h2>${esc(e.title)}</h2><p>${esc(e.desc)}</p>
+    <a class="go" href="${esc(e.href)}"${ext(e.href)}>${go}</a></div></div></section>`;}
+  return head('片尾')+`<div class="shot"><h2>片尾：全部 ${ALL} 件</h2>
+    <div class="roll">${CHAPTERS.map(ch=>`<section><h3>${esc(ch.name)}</h3><ol>${ch.items.map(e=>`<li><a href="${esc(e.href)}"${ext(e.href)}><span>${esc(e.title)}</span><span>${labelOf(e)[0]}</span></a></li>`).join('')}</ol></section>`).join('')}</div></div></section>`;
+}
 
 const reel=document.getElementById('reel');
-reel.innerHTML=titleFrame+workFrames+credits;
+reel.innerHTML=FR.map(frameHTML).join('');
 
 const wide=matchMedia('(min-width:760px)');
 const setHint=()=>{document.getElementById('hint').textContent=wide.matches?'往下捲動，或按 ↑ ↓ 鍵':'往上滑看下一格';};
@@ -217,8 +352,9 @@ function nearest(){let best=0,bd=Infinity;frames.forEach((f,i)=>{const d=Math.ab
 let pending=null, settled=0, ticking=false;
 const fmt=n=>String(n).padStart(2,'0');
 function mark(i){count.textContent=`${fmt(i+1)} / ${fmt(frames.length)}`;}
-function go(d){
-  const from=pending??nearest(), to=Math.max(0,Math.min(frames.length-1,from+d));
+function go(d){goTo((pending??nearest())+d);}
+function goTo(n){
+  const from=pending??nearest(), to=Math.max(0,Math.min(frames.length-1,n));
   if(to===from)return;
   pending=to;mark(to);
   const t=targetOf(frames[to]);
@@ -239,6 +375,7 @@ reel.addEventListener('scroll',()=>{
 if('onscrollend' in window)reel.addEventListener('scrollend',settle);
 else{let t;reel.addEventListener('scroll',()=>{clearTimeout(t);t=setTimeout(settle,120);},{passive:true});}
 prev.addEventListener('click',()=>go(-1));
+reel.querySelectorAll('[data-goto]').forEach(b=>b.addEventListener('click',()=>goTo(+b.dataset.goto)));
 next.addEventListener('click',()=>go(1));
 // arrow keys move one frame, except when a link or button inside the reel has focus
 document.addEventListener('keydown',ev=>{
