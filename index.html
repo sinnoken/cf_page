@@ -27,14 +27,22 @@ body{background:var(--base);color:var(--ink);font:17px/1.65 var(--text);overflow
 a{color:inherit}
 :focus-visible{outline:3px solid var(--light);outline-offset:3px}
 
-/* the strip */
-.reel{height:100svh;overflow-y:auto;overflow-x:hidden;scroll-snap-type:y mandatory;overscroll-behavior-y:contain;touch-action:manipulation;position:relative;
-  padding:0 40px;background:
-   radial-gradient(circle at 14px 50%,var(--hole) 0 5px,transparent 5.5px) left top/40px 26px repeat-y,
-   radial-gradient(circle at 26px 50%,var(--hole) 0 5px,transparent 5.5px) right top/40px 26px repeat-y,var(--base)}
-.frame{position:relative;height:100svh;scroll-snap-align:start;scroll-snap-stop:always;padding:22px 0;display:grid}
+/* 35 mm KS perforations: pitch 4.75 mm, hole 2.794 x 1.981 mm, corner radius 0.51 mm, 2.01 mm from the film edge.
+   --p is 1 mm of perforation band, so the holes keep their real shape and spacing; the band is
+   5.05 mm wide, and --g is clear film between the band and the picture so content never crowds the holes.
+   background-attachment: local makes the holes travel with the frames when the reel scrolls. */
+:root{--dark:#160C05;
+  --perfL:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 5.05 4.75' preserveAspectRatio='none'%3E%3Crect x='2.01' y='1.3845' width='2.794' height='1.981' rx='.51' fill='%23160C05'/%3E%3C/svg%3E");
+  --perfR:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 5.05 4.75' preserveAspectRatio='none'%3E%3Crect x='.246' y='1.3845' width='2.794' height='1.981' rx='.51' fill='%23160C05'/%3E%3C/svg%3E")}
+/* the strip: on phones the film is the full screen width (35 mm = 100vw) */
+.reel{--p:clamp(5.5px,1.65vw,7px);--g:14px;--band:calc(5.05 * var(--p));--pitch:calc(4.75 * var(--p));
+  height:100svh;overflow-y:auto;overflow-x:hidden;scroll-snap-type:y mandatory;overscroll-behavior-y:contain;touch-action:manipulation;position:relative;
+  padding:0 calc(var(--band) + var(--g));background:
+   var(--perfL) left top/var(--band) var(--pitch) repeat-y local,
+   var(--perfR) right top/var(--band) var(--pitch) repeat-y local,var(--base)}
+.frame{position:relative;height:100svh;scroll-snap-align:start;scroll-snap-stop:always;padding:76px 0 18px;display:grid}  /* the strip above the picture holds the buttons */
 .edge{position:absolute;font:700 12px/1 "Big Shoulders Display",sans-serif;letter-spacing:.04em;color:var(--ink);opacity:.75;
-  writing-mode:vertical-rl;right:-17px;top:22px}
+  writing-mode:vertical-rl;right:calc(-1 * var(--g) / 2 - 6px);top:96px}  /* edge print runs in the clear film beside the picture */  /* edge print, between the holes and the film edge */
 .shot{display:grid;grid-template-rows:minmax(0,1fr) auto;border-radius:6px;overflow:hidden;background:var(--bg);color:var(--light)}
 .art{position:relative;min-height:0}
 .art svg{position:absolute;inset:0;width:100%;height:100%}
@@ -46,7 +54,7 @@ a{color:inherit}
   background:var(--light);color:var(--bg);font-weight:700;text-decoration:none}
 
 /* previous / next */
-.nav{position:fixed;right:max(52px,env(safe-area-inset-right));top:max(32px,env(safe-area-inset-top));display:flex;align-items:center;gap:2px;z-index:2;
+.nav{position:fixed;width:max-content;white-space:nowrap;left:50%;transform:translateX(-50%);top:max(14px,env(safe-area-inset-top));display:flex;align-items:center;gap:2px;z-index:2;
   padding:3px;border-radius:999px;background:var(--light);border:2px solid var(--ink);box-shadow:0 2px 10px rgb(42 22 8 / .25)}
 .nav button{min-width:44px;min-height:44px;padding:0 12px;border-radius:999px;border:0;background:transparent;color:var(--ink);
   font:700 15px var(--text);cursor:pointer;touch-action:manipulation}
@@ -61,11 +69,15 @@ a{color:inherit}
 /* chapter cards: printed straight on the film base, like the title */
 .chapter .shot{background:transparent;color:var(--ink);border:3px solid var(--ink);grid-template-rows:1fr auto;padding:0}
 .chead{align-self:end;padding:0 22px}
-.chead h2{margin:0;font:900 clamp(48px,14vw,120px)/1.05 var(--serif)}
+.chapter .shot{container-type:inline-size}
+.chead h2{margin:0;font:900 min(15cqi,96px)/1.1 var(--serif);white-space:nowrap}
 .chead p{margin:8px 0 0;font-size:17px}
-.cin{margin:0;padding:14px 22px 24px 44px;font-size:15px;columns:2 180px;column-gap:28px}
+.cin{margin:0;padding:14px 22px 24px;font-size:15px;columns:2 180px;column-gap:28px}
 .cin li{break-inside:avoid}
-.cin button{all:unset;cursor:pointer;display:inline-block;min-height:32px;padding:4px 0;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
+.cin{list-style:none;counter-reset:w}
+.cin li{counter-increment:w;text-wrap:pretty;display:grid;grid-template-columns:1.6em minmax(0,1fr);align-items:baseline;padding:5px 0}
+.cin li::before{content:counter(w) "."}
+.cin button{all:unset;cursor:pointer;display:inline;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
 .cin button:hover{text-decoration-thickness:2px}
 .cin button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .toc{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
@@ -87,7 +99,7 @@ a{color:inherit}
 
 /* credits frame */
 .credits .shot{background:var(--ink);color:var(--light);grid-template-rows:auto 1fr}
-.credits h2{margin:0;padding:84px 22px 8px;font:900 32px/1.15 var(--serif)}
+.credits h2{margin:0;padding:24px 22px 8px;font:900 32px/1.15 var(--serif)}
 .roll{margin:0;padding:8px 22px 24px;overflow:auto}
 .roll a{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:baseline;padding:10px 0;border-bottom:1px solid rgb(255 247 236 / .2);text-decoration:none}
 .roll a span:last-child{font-size:14px;opacity:.7;white-space:nowrap}
@@ -95,13 +107,18 @@ a{color:inherit}
 
 /* desktop: the film still runs downwards, but each frame is a 16:9 cinema frame, one per screen */
 @media (min-width:760px){
-  .reel{--W:min(86vw,(100svh - 132px)*16/9,1280px);--H:calc(var(--W)*9/16);
-    padding:calc((100svh - var(--H))/2) 0;background:
-     radial-gradient(circle at 50% 50%,var(--hole) 0 6px,transparent 6.5px) calc(50% - var(--W)/2 - 30px) 0/24px 30px repeat-y,
-     radial-gradient(circle at 50% 50%,var(--hole) 0 6px,transparent 6.5px) calc(50% + var(--W)/2 + 30px) 0/24px 30px repeat-y,var(--base)}
+  /* the whole 35 mm strip fits the window; outside it is the dark light-box */
+  body{background:var(--dark)}
+  .reel{--p:clamp(9px,1.1vw,15px);--g:calc(2.2 * var(--p));
+    --W:min(100vw - 2 * (var(--band) + var(--g)) - 64px,(100svh - 140px) * 16 / 9,1200px);--H:calc(var(--W) * 9 / 16);
+    --D:calc(var(--W) / 2 + var(--g) + var(--band) / 2);
+    padding:calc((100svh - var(--H)) / 2) 0;background:
+     var(--perfL) calc(50% - var(--D)) 0/var(--band) var(--pitch) repeat-y local,
+     var(--perfR) calc(50% + var(--D)) 0/var(--band) var(--pitch) repeat-y local,
+     linear-gradient(var(--base),var(--base)) 50% 0/calc(var(--W) + 2 * (var(--band) + var(--g))) 100% repeat-y local,var(--dark)}
   .frame{width:var(--W);height:var(--H);margin:0 auto calc(100svh - var(--H) - 24px);padding:0;scroll-snap-align:center}
   .frame:last-child{margin-bottom:0}
-  .edge{right:-22px;top:0}
+  .edge{top:0}
   .shot{height:100%;grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
   .cap{align-self:center;padding:32px 36px}
   .cap h2{font-size:clamp(28px,2.6vw,44px)}
@@ -116,7 +133,8 @@ a{color:inherit}
   .roll h3{font-size:15px}
   .chapter .shot{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:1fr}
   .chead{padding:0 0 36px 36px}
-  .cin{align-self:end;columns:1;padding:0 36px 40px 56px;font-size:17px}
+  .chead h2{font-size:min(8.5cqi,120px)}
+  .cin{align-self:end;columns:1;padding:0 36px 40px;font-size:17px}
 }
 @media (prefers-reduced-motion:no-preference){
   .reel.wind{animation:wind 1s cubic-bezier(.2,.7,.2,1) both}
