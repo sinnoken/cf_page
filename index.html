@@ -22,7 +22,7 @@ a{color:inherit}
 :focus-visible{outline:3px solid var(--light);outline-offset:3px}
 
 /* the strip */
-.reel{height:100svh;overflow-y:auto;overflow-x:hidden;scroll-snap-type:y mandatory;overscroll-behavior:contain;
+.reel{height:100svh;overflow-y:auto;overflow-x:hidden;scroll-snap-type:y mandatory;overscroll-behavior-y:contain;touch-action:manipulation;position:relative;
   padding:0 40px;background:
    radial-gradient(circle at 14px 50%,var(--hole) 0 5px,transparent 5.5px) left top/40px 26px repeat-y,
    radial-gradient(circle at 26px 50%,var(--hole) 0 5px,transparent 5.5px) right top/40px 26px repeat-y,var(--base)}
@@ -39,10 +39,20 @@ a{color:inherit}
 .go{justify-self:start;margin-top:8px;display:inline-flex;align-items:center;min-height:48px;padding:0 22px;border-radius:999px;
   background:var(--light);color:var(--bg);font-weight:700;text-decoration:none}
 
+/* previous / next */
+.nav{position:fixed;right:max(48px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));display:flex;gap:8px;z-index:2}
+.nav button{min-width:48px;min-height:48px;padding:0 14px;border-radius:999px;border:2px solid var(--ink);background:var(--light);color:var(--ink);
+  font:700 15px "Noto Sans TC",sans-serif;cursor:pointer;touch-action:manipulation}
+.nav button:disabled{opacity:.35;cursor:default}
+.nav button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.count{align-self:center;font:700 15px "Big Shoulders Display",sans-serif;padding:0 6px;color:var(--ink)}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media (prefers-reduced-motion:no-preference){.reel{scroll-behavior:smooth}}
+
 /* title frame */
 .title .shot{background:transparent;color:var(--ink);grid-template-rows:1fr auto;border:3px solid var(--ink)}
 .title .shot{container-type:inline-size}
-.name{align-self:end;padding:0 20px;font:900 min(20cqi,200px)/.85 "Big Shoulders Display",sans-serif;letter-spacing:-.01em;white-space:nowrap}
+.name{align-self:end;padding:0 20px;font:900 min(20cqi,200px)/.85 "Big Shoulders Display",sans-serif;letter-spacing:-.01em;white-space:nowrap;text-fit:grow 160%}
 .title .cap p{opacity:1;font-size:17px}
 .hint{font-size:14px}
 
@@ -56,7 +66,7 @@ a{color:inherit}
 
 /* desktop: the film runs sideways */
 @media (min-width:760px){
-  .reel{height:100svh;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;display:flex;align-items:center;gap:28px;
+  .reel{height:100svh;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-y:auto;overscroll-behavior-x:contain;display:flex;align-items:center;gap:28px;
     padding:0 6vw;background:
      radial-gradient(circle at 50% 50%,var(--hole) 0 6px,transparent 6.5px) left calc(50% - min(33vh,300px) - 44px) /28px 30px repeat-x,
      radial-gradient(circle at 50% 50%,var(--hole) 0 6px,transparent 6.5px) left calc(50% + min(33vh,300px) + 44px) /28px 30px repeat-x,var(--base)}
@@ -75,7 +85,13 @@ a{color:inherit}
 </style>
 </head>
 <body>
-<main class="reel wind" id="reel" tabindex="-1" aria-label="sinnoken 的作品，一格一件"></main>
+<nav class="nav" aria-label="切換作品">
+  <button type="button" id="prev" aria-label="上一格">↑</button>
+  <span class="count" id="count" aria-hidden="true">01 / 07</span>
+  <button type="button" id="next" aria-label="下一格">↓</button>
+</nav>
+<main class="reel wind" id="reel" tabindex="0" aria-roledescription="carousel" aria-label="sinnoken 的作品，一格一件"></main>
+<p class="vh" id="status" role="status" aria-live="polite"></p>
 <script>
 {
 // One entry per work. kind: "app" for tools and SPAs, "page" for articles and static pages.
@@ -133,18 +149,19 @@ const esc=s=>String(s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;
 const total=ENTRIES.length+2;
 const edge=i=>`<span class="edge" aria-hidden="true">SINNOKEN 2026&nbsp;&nbsp;▸${String(i).padStart(2,'0')}&nbsp;&nbsp;/${String(total).padStart(2,'0')}</span>`;
 
-const titleFrame=`<section class="frame title" aria-label="開場">${edge(1)}<div class="shot">
+const pos=i=>`${i} / ${total}`;
+const titleFrame=`<section class="frame title" role="group" aria-roledescription="slide" aria-label="${pos(1)}：開場">${edge(1)}<div class="shot">
   <div class="name">sinnoken</div>
   <div class="cap"><p>自己做的小工具和頁面，一格一件。</p>
   <p class="hint" id="hint">往上滑看下一格</p></div></div></section>`;
 
 const workFrames=ENTRIES.map((e,i)=>{const k=KIND[e.kind]||KIND.page, draw=ART[e.art]||ART.letter;
-  return `<section class="frame" aria-label="${esc(e.title)}">${edge(i+2)}<div class="shot" style="--bg:${esc(e.bg||'#333')}">
+  return `<section class="frame" role="group" aria-roledescription="slide" aria-label="${pos(i+2)}：${esc(e.title)}">${edge(i+2)}<div class="shot" style="--bg:${esc(e.bg||'#333')}">
   <div class="art"><svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${draw(e.fg||'#FFF7EC',e)}</svg></div>
   <div class="cap"><span class="kind">${k.label}</span><h2>${esc(e.title)}</h2><p>${esc(e.desc)}</p>
   <a class="go" href="${esc(e.href)}">${k.go}</a></div></div></section>`;}).join('');
 
-const credits=`<section class="frame credits" aria-label="片尾">${edge(total)}<div class="shot"><h2>片尾：全部 ${ENTRIES.length} 件</h2>
+const credits=`<section class="frame credits" role="group" aria-roledescription="slide" aria-label="${pos(total)}：片尾">${edge(total)}<div class="shot"><h2>片尾：全部 ${ENTRIES.length} 件</h2>
   <ol class="roll">${ENTRIES.map(e=>`<li><a href="${esc(e.href)}"><span>${esc(e.title)}</span><span>${(KIND[e.kind]||KIND.page).label}</span></a></li>`).join('')}</ol></div></section>`;
 
 const reel=document.getElementById('reel');
@@ -160,17 +177,51 @@ reel.addEventListener('wheel',ev=>{
   ev.preventDefault();reel.scrollBy({left:ev.deltaY,behavior:'auto'});
 },{passive:false});
 
-// arrow keys step one frame
+// navigation: native scrolling and snap do the work; buttons and arrow keys ask the scroller to move one frame
 const frames=[...reel.querySelectorAll('.frame')];
-let cur=0;
-const io=new IntersectionObserver(es=>es.forEach(en=>{if(en.isIntersecting)cur=frames.indexOf(en.target);}),{root:reel,threshold:.6});
-frames.forEach(f=>io.observe(f));
-function step(d){const n=Math.max(0,Math.min(frames.length-1,cur+d));frames[n].scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',inline:'center',block:'start'});}
+const prev=document.getElementById('prev'), next=document.getElementById('next');
+const count=document.getElementById('count'), status=document.getElementById('status');
+const axis=()=>wide.matches?'x':'y';
+// where the reel rests for a frame, clamped to what the reel can actually scroll (the first and last frames cannot centre)
+const targetOf=f=>{const max=axis()==='x'?reel.scrollWidth-reel.clientWidth:reel.scrollHeight-reel.clientHeight;
+  const t=axis()==='x'?f.offsetLeft-(reel.clientWidth-f.offsetWidth)/2:f.offsetTop;return Math.max(0,Math.min(max,t));};
+const posNow=()=>axis()==='x'?reel.scrollLeft:reel.scrollTop;
+function nearest(){let best=0,bd=Infinity;frames.forEach((f,i)=>{const d=Math.abs(targetOf(f)-posNow());if(d<bd){bd=d;best=i;}});return best;}
+let pending=null, settled=0, ticking=false;
+const fmt=n=>String(n).padStart(2,'0');
+function mark(i){count.textContent=`${fmt(i+1)} / ${fmt(frames.length)}`;}
+function go(d){
+  const from=pending??nearest(), to=Math.max(0,Math.min(frames.length-1,from+d));
+  if(to===from)return;
+  pending=to;mark(to);
+  const t=targetOf(frames[to]);
+  reel.scrollTo(axis()==='x'?{left:t}:{top:t});   // scrolls only the reel, never the page
+}
+function settle(){
+  pending=null;const i=nearest();mark(i);
+  prev.disabled=i===0;next.disabled=i===frames.length-1;
+  // a disabled button loses focus: hand it to the other one
+  if(document.activeElement===prev&&prev.disabled)next.focus();
+  if(document.activeElement===next&&next.disabled)prev.focus();
+  if(i!==settled){settled=i;status.textContent=frames[i].getAttribute('aria-label');}
+}
+reel.addEventListener('scroll',()=>{
+  if(pending!==null||ticking)return;ticking=true;
+  requestAnimationFrame(()=>{ticking=false;mark(nearest());});
+},{passive:true});
+if('onscrollend' in window)reel.addEventListener('scrollend',settle);
+else{let t;reel.addEventListener('scroll',()=>{clearTimeout(t);t=setTimeout(settle,120);},{passive:true});}
+prev.addEventListener('click',()=>go(-1));
+next.addEventListener('click',()=>go(1));
+// arrow keys move one frame, except when a link or button inside the reel has focus
 document.addEventListener('keydown',ev=>{
-  if(ev.target.closest&&ev.target.closest('input,textarea'))return;
-  if(['ArrowRight','ArrowDown','PageDown'].includes(ev.key)){ev.preventDefault();step(1);}
-  if(['ArrowLeft','ArrowUp','PageUp'].includes(ev.key)){ev.preventDefault();step(-1);}
+  if(ev.target.closest&&ev.target.closest('a,button,input,textarea,select'))return;
+  if(['ArrowRight','ArrowDown','PageDown'].includes(ev.key)){ev.preventDefault();go(1);}
+  if(['ArrowLeft','ArrowUp','PageUp'].includes(ev.key)){ev.preventDefault();go(-1);}
 });
+const arrows=()=>{prev.textContent=wide.matches?'←':'↑';next.textContent=wide.matches?'→':'↓';};
+arrows();wide.addEventListener('change',()=>{arrows();settle();});
+settle();
 }
 </script>
 </body>
