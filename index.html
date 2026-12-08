@@ -40,7 +40,7 @@ a{color:inherit}
   background:var(--light);color:var(--bg);font-weight:700;text-decoration:none}
 
 /* previous / next */
-.nav{position:fixed;right:max(48px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));display:flex;gap:8px;z-index:2}
+.nav{position:fixed;right:max(52px,env(safe-area-inset-right));top:max(34px,env(safe-area-inset-top));display:flex;gap:8px;z-index:2}
 .nav button{min-width:48px;min-height:48px;padding:0 14px;border-radius:999px;border:2px solid var(--ink);background:var(--light);color:var(--ink);
   font:700 15px "Noto Sans TC",sans-serif;cursor:pointer;touch-action:manipulation}
 .nav button:disabled{opacity:.35;cursor:default}
@@ -64,23 +64,29 @@ a{color:inherit}
 .roll a span:last-child{font-size:14px;opacity:.7;white-space:nowrap}
 .roll a:hover span:first-child{text-decoration:underline}
 
-/* desktop: the film runs sideways */
+/* desktop: the film still runs downwards, but each frame is a 16:9 cinema frame, one per screen */
 @media (min-width:760px){
-  .reel{height:100svh;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-y:auto;overscroll-behavior-x:contain;display:flex;align-items:center;gap:28px;
-    padding:0 6vw;background:
-     radial-gradient(circle at 50% 50%,var(--hole) 0 6px,transparent 6.5px) left calc(50% - min(33vh,300px) - 44px) /28px 30px repeat-x,
-     radial-gradient(circle at 50% 50%,var(--hole) 0 6px,transparent 6.5px) left calc(50% + min(33vh,300px) + 44px) /28px 30px repeat-x,var(--base)}
-  .frame{flex:none;height:min(66vh,600px);width:min(66vh*.8,480px);padding:0;scroll-snap-align:center}
-  .title.frame{width:min(66vh*1.1,660px)}
-  .credits.frame{width:min(66vh*.9,540px)}
-  .edge{writing-mode:horizontal-tb;right:auto;left:0;top:auto;bottom:-24px}
-  .shot{height:100%}
-  .reel::after{content:"";flex:none;width:1px}
+  .reel{--W:min(86vw,(100svh - 132px)*16/9,1280px);--H:calc(var(--W)*9/16);
+    padding:calc((100svh - var(--H))/2) 0;background:
+     radial-gradient(circle at 50% 50%,var(--hole) 0 6px,transparent 6.5px) calc(50% - var(--W)/2 - 30px) 0/24px 30px repeat-y,
+     radial-gradient(circle at 50% 50%,var(--hole) 0 6px,transparent 6.5px) calc(50% + var(--W)/2 + 30px) 0/24px 30px repeat-y,var(--base)}
+  .frame{width:var(--W);height:var(--H);margin:0 auto calc(100svh - var(--H) - 24px);padding:0;scroll-snap-align:center}
+  .frame:last-child{margin-bottom:0}
+  .edge{right:-22px;top:0}
+  .shot{height:100%;grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
+  .cap{align-self:center;padding:32px 36px}
+  .cap h2{font-size:clamp(28px,2.6vw,44px)}
+  .title .shot{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
+  .name{padding:0 32px 8px}
+  .title .cap{align-self:end;padding:0 36px 32px}
+  .nav{top:auto;right:auto;left:50%;transform:translateX(-50%);bottom:max(20px,env(safe-area-inset-bottom))}
+  .credits .shot{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+  .credits h2{padding:32px 36px 8px}
+  .roll{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:36px;padding:8px 36px 28px}
 }
 @media (prefers-reduced-motion:no-preference){
   .reel.wind{animation:wind 1s cubic-bezier(.2,.7,.2,1) both}
   @keyframes wind{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
-  @media (min-width:760px){@keyframes wind{from{transform:translateX(18vw);opacity:0}to{transform:none;opacity:1}}}
 }
 </style>
 </head>
@@ -168,23 +174,18 @@ const reel=document.getElementById('reel');
 reel.innerHTML=titleFrame+workFrames+credits;
 
 const wide=matchMedia('(min-width:760px)');
-const setHint=()=>{document.getElementById('hint').textContent=wide.matches?'往右捲動，或按 ← → 鍵':'往上滑看下一格';};
+const setHint=()=>{document.getElementById('hint').textContent=wide.matches?'往下捲動，或按 ↑ ↓ 鍵':'往上滑看下一格';};
 setHint();wide.addEventListener('change',setHint);
 
-// on desktop a mouse wheel moves the film sideways
-reel.addEventListener('wheel',ev=>{
-  if(!wide.matches||Math.abs(ev.deltaX)>Math.abs(ev.deltaY))return;
-  ev.preventDefault();reel.scrollBy({left:ev.deltaY,behavior:'auto'});
-},{passive:false});
 
 // navigation: native scrolling and snap do the work; buttons and arrow keys ask the scroller to move one frame
 const frames=[...reel.querySelectorAll('.frame')];
 const prev=document.getElementById('prev'), next=document.getElementById('next');
 const count=document.getElementById('count'), status=document.getElementById('status');
-const axis=()=>wide.matches?'x':'y';
+const axis=()=>'y';
 // where the reel rests for a frame, clamped to what the reel can actually scroll (the first and last frames cannot centre)
 const targetOf=f=>{const max=axis()==='x'?reel.scrollWidth-reel.clientWidth:reel.scrollHeight-reel.clientHeight;
-  const t=axis()==='x'?f.offsetLeft-(reel.clientWidth-f.offsetWidth)/2:f.offsetTop;return Math.max(0,Math.min(max,t));};
+  const t=axis()==='x'?f.offsetLeft-(reel.clientWidth-f.offsetWidth)/2:f.offsetTop-(reel.clientHeight-f.offsetHeight)/2;return Math.max(0,Math.min(max,t));};
 const posNow=()=>axis()==='x'?reel.scrollLeft:reel.scrollTop;
 function nearest(){let best=0,bd=Infinity;frames.forEach((f,i)=>{const d=Math.abs(targetOf(f)-posNow());if(d<bd){bd=d;best=i;}});return best;}
 let pending=null, settled=0, ticking=false;
@@ -219,7 +220,7 @@ document.addEventListener('keydown',ev=>{
   if(['ArrowRight','ArrowDown','PageDown'].includes(ev.key)){ev.preventDefault();go(1);}
   if(['ArrowLeft','ArrowUp','PageUp'].includes(ev.key)){ev.preventDefault();go(-1);}
 });
-const arrows=()=>{prev.textContent=wide.matches?'←':'↑';next.textContent=wide.matches?'→':'↓';};
+const arrows=()=>{prev.textContent='↑';next.textContent='↓';};
 arrows();wide.addEventListener('change',()=>{arrows();settle();});
 settle();
 }
