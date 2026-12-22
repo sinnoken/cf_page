@@ -2613,7 +2613,7 @@ class Feat {
   }
 }
 /* ---------- performance log (local only; user copies it back to Claude) ---------- */
-const VER = '2026-12-22b';
+const VER = '2026-12-22c';
 // the log survives version updates (the time estimates calibrate on it); PERF_FMT changes only when its shape changes
 const PERF_FMT = 1;
 const PERF = (() => {
@@ -3472,63 +3472,97 @@ const f2h = (() => {
     return s | (E << 10) | ((m + 0x1000) >> 13);
   };
 })();
-const h2f = h => {
-  const s = h & 0x8000 ? -1 : 1,
-    e = (h >> 10) & 0x1f,
-    m = h & 0x3ff;
-  if (e === 0) return s * m * 5.960464477539063e-8;
-  if (e === 31) return m ? NaN : s * Infinity;
-  return s * (1 + m / 1024) * Math.pow(2, e - 15);
-};
-// Whisper-compatible log-mel, 128 bins: periodic Hann 400, hop 160, centred with reflect padding, last frame dropped
+// Whisper-compatible log-mel, 128 bins: periodic Hann 400, hop 160, centred with reflect padding, last frame dropped.
+// The 400-point DFT is done as 16 interleaved 25-point ones that are then combined, and the filterbank skips its zeros.
 let QW_TAB = null;
-function qwMel(pcm, filt) {
+function qwMelTables(filt) {
+  if (QW_TAB?.filt === filt) return QW_TAB;
   const N = 400,
     K = 201,
-    hop = 160;
-  if (!QW_TAB) {
-    const c = new Float32Array(K * N),
-      s = new Float32Array(K * N),
-      w = new Float32Array(N);
-    for (let n = 0; n < N; n++) w[n] = 0.5 - 0.5 * Math.cos((2 * Math.PI * n) / N);
-    for (let k = 0; k < K; k++)
-      for (let n = 0; n < N; n++) {
-        const a = (2 * Math.PI * k * n) / N;
-        c[k * N + n] = Math.cos(a) * w[n];
-        s[k * N + n] = -Math.sin(a) * w[n];
-      }
-    QW_TAB = { c, s };
+    win = new Float64Array(N),
+    cos = new Float64Array(N),
+    sin = new Float64Array(N),
+    c25 = new Float64Array(13 * 25),
+    s25 = new Float64Array(13 * 25),
+    lo = new Uint8Array(128),
+    hi = new Uint8Array(128);
+  for (let n = 0; n < N; n++) {
+    const a = (2 * Math.PI * n) / N;
+    win[n] = 0.5 - 0.5 * Math.cos(a);
+    cos[n] = Math.cos(a);
+    sin[n] = -Math.sin(a);
   }
-  const { c, s } = QW_TAB,
+  for (let k = 0; k < 13; k++)
+    for (let n = 0; n < 25; n++) {
+      c25[k * 25 + n] = cos[(k * n * 16) % N];
+      s25[k * 25 + n] = sin[(k * n * 16) % N];
+    }
+  for (let m = 0; m < 128; m++) {
+    let a = 0,
+      b = K;
+    while (a < b && !filt[m * K + a]) a++;
+    while (b > a && !filt[m * K + b - 1]) b--;
+    lo[m] = a;
+    hi[m] = b;
+  }
+  return (QW_TAB = { filt, win, cos, sin, c25, s25, lo, hi });
+}
+// power spectrum (bins 0–200) of x[o … o+400) under the window, into p
+function qwPower(x, o, p, T, re, im) {
+  const { win, cos, sin, c25, s25 } = T;
+  for (let r = 0; r < 16; r++)
+    for (let k = 0; k < 13; k++) {
+      let a = 0,
+        b = 0;
+      for (let n = 0, i = r, j = k * 25; n < 25; n++, i += 16, j++) {
+        const v = x[o + i] * win[i];
+        a += v * c25[j];
+        b += v * s25[j];
+      }
+      re[r * 25 + k] = a;
+      im[r * 25 + k] = b;
+      if (k) {
+        re[r * 25 + 25 - k] = a; // real input: the other half mirrors
+        im[r * 25 + 25 - k] = -b;
+      }
+    }
+  for (let k = 0, q = 0; k <= 200; k++) {
+    let a = 0,
+      b = 0;
+    for (let r = 0, i = q, w = 0; r < 16; r++, i += 25) {
+      a += re[i] * cos[w] - im[i] * sin[w];
+      b += re[i] * sin[w] + im[i] * cos[w];
+      w += k;
+      if (w >= 400) w -= 400;
+    }
+    p[k] = a * a + b * b;
+    if (++q === 25) q = 0;
+  }
+}
+function qwMel(pcm, filt) {
+  const K = 201,
+    hop = 160,
     L = pcm.length,
     T = Math.floor(L / hop),
-    pad = N / 2,
-    x = new Float32Array(L + 2 * pad);
+    pad = 200,
+    x = new Float32Array(L + 2 * pad),
+    tab = qwMelTables(filt),
+    { lo, hi } = tab;
   x.set(pcm, pad);
   for (let i = 1; i <= pad; i++) {
     x[pad - i] = pcm[Math.min(L - 1, i)] || 0;
     x[pad + L - 1 + i] = pcm[Math.max(0, L - 1 - i)] || 0;
   }
   const out = new Float32Array(128 * T),
-    p = new Float32Array(K);
+    p = new Float64Array(K),
+    re = new Float64Array(400),
+    im = new Float64Array(400);
   let mx = -Infinity;
   for (let t = 0; t < T; t++) {
-    const o = t * hop;
-    for (let k = 0; k < K; k++) {
-      let re = 0,
-        im = 0;
-      const r = k * N;
-      for (let n = 0; n < N; n++) {
-        const v = x[o + n];
-        re += v * c[r + n];
-        im += v * s[r + n];
-      }
-      p[k] = re * re + im * im;
-    }
+    qwPower(x, t * hop, p, tab, re, im);
     for (let m = 0; m < 128; m++) {
       let a = 0;
-      const r = m * K;
-      for (let k = 0; k < K; k++) a += filt[r + k] * p[k];
+      for (let k = lo[m], r = m * K; k < hi[m]; k++) a += filt[r + k] * p[k];
       const v = Math.log10(Math.max(a, 1e-10));
       out[m * T + t] = v;
       if (v > mx) mx = v;
@@ -3536,6 +3570,25 @@ function qwMel(pcm, filt) {
   }
   for (let i = 0; i < out.length; i++) out[i] = (Math.max(out[i], mx - 8) + 4) / 4;
   return { data: out, T };
+}
+// index of the largest logit. Half floats compare as integers (sign and magnitude), so 150,000 of them need no conversion
+function qwArgmax(lg) {
+  let best = 0;
+  if (lg.BYTES_PER_ELEMENT !== 2) {
+    for (let v = 1, bv = lg[0]; v < lg.length; v++) if (lg[v] > bv) bv = lg[(best = v)];
+    return best;
+  }
+  const u = new Uint16Array(lg.buffer, lg.byteOffset, lg.length); // Float16Array or raw bits, depending on the browser
+  let bk = -0x8000;
+  for (let v = 0; v < u.length; v++) {
+    const h = u[v],
+      k = h < 0x8000 ? h : 0x8000 - h;
+    if (k > bk && k <= 0x7c00) {
+      bk = k; // above 0x7c00: NaN
+      best = v;
+    }
+  }
+  return best;
 }
 const qwTokens = T => {
   const cv = t => Math.floor((t + 1) / 2);
@@ -3649,16 +3702,7 @@ async function qwRun(Q, pcm, lang, sig, opt = {}) {
     cut = 0;
   for (let k = 0; k < maxNew; k++) {
     sig?.throwIfAborted();
-    const lg = r.logits.data;
-    let best = 0,
-      bv = -Infinity;
-    for (let v = 0; v < lg.length; v++) {
-      const f = typeof lg[v] === 'number' && !(lg instanceof Uint16Array) ? lg[v] : h2f(lg[v]);
-      if (f > bv) {
-        bv = f;
-        best = v;
-      }
-    }
+    const best = qwArgmax(r.logits.data);
     r.logits.dispose?.();
     if (P.eos_ids.includes(best)) {
       finish = 'eos';

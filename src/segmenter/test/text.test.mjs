@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { app, SRC } from './load.mjs';
-const X = app(['S', 'subCues', 'subWidth', 'subPhrases', 'subSetModels', 'subLang', 'toLines', 'toTrad', 'srtText', 'txtText', 'qwRepeats']),
+const X = app(['S', 'subCues', 'subWidth', 'subPhrases', 'subSetModels', 'subLang', 'toLines', 'toTrad', 'srtText', 'txtText', 'qwRepeats', 'qwPower', 'qwMelTables', 'qwArgmax', 'f2h']),
   model = k => JSON.parse(fs.readFileSync(path.join(SRC, `vendor/budoux-${k}.json`), 'utf8')),
   plain = v => JSON.parse(JSON.stringify(v));
 X.subSetModels({ ja: model('ja'), zht: model('zht') });
@@ -78,4 +78,28 @@ test('SRT and transcript use the original times and the song names', () => {
   const t = X.txtText(0, Infinity);
   assert.match(t, /—— 第 1 首：Opening ——/);
   assert.match(t, /\[4:52\] MC 1/);
+});
+test('speech front end: the fast 400-point spectrum equals the plain DFT', () => {
+  const x = Float32Array.from({ length: 400 }, (_, i) => Math.sin(i * 0.21) + 0.3 * Math.cos(i * 1.7) + ((i * 7919) % 97) / 97),
+    T = X.qwMelTables(new Float32Array(128 * 201)),
+    p = new Float64Array(201);
+  X.qwPower(x, 0, p, T, new Float64Array(400), new Float64Array(400));
+  for (let k = 0; k <= 200; k++) {
+    let a = 0, b = 0;
+    for (let n = 0; n < 400; n++) {
+      const v = x[n] * (0.5 - 0.5 * Math.cos((2 * Math.PI * n) / 400));
+      a += v * Math.cos((2 * Math.PI * k * n) / 400);
+      b -= v * Math.sin((2 * Math.PI * k * n) / 400);
+    }
+    assert.ok(Math.abs(p[k] - (a * a + b * b)) < 1e-6 * (1 + a * a + b * b), `bin ${k}`);
+  }
+});
+test('largest logit: half floats and floats, negatives, infinities, NaN', () => {
+  const f = [-3, -0.5, 2.25, 100, 99.9, -200],
+    h = Uint16Array.from(f, v => X.f2h(v));
+  assert.equal(X.qwArgmax(h), 3);
+  assert.equal(X.qwArgmax(Float32Array.from(f)), 3);
+  assert.equal(X.qwArgmax(Uint16Array.from([-3, -0.5, -1].map(v => X.f2h(v)))), 1);
+  assert.equal(X.qwArgmax(Uint16Array.of(0x7e00, 0x3c00, 0xfc00)), 1); // NaN never wins
+  assert.equal(X.qwArgmax(h.subarray(4)), 0); // a view into a larger buffer
 });
