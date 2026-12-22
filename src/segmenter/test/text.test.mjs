@@ -1,0 +1,81 @@
+// Transcript text and subtitle layout (Netflix line widths, BudouX breaks, timing).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { app, SRC } from './load.mjs';
+const X = app(['S', 'subCues', 'subWidth', 'subPhrases', 'subSetModels', 'subLang', 'toLines', 'toTrad', 'srtText', 'txtText', 'qwRepeats']),
+  model = k => JSON.parse(fs.readFileSync(path.join(SRC, `vendor/budoux-${k}.json`), 'utf8')),
+  plain = v => JSON.parse(JSON.stringify(v));
+X.subSetModels({ ja: model('ja'), zht: model('zht') });
+const MC = '非常感謝大家，今天來到Molly的聖誕季，我們來祝她生日快樂，好嗎？',
+  JA = '今日は本当にありがとうございます、次の曲は新しいアルバムからみんなと一緒に作った曲を聴いてください。',
+  EN = 'Thank you all so much for coming tonight, the next song is one we wrote together with all of you last summer.';
+const cues = (l, lang, o) => plain(X.subCues(l, lang, o));
+const widths = (c, L) => c.flatMap(q => q.text.split('\n')).map(t => X.subWidth(t, L));
+
+test('Chinese MC sentence breaks at the commas', () =>
+  assert.deepEqual(cues([{ s: 0, e: 10, t: MC }], 'zh').map(c => c.text), ['非常感謝大家，\n今天來到Molly的聖誕季，', '我們來祝她生日快樂，好嗎？']));
+test('line widths: zh 16, ja 13, en 42, at most two lines, no text lost', () => {
+  for (const [t, L, max] of [[MC, 'zh', 16], [JA, 'ja', 13], [EN, 'en', 42]]) {
+    const c = cues([{ s: 0, e: 12, t }], L);
+    assert.ok(Math.max(...widths(c, L)) <= max, L);
+    assert.ok(c.every(q => q.text.split('\n').length <= 2), L);
+    assert.equal(c.map(q => q.text).join('').replace(/\s/g, ''), t.replace(/\s/g, ''));
+  }
+});
+test('no line starts with closing punctuation', () => {
+  for (const [t, L] of [[MC, 'zh'], [JA, 'ja']])
+    for (const line of cues([{ s: 0, e: 12, t }], L).flatMap(q => q.text.split('\n'))) assert.doesNotMatch(line, /^[。，、！？」』）]/);
+});
+test('phrases join back to the text', () => {
+  for (const [t, L] of [[MC, 'zh'], [JA, 'ja'], [EN, 'en']]) assert.equal(X.subPhrases(t, L).join(''), t);
+});
+test('timing: minimum 5/6 s, at most 7 s, short gaps become 2 frames, never overlapping', () => {
+  assert.equal(cues([{ s: 1, e: 1.2, t: '好。' }], 'zh')[0].e, 1.833);
+  const g = cues([{ s: 0, e: 2, t: '大家晚安。' }, { s: 2.3, e: 4, t: '謝謝。' }], 'zh', { fps: 30 });
+  assert.ok(Math.abs(g[1].s - g[0].e - 2 / 30) < 0.002);
+  const c = cues([{ s: 0, e: 30, t: MC }, { s: 29, e: 33, t: MC }, { s: 33.1, e: 33.3, t: '好。' }], 'zh');
+  for (let i = 1; i < c.length; i++) assert.ok(c[i].s >= c[i - 1].e, `cue ${i}`);
+  assert.ok(cues([{ s: 0, e: 20, t: MC }], 'zh').every(q => q.e - q.s <= 7.001));
+});
+test('word timing (l.w) is used when present; the ▲ flag is carried', () => {
+  const w = [{ s: 0, e: 1, t: '非常感謝大家' }, { s: 1.5, e: 4, t: '今天來到Molly的聖誕季' }, { s: 7, e: 8.5, t: '我們來祝她生日快樂' }, { s: 9, e: 9.6, t: '好嗎' }],
+    c = cues([{ s: 0, e: 10, t: MC, flag: 1, w }], 'zh');
+  assert.equal(c.at(-1).s, 7);
+  assert.ok(c.every(q => q.flag === 1));
+});
+// known gap, only matters once a forced aligner supplies l.w: punctuation has no time of its own and takes the whole pause
+test('a cue ends when the speech ends, not after the pause that follows', { todo: 'subCharTimes: give punctuation the time of the character before it' }, () => {
+  const c = cues([{ s: 0, e: 10, t: '大家晚安，謝謝大家今天來到這個地方。', w: [{ s: 0, e: 1, t: '大家晚安' }, { s: 6, e: 9, t: '謝謝大家今天來到這個地方' }] }], 'zh', { maxLines: 1 });
+  assert.ok(c[0].e <= 1.5, `first cue ends at ${c[0].e}`);
+});
+test('language: names, codes and guesses', () => {
+  assert.deepEqual([X.subLang('Chinese'), X.subLang('yue'), X.subLang('auto', 'ありがとう'), X.subLang('', '謝謝'), X.subLang('', 'hello')], ['zh', 'yue', 'ja', 'zh', 'en']);
+});
+test('Traditional Chinese: Taiwan words, Japanese left alone', () => {
+  assert.equal(X.toTrad('生日快乐，这个软件', 'zh'), '生日快樂，這個軟體');
+  assert.equal(X.toTrad('今日は国の会', 'ja'), '今日は国の会');
+  assert.equal(X.toTrad('ありがとう、国', 'auto'), 'ありがとう、国');
+});
+test('sentences keep their order and stay inside the piece', () => {
+  const l = plain(X.toLines('大家晚安。謝謝大家！好嗎？', 10, 16));
+  assert.deepEqual(l.map(x => x.t), ['大家晚安。', '謝謝大家！', '好嗎？']);
+  assert.equal(l[0].s, 10);
+  assert.ok(Math.abs(l.at(-1).e - 16) < 0.02);
+});
+test('a looping transcription is detected, normal text is not', () => {
+  assert.ok(X.qwRepeats(Array.from({ length: 40 }, (_, i) => i % 4)) > 0);
+  assert.equal(X.qwRepeats([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]), 0);
+});
+test('SRT and transcript use the original times and the song names', () => {
+  X.S.dur = 600;
+  X.S.blocks = [
+    { id: 1, type: 'song', s: 0, e: 292, name: 'Opening' },
+    { id: 2, type: 'talk', s: 292, e: 302, name: '', text: { s: 292, e: 302, lang: 'zh', lines: [{ s: 292, e: 302, t: MC }] } }
+  ];
+  assert.match(X.srtText(0, Infinity), /^1\n00:04:52,000 --> /);
+  const t = X.txtText(0, Infinity);
+  assert.match(t, /—— 第 1 首：Opening ——/);
+  assert.match(t, /\[4:52\] MC 1/);
+});
