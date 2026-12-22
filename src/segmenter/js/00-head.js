@@ -7,6 +7,16 @@ const MP4_URL = LOCAL
 const SR = 16000,
   WIN = 163840,
   TYPES = { song: '歌曲', talk: '講話', crowd: '觀眾', quiet: '安靜' };
+/* The data everything passes around:
+   @typedef {{s:number, e:number, t:string, flag?:1, edited?:1, w?:{s:number,e:number,t:string}[]}} Line   a transcribed sentence; flag: may be wrong; w: word times
+   @typedef {{id:number, type:'song'|'talk'|'crowd'|'quiet', s:number, e:number, name:string, conf:number, rev?:boolean,
+              lyric?:string, text?:{s:number, e:number, lang:string, auto?:boolean, at?:number, lines:Line[]}}} Block
+              a segment; s/e in seconds; conf: how sure the cut before it is; rev: the user has checked that cut; text.s/e: the range that was transcribed
+   @typedef {{n:number, sp:Float32Array, si:Float32Array, mu:Float32Array, cr:Float32Array, db:Float32Array, ton:Float32Array, nov:Float32Array}} Curves
+              one value per second: speech, singing, music, crowd (0–1), loudness (dB), tonality, change
+   @typedef {{t:number, s:number, sp:number, si:number, mu:number, cr:number, vec?:Float32Array, db:number, flat:number, chroma:Float32Array}} Probe
+              one classified sample: s its start, t its middle
+   S.blocks and what belongs to them change only in 15-doc. */
 const S = {
   edge: -1,
   hoverEdge: -1,

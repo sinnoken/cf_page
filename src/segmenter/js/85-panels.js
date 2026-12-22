@@ -18,20 +18,14 @@ function gotoUnc(dir) {
   hearEdge(i);
 }
 function confirmEdge() {
-  const b = S.blocks[S.edge];
-  if (!b) return;
-  commit(() => {
-    b.conf = Math.max(b.conf ?? 1, 1);
-    b.rev = true;
-  }, '已確認');
+  if (S.blocks[S.edge]) docEdit(() => opConfirm(S.edge), '已確認');
 }
 /* review junctions in order: each step plays the junction; confirm moves on, merge or split fixes it there */
 function gotoEdge(i, play = true) {
   if (S.blocks.length < 2) return;
   i = clamp(i, 1, S.blocks.length - 1);
   S.edge = i;
-  S.sel = i;
-  S.selId = S.blocks[i].id;
+  docSelect(i);
   setView(S.blocks[i].s - 20, 40);
   renderAll();
   if (play) hearEdge(i);
@@ -81,7 +75,7 @@ function splitHere() {
   splitAt(t);
   const k = blockAt(t);
   if (k > 0 && Math.abs(S.blocks[k].s - t) < 0.2) {
-    S.blocks[k].rev = true;
+    docPatch(S.blocks[k].id, { rev: true });
     gotoEdge(k, false);
   }
 }
@@ -143,10 +137,7 @@ $('#edgeBar').addEventListener('change', e => {
   }
 });
 function renderAll() {
-  if (S.selId != null) {
-    S.sel = S.blocks.findIndex(b => b.id === S.selId);
-    if (S.sel < 0) S.selId = null;
-  } else if (S.sel >= S.blocks.length) S.sel = -1;
+  docSyncSel();
   draw();
   renderList();
   renderSel();
@@ -217,23 +208,14 @@ $('#rows').addEventListener('change', e => {
   const y = e.target.closest('input.pn');
   if (y) {
     const k = +y.dataset.k,
-      st = k ? S.parts[k - 1] : 0,
       v = y.value.trim();
-    commit(() => {
-      S.partsManual = true;
-      S.pn = S.pn || {};
-      if (v && v !== `第 ${k + 1} 段`) S.pn[pk(st)] = v;
-      else delete S.pn[pk(st)];
-    });
+    docEdit(() => opPartName(k, v));
     return;
   }
   const x = e.target.closest('input.nm');
   if (!x) return;
-  const b = S.blocks[+x.dataset.i];
-  if (b)
-    commit(() => {
-      b.name = x.value.trim();
-    });
+  const i = +x.dataset.i;
+  if (S.blocks[i]) docEdit(() => opName(i, x.value));
 });
 $('#rows').addEventListener('keydown', e => {
   if (e.target.closest('input.pn')) {
@@ -274,10 +256,7 @@ $('#rows').addEventListener('click', e => {
   const rm = e.target.closest('[data-rmp]');
   if (rm) {
     const k = +rm.dataset.rmp;
-    commit(() => {
-      S.partsManual = true;
-      S.parts.splice(k - 1, 1);
-    }, '已移除分段點');
+    docEdit(() => opParts(S.parts.filter((_, j) => j !== k - 1)), '已移除分段點');
     return;
   }
   if (e.target.closest('input.nm,input.pn')) return;
@@ -354,15 +333,8 @@ $('#sel').addEventListener('change', e => {
     b = S.blocks[i];
   if (!b) return;
   const id = e.target.id;
-  if (id === 'sType')
-    commit(() => {
-      b.type = e.target.value;
-      rec('type', { t: (b.s + b.e) / 2, type: b.type });
-    }, `已改為「${TYPES[e.target.value]}」`);
-  else if (id === 'sName')
-    commit(() => {
-      b.name = e.target.value.trim();
-    });
+  if (id === 'sType') setType(i, e.target.value);
+  else if (id === 'sName') docEdit(() => opName(i, e.target.value));
   else if (id === 'sStart' || id === 'sEnd') {
     const t = parseT(e.target.value);
     if (isNaN(t)) return renderSel();
@@ -374,10 +346,7 @@ $('#sel').addEventListener('change', e => {
 function setType(i, ty) {
   const b = S.blocks[i];
   if (!b || b.type === ty) return;
-  commit(() => {
-    b.type = ty;
-    rec('type', { t: (b.s + b.e) / 2, type: ty });
-  }, `已改為「${TYPES[ty]}」`);
+  docEdit(() => opType(i, ty), `已改為「${TYPES[ty]}」`);
 }
 $('#sel').addEventListener('click', e => {
   const tb = e.target.closest('[data-type]');
@@ -421,7 +390,7 @@ $('#sel').addEventListener('click', e => {
   else if (a === 'next') mergeNext(i);
   else if (a === 'cut') togglePart(i);
   else if (a === 'lyr' || a === 'lyrHere' || a === 'lyrAll')
-    lyricSnippet(i, { lyr: 'mid', lyrHere: 'here', lyrAll: 'all' }[a]);
+    recogniseLyric(i, { lyr: 'mid', lyrHere: 'here', lyrAll: 'all' }[a]);
   else if (a === 'txThis') transcribe([b.id]);
   else if (a === 'txCancel') cancelText();
   else if (a === 'txSeek') {
@@ -457,10 +426,7 @@ $('#slApply').onclick = () => {
     .map(s => s.trim())
     .filter(Boolean);
   if (!L.length) return toast('請先貼上歌單');
-  commit(() => {
-    let k = 0;
-    for (const b of S.blocks) if (b.type === 'song' && k < L.length) b.name = L[k++];
-  });
+  docEdit(() => opSongNames(L));
   toast('已套用歌名');
 };
 $('#slSplit').onclick = () => {
@@ -472,9 +438,6 @@ $('#slSplit').onclick = () => {
   if (!L.length) return toast('請先貼上歌單');
   if (!S.cur) return toast('需要先分析過影片');
   $('#cSongs').value = L.length;
-  resegment();
-  let k = 0;
-  for (const b of S.blocks) if (b.type === 'song' && k < L.length) b.name = L[k++];
-  after();
+  resegment(L);
   toast(`已依 ${L.length} 首重新切歌並套用歌名`);
 };

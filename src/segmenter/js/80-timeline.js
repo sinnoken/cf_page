@@ -484,7 +484,7 @@ cv.addEventListener('pointerdown', e => {
     px = e.clientX - r.left,
     py = e.clientY - r.top,
     h = hit(px, py);
-  drag = { h, x0: px, moved: false, snap: snap(), t0: h.k === 'edge' ? S.blocks[h.i].s : 0 };
+  drag = { h, x0: px, moved: false, snap: docSnap(), t0: h.k === 'edge' ? S.blocks[h.i].s : 0 };
   if (h.k === 'edge') {
     S.edge = h.i;
   }
@@ -527,10 +527,10 @@ cv.addEventListener('pointermove', e => {
       t = vid.currentTime;
       drag.snapped = true;
     }
-    moveEdge(h.i, t);
+    opEdge(h.i, t);
     draw();
   } else if (h.k === 'part') {
-    S.parts[h.i] = Math.round(clamp(t, 1, S.dur - 1) * 10) / 10;
+    opPartMove(h.i, t);
     draw();
   } else if (h.k === 'ov') {
     if (centered()) seek((px / W) * S.dur);
@@ -549,21 +549,15 @@ cv.addEventListener('pointerup', e => {
   const r = cv.getBoundingClientRect(),
     px = e.clientX - r.left;
   if (d.moved && (d.h.k === 'edge' || d.h.k === 'part')) {
-    S.undo.push(d.snap);
-    S.redo = [];
     if (d.h.k === 'part') {
-      S.partsManual = true;
-      after();
-      toast('已移動分段點', false, { label: '復原', fn: undo });
+      docDragEnd(d.snap, true);
+      UI.edited('已移動分段點');
       return;
     }
     const nt = S.blocks[d.h.i].s;
     rec('edge', { t: nt, old: d.t0 });
-    after();
-    toast(`接點移到 ${fmtP(nt)}（${nt - d.t0 >= 0 ? '+' : ''}${(nt - d.t0).toFixed(1)} 秒）`, false, {
-      label: '復原',
-      fn: undo
-    });
+    docDragEnd(d.snap);
+    UI.edited(`接點移到 ${fmtP(nt)}（${nt - d.t0 >= 0 ? '+' : ''}${(nt - d.t0).toFixed(1)} 秒）`);
     return;
   }
   if (!d.moved) {

@@ -1,0 +1,176 @@
+/* ---------- text: MC transcription and lyric snippets with Qwen3-ASR (on demand, GPU only) ----------
+   The model (~0.88 GB) is fetched once from Hugging Face or copied from a local folder into the browser's
+   IndexedDB, in 64 MB pieces (OPFS is refused on file:// pages); after that it loads with no network. Results live on the blocks (b.text, b.lyric). */
+const QWLOCAL = LOCAL && new URLSearchParams(location.search).has('qwlocal'),
+  QWCPU =
+    (LOCAL || new URLSearchParams(location.search).has('hooks')) && new URLSearchParams(location.search).has('asrcpu'); // tests: no GPU here
+let QWQ = null, // loaded model
+  QWP = null, // loading promise
+  QWMEM = null; // picked files kept for this session when IndexedDB refuses: name → File
+const QW_CH = 64 << 20;
+let QWDB = null;
+function qwDB() {
+  return (QWDB ||= new Promise((res, rej) => {
+    const q = indexedDB.open('seg-qwen', 1);
+    q.onupgradeneeded = () => q.result.createObjectStore('f');
+    q.onsuccess = () => res(q.result);
+    q.onerror = () => rej(q.error);
+    q.onblocked = () => rej(new Error('資料庫被另一個分頁占用'));
+  }).catch(e => {
+    QWDB = null;
+    throw e;
+  }));
+}
+async function qwTx(mode, f) {
+  const db = await qwDB();
+  return new Promise((res, rej) => {
+    const tx = db.transaction('f', mode);
+    let out;
+    const q = f(tx.objectStore('f'));
+    if (q) q.onsuccess = () => (out = q.result);
+    tx.oncomplete = () => res(out);
+    tx.onerror = tx.onabort = () => rej(tx.error || new Error('資料庫寫入失敗'));
+  });
+}
+const qwMeta = n => qwTx('readonly', st => st.get(n + '#meta'));
+const qwPut = (n, i, blob) => qwTx('readwrite', st => st.put(blob, n + '#' + i));
+const qwDone = (n, size) => qwTx('readwrite', st => st.put({ size, n: Math.ceil(size / QW_CH) }, n + '#meta'));
+async function qwHave() {
+  if (QWLOCAL || QWMEM) return true;
+  try {
+    for (const [n, size] of QW.files) if ((await qwMeta(n))?.size !== size) return false;
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+// read a whole file in 64 MB slices (one huge read can fail on large files)
+async function readAll(f) {
+  const u = new Uint8Array(f.size),
+    C = 64 << 20;
+  for (let o = 0; o < f.size; o += C) u.set(new Uint8Array(await f.slice(o, Math.min(f.size, o + C)).arrayBuffer()), o);
+  return u;
+}
+// the browser refused to read a picked file: say why it usually happens and what to do
+function fileErr(e, where) {
+  if (
+    !/SecurityError|NotReadableError|NotFoundError/.test(e?.name || '') &&
+    !/unsafe|could not be read/i.test(e?.message || '')
+  )
+    return e;
+  return new Error(
+    `瀏覽器拒絕讀取${where}。常見原因：檔案在 iCloud／OneDrive 等雲端資料夾、還沒下載到本機；選取後檔案又被移動或修改；或選的資料夾裡檔案太多。` +
+      '請把模型檔放到一個本機的新資料夾（例如「下載」裡），只選那個資料夾或直接選那 10 個檔案；也可以改用「從 Hugging Face 下載」。'
+  );
+}
+async function qwGet(n) {
+  if (QWLOCAL) return new Uint8Array(await (await fetch('/media/qwen/' + n)).arrayBuffer());
+  try {
+    if (QWMEM) return await readAll(QWMEM[n]);
+    const m = await qwMeta(n),
+      u = new Uint8Array(m.size);
+    for (let i = 0; i < m.n; i++) {
+      const bl = await qwTx('readonly', st => st.get(n + '#' + i));
+      if (!bl) throw new Error(`瀏覽器裡的模型檔 ${n} 不完整，請重新載入模型`);
+      u.set(new Uint8Array(await bl.arrayBuffer()), i * QW_CH);
+    }
+    return u;
+  } catch (e) {
+    throw fileErr(e, QWMEM ? '模型檔 ' + n : '瀏覽器裡存的模型檔 ' + n);
+  }
+}
+async function gpuF16() {
+  try {
+    const a = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
+    if (!a) return { ok: false, why: '這個瀏覽器沒有可用的 GPU（WebGPU）' };
+    const info = a.info || {},
+      name = [info.vendor, info.description || info.architecture].filter(Boolean).join(' ');
+    if (!a.features.has('shader-f16')) return { ok: false, name, why: 'GPU 不支援 f16 運算（shader-f16）' };
+    return { ok: true, name };
+  } catch (e) {
+    return { ok: false, why: 'GPU 檢查失敗：' + e.message };
+  }
+}
+// download into IndexedDB, file by file, in 64 MB pieces (never the whole model in memory)
+async function qwDownload(onProg) {
+  let base = 0;
+  for (const [n, size] of QW.files) {
+    if ((await qwMeta(n))?.size === size) {
+      base += size;
+      onProg(base, n);
+      continue;
+    }
+    const res = await fetch(QW.repo + n);
+    if (!res.ok) throw new Error(`下載 ${n} 失敗（HTTP ${res.status}）`);
+    const rd = res.body.getReader();
+    let got = 0,
+      i = 0,
+      buf = [],
+      bl = 0;
+    const flush = async () => {
+      await qwPut(n, i++, new Blob(buf));
+      buf = [];
+      bl = 0;
+    };
+    for (;;) {
+      if (TX.abort) {
+        rd.cancel().catch(() => {});
+        throw new Error('已取消');
+      }
+      const { done, value } = await rd.read();
+      if (done) break;
+      let v = value;
+      while (v.length) {
+        const take = Math.min(v.length, QW_CH - bl);
+        buf.push(v.slice(0, take));
+        bl += take;
+        got += take;
+        v = v.subarray(take);
+        if (bl === QW_CH) await flush();
+      }
+      onProg(base + got, n);
+    }
+    if (bl) await flush();
+    if (got !== size) throw new Error(`${n} 大小不對（${got} / ${size}）`);
+    await qwDone(n, size);
+    base += size;
+  }
+  try {
+    await navigator.storage.persist?.();
+  } catch (_) {}
+}
+// picked files: check names and sizes, then copy into IndexedDB (or keep the File objects for this session)
+async function qwFromFolder(list, onProg) {
+  const by = {};
+  for (const f of list) if (QW.files.some(([n]) => n === f.name)) by[f.name] = f;
+  const miss = QW.files.filter(([n, size]) => !by[n] || by[n].size !== size).map(([n]) => n);
+  if (miss.length)
+    throw new Error('缺少或大小不對：' + miss.join('、') + '。請選含有這 8 個模型檔的資料夾，或直接選這些檔案。');
+  try {
+    await qwDB();
+  } catch (e) {
+    console.warn('IndexedDB unavailable, keeping the picked files for this session', e);
+    QWMEM = by;
+    return;
+  }
+  let base = 0;
+  for (const [n, size] of QW.files) {
+    if ((await qwMeta(n))?.size !== size)
+      try {
+        for (let o = 0, i = 0; o < size; o += QW_CH, i++) {
+          if (TX.abort) throw new Error('已取消');
+          // read it here: a stored slice of a File would still point at the picked file
+          await qwPut(n, i, new Blob([await by[n].slice(o, Math.min(size, o + QW_CH)).arrayBuffer()]));
+          onProg(base + Math.min(size, o + QW_CH), n);
+        }
+        await qwDone(n, size);
+      } catch (e) {
+        throw fileErr(e, '模型檔 ' + n);
+      }
+    base += size;
+    onProg(base, n);
+  }
+  try {
+    await navigator.storage.persist?.();
+  } catch (_) {}
+}

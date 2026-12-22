@@ -1,0 +1,193 @@
+/* ---------- text panel: model card, captions, the 文字 section, line editing, the batch box ---------- */
+/* the model card: GPU check, download or folder; resolves when the model files are in place */
+function modelCard() {
+  const dlg = $('#asrDlg'),
+    lock = v => {
+      for (const id of ['asrDl', 'asrDirIn', 'asrFilesIn']) $('#' + id).disabled = v;
+      for (const id of ['asrDir', 'asrFiles']) $('#' + id).classList.toggle('off', v);
+    };
+  return new Promise(async (res, rej) => {
+    const g = await gpuF16();
+    $('#asrGpu').innerHTML = g.ok
+      ? `<span class="ok">✓</span> GPU：${esc(g.name || '可用')}（支援 f16）`
+      : `<span class="unc"><i>▲</i></span> ${esc(g.why)}。轉錄需要支援 f16 的 GPU，請改用 Chrome 或 Edge。`;
+    lock(!g.ok && !QWCPU);
+    let q = '';
+    try {
+      const e = await navigator.storage.estimate();
+      q = `可用空間：約 ${Math.round((e.quota - e.usage) / 1e9)} GB`;
+    } catch (_) {}
+    $('#asrSpace').textContent = q;
+    $('#asrProg').hidden = true;
+    $('#asrErr').textContent = '';
+    const prog = (b, n) => {
+      $('#asrProg').hidden = false;
+      $('#asrBar').style.width = ((100 * b) / QW.total).toFixed(1) + '%';
+      $('#asrProgT').textContent = `${n}　${Math.round(b / 1e6)} / ${Math.round(QW.total / 1e6)} MB`;
+    };
+    const run = async f => {
+      lock(true);
+      TX.abort = false;
+      try {
+        await f();
+        dlg.close();
+        res();
+      } catch (e) {
+        $('#asrErr').textContent = e.message;
+        lock(false);
+      }
+    };
+    $('#asrDl').onclick = () => run(() => qwDownload(prog));
+    $('#asrDirIn').onchange = $('#asrFilesIn').onchange = e => run(() => qwFromFolder([...e.target.files], prog));
+    $('#asrClose').onclick = () => {
+      TX.abort = true;
+      dlg.close();
+    };
+    dlg.onclose = () => rej(new Error('已取消'));
+    dlg.showModal();
+  });
+}
+const LANG_ZH = {
+    chinese: '中文',
+    japanese: '日文',
+    english: '英文',
+    korean: '韓文',
+    cantonese: '粵語',
+    zh: '中文',
+    ja: '日文',
+    en: '英文',
+    ko: '韓文',
+    yue: '粵語'
+  },
+  langName = l => LANG_ZH[String(l || '').toLowerCase()] || l || '';
+const langChip = b => (b.text?.lang ? ' · ' + esc(langName(b.text.lang)) + (b.text.auto ? '（自動偵測）' : '') : '');
+/* captions on the video: every talk line as a WebVTT track */
+let capSig = '',
+  capUrl = null;
+function capsUpdate() {
+  const L = allLines(),
+    sig = UI.fps() + ':' + L.length + ':' + L.reduce((s, l) => s + l.t.length + l.s, 0);
+  if (sig === capSig) return;
+  capSig = sig;
+  vid.querySelectorAll('track').forEach(t => t.remove());
+  if (capUrl) URL.revokeObjectURL(capUrl);
+  capUrl = null;
+  if (!L.length) return;
+  capUrl = URL.createObjectURL(new Blob([vttText(0, Infinity)], { type: 'text/vtt' }));
+  const tr = document.createElement('track');
+  Object.assign(tr, { kind: 'subtitles', label: 'MC 文字', srclang: 'und', src: capUrl, default: true });
+  vid.appendChild(tr);
+  tr.track.mode = 'showing';
+}
+function lyricStatus(m) {
+  const out = $('#lyrOut');
+  if (!out) return;
+  out.hidden = false;
+  out.textContent = m;
+}
+// which part of the song: the middle 30 s, 30 s from the play head, or all of it
+async function recogniseLyric(i, how) {
+  const b = S.blocks[i];
+  if (!b || !S.src) return toast('請先開啟這支影片');
+  if (S.busy) return toast('分析完成後才能辨識');
+  const a = how === 'all' ? b.s : how === 'here' ? clamp(vid.currentTime, b.s, b.e) : Math.max(b.s, (b.s + b.e) / 2 - 15),
+    z = how === 'all' ? b.e : Math.min(b.e, a + 30);
+  if (z - a < 3) return toast('可辨識的範圍太短');
+  if ((await lyricSnippet(b, a, z)) && S.sel === i) renderSel();
+}
+/* the "文字" section of the selection panel */
+function textSection(i) {
+  const b = S.blocks[i];
+  if (b.type === 'song') {
+    const has = b.lyric && !/^（/.test(b.lyric);
+    return `<section class="txt" aria-label="文字"><div class="row"><h4>文字</h4><span class="chip">歌詞片段</span></div>
+  <div class="row"><button data-a="lyr">辨識中段 30 秒</button><button class="ghost" data-a="lyrHere">從播放位置起 30 秒</button><button class="ghost" data-a="lyrAll">整首</button></div>
+  <div id="lyrOut" class="out"${b.lyric ? '' : ' hidden'}>${esc(b.lyric || '')}</div>
+  ${has ? `<div class="row"><a class="btn ghost" target="_blank" rel="noopener" href="https://www.google.com/search?q=${encodeURIComponent(b.lyric.replace(/\s+/g, ' ').slice(0, 38) + ' 歌詞')}">用這段歌詞搜尋歌名</a></div>` : ''}
+  <p class="note">和 MC 用同一個模型。現場收音的歌詞常只對一半，通常足夠搜尋出歌名。</p></section>`;
+  }
+  if (b.type !== 'talk') return '';
+  const st = textState(b),
+    L = textOf(b),
+    chip = {
+      none: '<span class="chip">尚未轉錄</span>',
+      run: '<span class="chip">轉錄中…</span>',
+      wait: '<span class="chip">排隊中</span>',
+      ok: `<span class="chip ok">已轉錄${langChip(b)}</span>`,
+      flag: `<span class="chip ok">已轉錄${langChip(b)}</span>`,
+      stale: `<span class="chip warn">有 ${Math.round(textGap(b))} 秒還沒轉錄</span>`
+    }[st],
+    btn =
+      st === 'run' || st === 'wait'
+        ? '<button class="ghost" data-a="txCancel">取消</button>'
+        : `<button${st === 'none' ? '' : ' class="ghost"'} data-a="txThis">${st === 'none' ? '轉錄這段' : '重新轉錄'}</button>${L.length ? '<button class="ghost" data-a="txCopy">複製全文</button>' : ''}`;
+  return `<section class="txt" aria-label="文字"><div class="row"><h4>文字</h4>${chip}<span class="sp"></span>${btn}</div>
+  ${
+    L.length
+      ? `<ol class="lines">${L.map(
+          (l, k) =>
+            `<li data-k="${b.text.lines.indexOf(l)}"><button class="lt" data-a="txSeek" data-t="${l.s}" aria-label="跳到 ${fmt(l.s)}">${fmt(l.s)}</button>${l.flag ? '<span class="unc" title="可能漏字或重複"><i>▲</i></span>' : '<span class="fl"></span>'}<span class="lx" contenteditable="plaintext-only" spellcheck="false">${esc(l.t)}</span></li>`
+        ).join('')}</ol><p class="note">點時間跳到那一句；點文字可直接修改，改過的句子會保留。▲ 可能漏字或重複。</p>`
+      : st === 'none'
+        ? `<p class="note">只轉錄這一段（${fmt(b.e - b.s)}）。全部 MC 一次轉錄：「匯出」分頁。</p>`
+        : ''
+  }</section>`;
+}
+// highlight the line being played
+vid.addEventListener('timeupdate', () => {
+  const t = vid.currentTime;
+  $$('#sel .lines li').forEach(li => {
+    const l = S.blocks[S.sel]?.text?.lines[+li.dataset.k];
+    li.classList.toggle('now', !!l && t >= l.s && t < l.e);
+  });
+});
+// edits to a line
+$('#sel').addEventListener('focusout', e => {
+  const x = e.target.closest?.('.lx');
+  if (!x) return;
+  const b = S.blocks[S.sel],
+    l = b?.text?.lines[+x.closest('li').dataset.k];
+  if (!l) return;
+  const v = x.textContent.replace(/\s+/g, ' ').trim();
+  if (v === l.t) return;
+  l.t = v;
+  l.edited = 1;
+  delete l.flag;
+  save();
+  capsUpdate();
+  renderList();
+});
+$('#sel').addEventListener('keydown', e => {
+  if (e.target.closest?.('.lx') && e.key === 'Enter') {
+    e.preventDefault();
+    e.target.blur();
+  }
+});
+/* the batch box in the export tab */
+function renderTextBox() {
+  const T = S.blocks.filter(b => b.type === 'talk'),
+    sec = T.reduce((s, b) => s + b.e - b.s, 0),
+    todo = T.filter(b => ['none', 'stale'].includes(textState(b))),
+    tsec = todo.reduce((s, b) => s + b.e - b.s, 0),
+    run = TX.running;
+  $('#mcInfo').textContent = !T.length
+    ? '沒有判成講話的段落。'
+    : `${T.length} 段講話，共 ${fmt(sec)}。` +
+      (todo.length
+        ? `${T.length - todo.length ? `已完成 ${T.length - todo.length} 段，` : ''}剩 ${todo.length} 段（${fmt(tsec)}）。`
+        : '全部轉錄完成。');
+  $('#mcGo').hidden = run || !todo.length;
+  $('#mcGo').textContent = todo.length === T.length ? `轉錄全部 ${T.length} 段` : `轉錄剩下 ${todo.length} 段`;
+  $('#mcGo').disabled = S.busy;
+  $('#mcCancel').hidden = !run;
+  $('#mcRun').textContent = run ? `轉錄中：第 ${TX.done + 1} / ${TX.total} 段` : S.busy ? '分析完成後才能轉錄。' : '';
+}
+$('#mcGo').onclick = () =>
+  transcribe(S.blocks.filter(b => b.type === 'talk' && ['none', 'stale'].includes(textState(b))).map(b => b.id));
+$('#mcCancel').onclick = cancelText;
+$('#mcLang').value = asrLang();
+$('#mcLang').onchange = e => {
+  try {
+    localStorage.setItem('seg:asrLang', e.target.value);
+  } catch (_) {}
+};

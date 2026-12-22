@@ -1,100 +1,4 @@
 /* ---------- file open / tabs / keys ---------- */
-/* environment check, once per opened file: GPU, the disk the file is on (seek time and sequential speed) and how fast its audio decodes.
-   From these and this computer's own past runs, estimate how long each way of analysing would take. */
-async function envCheck(src, f) {
-  const G = PERF.env.gpu,
-    E = {
-      gpu:
-        navigator.gpu && G && typeof G === 'object'
-          ? { ok: true, f16: !!G.f16, name: [G.vendor, G.arch].filter(Boolean).join(' ') || 'WebGPU' }
-          : { ok: false },
-      codec: src.cfg?.codec || (src.kind === 'mp4' ? '?' : '整檔解碼'),
-      sr: src.sr,
-      ch: src.cfg?.numberOfChannels,
-      MBperSec: +(f.size / 1e6 / src.dur).toFixed(2)
-    };
-  if (src.kind === 'mp4') {
-    const span = Math.max(0, f.size - 4e7),
-      off = () => Math.floor((0.05 + 0.9 * Math.random()) * span),
-      lat = [];
-    for (let k = 0; k < 6; k++) {
-      const t = ms0();
-      await rb(f, off(), 4096);
-      lat.push(ms0() - t);
-    }
-    E.latMs = +pct(lat, 0.5).toFixed(1);
-    const n = Math.min(f.size, 32e6),
-      t = ms0();
-    await rb(f, off(), n);
-    E.seqMBps = Math.round(n / 1e6 / Math.max(0.001, (ms0() - t) / 1000));
-    const r0 = src.st.ms,
-      t1 = ms0(),
-      mid = src.dur / 2,
-      len = Math.min(6, src.dur);
-    await readPCM(src, Math.max(0, mid - len / 2), Math.max(0, mid - len / 2) + len, async () => {});
-    E.decodeX = Math.round(len / Math.max(0.001, (ms0() - t1 - (src.st.ms - r0)) / 1000));
-    E.disk = E.latMs < 2 && E.seqMBps > 250 ? 'ssd' : E.latMs >= 4 || E.seqMBps < 250 ? 'hdd' : '?';
-  } else {
-    E.disk = 'mem';
-    E.seqMBps = 1e6;
-    E.latMs = 0;
-    E.decodeX = 1e6;
-  }
-  return E;
-}
-const MSW = { gpu: { yam: 3, eat: 12 }, cpu: { yam: 20, eat: 90 } }; // ms per window: first guesses, replaced by this computer's own runs
-function msPerWin(m, gpu) {
-  for (let i = PERF.runs.length - 1; i >= 0; i--) {
-    const r = PERF.runs[i],
-      F = r.full;
-    if (
-      F &&
-      F.windows &&
-      F.windows[m] > 20 &&
-      F.inferSec &&
-      r.models &&
-      r.models[m] &&
-      (r.models[m].dev === 'webgpu') === gpu
-    )
-      return ((F.inferSec[m] + (F.inferSec[m + 'Spec'] || 0)) * 1000) / F.windows[m];
-  }
-  return MSW[gpu ? 'gpu' : 'cpu'][m];
-}
-/* self-calibration: how far the last estimates on this browser were off, per mode (actual ÷ estimated, median of the last 5, kept within ×0.5–×3) */
-function estK(mode) {
-  const k = PERF.runs
-    .filter(
-      r =>
-        r.status === 'done' &&
-        r.est &&
-        r.cache !== 'hit' &&
-        !r.recomputeOnly &&
-        (mode === 'full' ? r.full : !r.full && r.probes)
-    )
-    .slice(-5)
-    .map(r => r.totalSec / r.est[mode])
-    .filter(isFinite)
-    .sort((a, b) => a - b);
-  return k.length ? Math.min(3, Math.max(0.5, k[k.length >> 1])) : 1;
-}
-function estimate(E, dur, MB, raw) {
-  const gpu = E.gpu.ok && $('#cDev').value === 'webgpu',
-    read = MB / Math.max(1, E.seqMBps) + dur / Math.max(1, E.decodeX),
-    seek = E.latMs / 1000,
-    gain = E.disk === 'ssd' ? 3 : 1.3;
-  const full = Math.max(read, ((dur / 4) * msPerWin('eat', gpu)) / 1000 + (dur / 4) * 0.006) + 4;
-  // quick: about 13 model samples a minute (~2.5 s of audio each) plus a 0.3-s loudness snippet every 3 s and a 6-s look at ~20 dips
-  const nP = (dur / 60) * 13,
-    nL = dur / LOUD.step,
-    quick =
-      (nP * ((2.5 * E.MBperSec) / Math.max(1, E.seqMBps) + seek) +
-        nL * ((0.3 * E.MBperSec) / Math.max(1, E.seqMBps) + seek) +
-        20 * ((6 * E.MBperSec) / Math.max(1, E.seqMBps) + seek)) /
-        gain +
-      ((nP * msPerWin('yam', gpu)) / 1000) * 2 +
-      3;
-  return raw ? { full, quick } : { full: full * estK('full'), quick: quick * estK('quick') };
-}
 function fmtD(x) {
   return x < 60 ? Math.round(x) + ' 秒' : (x / 60).toFixed(x < 600 ? 1 : 0) + ' 分鐘';
 }
@@ -206,13 +110,10 @@ async function openFile(f) {
     toast('已對應到載入的專案檔');
     return;
   }
-  S.blocks = [];
-  S.parts = [];
-  S.pn = {};
+  docReset({ names: true });
   S.cur = null;
   S.P = null;
   S.FM = null;
-  S.sel = -1;
   S.mode = '';
   showMode();
   renderAll();
@@ -404,10 +305,7 @@ $('#bReseg').onclick = () => {
 };
 $('#bParts').onclick = () => {
   if (!S.blocks.length) return;
-  commit(() => {
-    S.partsManual = false;
-    S.parts = planParts(S.blocks, cfg());
-  });
+  docEdit(() => opPartsAuto(planParts(S.blocks, cfg())));
   toast('已重排分段點');
 };
 $('#bRerun').onclick = () => {
@@ -555,141 +453,6 @@ $('#perfClr').onclick = () => {
   toast('已清除效能紀錄');
 };
 renderPerf();
-const TMAP = {
-  歌: 'song',
-  歌曲: 'song',
-  song: 'song',
-  s: 'song',
-  講話: 'talk',
-  串場: 'talk',
-  mc: 'talk',
-  talk: 'talk',
-  t: 'talk',
-  掌聲: 'crowd',
-  觀眾: 'crowd',
-  歡呼: 'crowd',
-  crowd: 'crowd',
-  c: 'crowd',
-  安靜: 'quiet',
-  quiet: 'quiet',
-  q: 'quiet'
-};
-function parseGT(text) {
-  const out = [];
-  for (let line of text.split(/\r?\n/)) {
-    line = line
-      .replace(/^﻿/, '')
-      .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-      .trim();
-    if (!line) continue;
-    let t,
-      ty,
-      name = '';
-    if (line.includes(',') && !/^\d+(?::\d+){0,2}(?:\.\d+)?\s/.test(line)) {
-      const f = [...line.matchAll(/"((?:[^"]|"")*)"|([^,]+)|(?<=,)(?=,|$)/g)].map(m =>
-        (m[1] ?? m[2] ?? '').replace(/""/g, '"').trim()
-      );
-      ty = TMAP[f[0]] || TMAP[(f[0] || '').toLowerCase()];
-      t = parseT(f[3] || '');
-      name = f[2] || '';
-    } else {
-      const m = line.match(/^(\d+(?::\d+){0,2}(?:\.\d+)?)\s+(\S+)(?:\s+(.*))?$/);
-      if (!m) continue;
-      t = parseT(m[1]);
-      ty = TMAP[m[2]] || TMAP[m[2].toLowerCase()];
-      name = m[3] || '';
-      // an English type word with more text after it may be the start of a title ("Talk to me", "Song for you"):
-      // it is a label only in lower case, and "song …" keeps every word (the type is song either way); MC is always a label
-      if (name && /^[a-z]+$/i.test(m[2]) && !/^mc$/i.test(m[2]) && (ty === 'song' || m[2] !== m[2].toLowerCase())) ty = null;
-      // a YouTube-style set list ("00:04:12 song title / artist"): every line is a song start; intros/SE are not songs
-      if (!ty) {
-        name = (m[2] + ' ' + (m[3] || '')).trim();
-        ty = 'song';
-      }
-    }
-    if (isNaN(t) || !ty) continue;
-    const opt = ty === 'song' && /\b(intro|overture|opening|se)\b|^(intro|se)$/i.test(name);
-    out.push(opt ? { s: t, type: ty, name, opt } : { s: t, type: ty, name });
-  }
-  out.sort((a, b) => a.s - b.s);
-  const o = [];
-  for (const b of out) {
-    const p = o[o.length - 1];
-    if (p && p.type === b.type && b.type !== 'song') continue;
-    o.push(b);
-  }
-  o.forEach((b, i) => (b.e = i < o.length - 1 ? o[i + 1].s : S.dur));
-  return o;
-}
-/* pair true cuts G with predicted cuts P (closest pairs first, each used once, at most tol seconds apart) */
-function matchCuts(G, P, tol) {
-  const pr = [];
-  G.forEach((g, i) =>
-    P.forEach((p, j) => {
-      const d = Math.abs(p.t - g.t);
-      if (d <= tol) pr.push([d, i, j]);
-    })
-  );
-  pr.sort((a, b) => a[0] - b[0]);
-  const ug = new Set(),
-    up = new Set(),
-    hits = [];
-  for (const [d, i, j] of pr) {
-    if (ug.has(i) || up.has(j)) continue;
-    ug.add(i);
-    up.add(j);
-    hits.push(d);
-  }
-  return { hits, miss: G.filter((_, i) => !ug.has(i)), extra: P.filter((_, j) => !up.has(j)) };
-}
-// F2 of a matchCuts result: a missed change costs four times an extra one
-function cutF2(m, G, P) {
-  return 4 * G.length + P.length ? (5 * m.hits.length) / (4 * G.length + P.length) : 1;
-}
-// set-list lines like SE / INTRO are optional: a cut there is neither required nor counted as extra
-function score(pred, gt) {
-  const songOnly = gt.every(b => b.type === 'song');
-  if (songOnly) return scoreStarts(pred, gt);
-  gt = gt.filter(b => !b.opt);
-  const bd = B => B.slice(1).map((b, i) => ({ t: b.s, from: B[i].type, to: b.type })),
-    P = bd(pred),
-    G = bd(gt);
-  const m2 = matchCuts(G, P, 2),
-    m5 = matchCuts(G, P, 5),
-    f1 = m => cutF2(m, G, P);
-  const n = Math.ceil(S.dur),
-    lab = B => {
-      const a = new Array(n).fill('');
-      for (const b of B) for (let s = Math.max(0, Math.floor(b.s)); s < Math.min(n, Math.ceil(b.e)); s++) a[s] = b.type;
-      return a;
-    },
-    A = lab(pred),
-    T = lab(gt);
-  let ok = 0,
-    okS = 0;
-  for (let s = 0; s < n; s++) {
-    if (A[s] === T[s]) ok++;
-    if ((A[s] === 'song') === (T[s] === 'song')) okS++;
-  }
-  const sp = pred.filter(b => b.type === 'song').length,
-    sg = gt.filter(b => b.type === 'song').length;
-  const r = {
-    songsPred: sp,
-    songsTrue: sg,
-    f1_2: f1(m2),
-    f1_5: f1(m5),
-    hits: m2.hits.length,
-    miss: m2.miss,
-    extra: m2.extra,
-    mae: m2.hits.length ? m2.hits.reduce((a, b) => a + b, 0) / m2.hits.length : 0,
-    acc: ok / n,
-    accSong: okS / n,
-    nTrue: G.length,
-    nPred: P.length
-  };
-  r.total = 0.5 * r.f1_2 + 0.2 * r.f1_5 + 0.3 * r.acc - 0.03 * Math.max(0, sg - sp) - 0.01 * Math.max(0, sp - sg);
-  return r;
-}
 const TN = { song: '歌', talk: '講話', crowd: '觀眾', quiet: '安靜' };
 function gtKey() {
   return 'seg:gt:' + S.key;
@@ -713,49 +476,6 @@ $('#gtFromBlocks').onclick = () => {
   $('#gtText').dispatchEvent(new Event('input'));
   toast('已把目前段落填入正解，請修正後再評分');
 };
-/* a set list only says where each song starts (chapter times are rounded and sometimes sit on the MC before the song), so compare song starts at ±5 s and ±15 s, and nothing per second */
-function scoreStarts(pred, gt) {
-  const O = gt.filter(b => b.opt).map(b => b.s),
-    G = gt.filter(b => !b.opt).map(b => ({ t: b.s, from: '', to: 'song' })),
-    near = (t, A) => A.reduce((m, x) => Math.min(m, Math.abs(x - t)), 1e9);
-  const P = pred
-    .filter(b => b.type === 'song')
-    .map(b => ({ t: b.s, from: '', to: 'song' }))
-    .filter(
-      p =>
-        !(
-          near(p.t, O) <= 15 &&
-          near(p.t, O) <
-            near(
-              p.t,
-              G.map(g => g.t)
-            )
-        )
-    );
-  const a = matchCuts(G, P, 5),
-    b = matchCuts(G, P, 15),
-    f1 = m => cutF2(m, G, P),
-    sp = P.length,
-    sg = G.length;
-  const r = {
-    songOnly: true,
-    songsPred: sp,
-    songsTrue: sg,
-    f1_2: f1(a),
-    f1_5: f1(b),
-    hits: a.hits.length,
-    hits15: b.hits.length,
-    miss: b.miss,
-    extra: b.extra,
-    mae: a.hits.length ? a.hits.reduce((x, y) => x + y, 0) / a.hits.length : 0,
-    acc: null,
-    accSong: null,
-    nTrue: sg,
-    nPred: sp
-  };
-  r.total = 0.6 * r.f1_2 + 0.4 * r.f1_5 - 0.03 * Math.max(0, sg - sp) - 0.01 * Math.max(0, sp - sg);
-  return r;
-}
 function showScore() {
   const el = $('#scoreOut');
   if (!S.gt || !S.gt.length) {
@@ -835,16 +555,9 @@ async function retune(msg) {
   let P = await ensureP();
   if (P && S.FM) P = S.P = fuseP(S.FM);
   if (!P) return toast('沒有儲存的分析結果，請先分析一次');
-  commit(() => {
-    if (!S.cur || S.cur.fromP !== P) {
-      S.cur = buildCurvesP(P, S.dur);
-      S.cur.fromP = P;
-    }
-    const C = cfg(),
-      gen = decide(S.cur, C);
-    carry(S.blocks, gen);
-    S.blocks = gen;
-    if (!S.partsManual) S.parts = planParts(S.blocks, C);
+  docEdit(() => {
+    const C = cfg();
+    docGenerated(decide(useCurves(P), C), { parts: B => planParts(B, C) });
   }, msg);
   if (S.gt) showScore();
   renderPrm();
@@ -891,10 +604,7 @@ $('#tuAuto').onclick = async () => {
   if (!S.gt || !S.gt.length) return toast('請先貼上正解');
   const P = await ensureP();
   if (!P) return toast('沒有儲存的分析結果，請先分析一次');
-  if (!S.cur || S.cur.fromP !== P) {
-    S.cur = buildCurvesP(P, S.dur);
-    S.cur.fromP = P;
-  }
+  useCurves(P);
   const C = cfg(),
     old = { ...PRM },
     ev = q => {
@@ -958,6 +668,19 @@ $('#tuAuto').onclick = async () => {
     $('#tuAuto').disabled = false;
   }
 };
+// the analysis settings as the page has them now; the core asks for them through UI.cfg()
+function cfg() {
+  return {
+    model: $('#cMode').value === 'full' ? 'eat' : 'yam',
+    dev: $('#cDev').value,
+    hop: $('#cMode').value === 'full' ? 'full' : 'std',
+    fresh: $('#cFresh').checked,
+    songs: parseInt($('#cSongs').value) || 0,
+    tsp: PRM.tsp,
+    pmin: Math.max(1, +$('#cMin').value || 20),
+    pmax: Math.max(2, +$('#cMax').value || 30)
+  };
+}
 const CFG_IDS = ['cMode', 'cDev', 'cMin', 'cMax'];
 /* two modes: quick = YAMNet sampling + a loudness scan; full = EfficientAT over the whole file (retired options: docs/候選模型與參考.md) */
 function applyMode() {

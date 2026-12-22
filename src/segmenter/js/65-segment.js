@@ -2,7 +2,7 @@
 /* what the decision layer reads besides the curves: the 0.1-s loudness envelope, the show length and an id source.
    The app passes its own state; tests or a native shell can pass their own (ADR-002). */
 function coreCtx() {
-  return { env: S.env, dur: S.dur, nextId: () => S.nid++ };
+  return { env: S.env, dur: S.dur, nextId: docId };
 }
 function segment(c, C, ctx = coreCtx()) {
   if (c.n < 1) return [];
@@ -562,16 +562,12 @@ function planParts(blocks, C, end, partial) {
     []
   );
 }
-function resegment() {
-  const C = cfg();
-  S.blocks = decide(S.cur, C);
-  S.parts = planParts(S.blocks, C);
-  S.fix = null;
-  S.userEdited = false;
-  S.partsManual = false;
-  S.sel = -1;
-  S.selId = null;
-  S.undo = [];
-  S.redo = [];
-  after();
+// cut again from the stored curves with the current settings; edits and undo steps start over
+function resegment(names) {
+  const C = UI.cfg(),
+    gen = decide(S.cur, C);
+  docReset();
+  docGenerated(gen, { keep: false, parts: B => planParts(B, C) });
+  if (names) opSongNames(names);
+  docChanged();
 }

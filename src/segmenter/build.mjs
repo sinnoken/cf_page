@@ -18,6 +18,7 @@ const page = rd('index.html').replace(/@@([^@]+)@@/g, (_, k) => {
   if (k === 'css') return rd('style.css');
   if (k === 'js') return js;
   const [how, file] = k.split(':');
+  if (how === 'text') return rd(file).replace(/&/g, '&amp;').replace(/</g, '&lt;');
   if (how === 'raw') return rd('vendor/' + file);
   if (how === 'b64') return b64(fs.readFileSync(path.join(SRC, 'vendor', file)));
   throw new Error('unknown placeholder ' + k);

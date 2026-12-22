@@ -1,0 +1,98 @@
+// The layering, checked on the source: who may touch the page, who may change the segments, and that nothing below calls upward.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { app, SRC } from './load.mjs';
+const order = fs.readFileSync(path.join(SRC, 'js/ORDER'), 'utf8').split('\n').filter(Boolean),
+  code = Object.fromEntries(order.map(f => [f, fs.readFileSync(path.join(SRC, `js/${f}.js`), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$|\s\/\/ .*$/gm, '')])),
+  ui = order.slice(order.indexOf('70-persist')),
+  core = order.slice(0, order.indexOf('70-persist')).filter(f => f !== '00-head' && f !== '10-helpers');
+const find = (files, re) => files.flatMap(f => [...code[f].matchAll(re)].map(m => `${f}: ${m[0].trim()}`));
+
+test('every file is in ORDER', () => {
+  const have = fs.readdirSync(path.join(SRC, 'js')).filter(f => f.endsWith('.js')).map(f => f.slice(0, -3)).sort();
+  assert.deepEqual([...order].sort(), have);
+});
+test('the core does not touch the page (embedded data blocks aside)', () => {
+  assert.deepEqual(find(core, /\$\$?\(|\bvid\.|\bdocument\.(?!getElementById\((?:'ortJs'|'yamModel'|id|'budoux-' \+ k)\))|\btoast\(|\brenderAll\(/g), []);
+});
+test('the core calls nothing defined in the UI files; it reports through UI', () => {
+  const up = new Set(ui.flatMap(f => [...code[f].matchAll(/^(?:async )?function (\w+)|^(?:const|let) (\w+)/gm)].map(m => m[1] || m[2])));
+  // names that are also local variables or parameters in the core
+  const local = { '20-audio': [], '49-qwen': ['cv'], '53-subs': ['W'], '55-probing': ['tx'] };
+  const bad = core.flatMap(f => [...new Set([...code[f].matchAll(/(?<![.\w])(\w+)\(/g)].map(m => m[1]))].filter(n => up.has(n) && !(local[f] || []).includes(n)).map(n => `${f}: ${n}`));
+  assert.deepEqual(bad, []);
+});
+test('only 15-doc changes the segments', () => {
+  const others = order.filter(f => f !== '15-doc' && f !== '97-selftest');
+  assert.deepEqual(find(others, /\bS\.(?:blocks|parts|pn|fix|partsManual|undo|redo|nid|sel|selId)\s*(?:=(?!=)|\+\+|\+=)/g), []);
+  assert.deepEqual(find(others, /\bS\.(?:blocks|parts|undo|redo)\.(?:push|pop|splice|shift|unshift|sort|reverse)\(|\bS\.(?:parts|pn|blocks)\[[^\]]+\](?:\.\w+)?\s*=(?!=)/g), []);
+  // b, a … is how blocks are named in the panels and the text code
+  assert.deepEqual(find([...ui.filter(f => f !== '97-selftest'), '52-transcribe', '56-run'], /\bb\.(?:s|e|type|name|conf|rev|text|lyric)\s*=(?!=)/g), []);
+});
+
+/* the operations themselves */
+const X = app(['S', 'UI', 'docReset', 'docLoad', 'docEdit', 'docPatch', 'docGenerated', 'docEndLive', 'undo', 'redo', 'opSplit', 'opMerge', 'opEdge', 'opType', 'opName', 'opParts', 'opPartName', 'FIX0']),
+  plain = v => JSON.parse(JSON.stringify(v)),
+  shape = () => plain(X.S.blocks).map(b => [b.type, b.s, b.e]);
+let saves = 0;
+Object.assign(X.UI, { save: () => saves++, update() {}, edited() {}, notice() {} });
+const start = () => {
+  X.S.dur = 300;
+  X.S.busy = false;
+  X.docLoad({ blocks: [{ id: 1, type: 'song', s: 0, e: 100, name: '甲', conf: 1 }, { id: 2, type: 'talk', s: 100, e: 160, name: '', conf: 1 }, { id: 3, type: 'song', s: 160, e: 300, name: '', conf: 1 }], parts: [160], pn: {} });
+};
+test('edit, undo, redo: one step each, every change saved', () => {
+  start();
+  const before = shape(), n = saves;
+  X.docEdit(() => X.opSplit(2, 200));
+  X.docEdit(() => X.opEdge(1, 110));
+  assert.deepEqual(shape(), [['song', 0, 110], ['talk', 110, 160], ['song', 160, 200], ['song', 200, 300]]);
+  assert.equal(saves, n + 2);
+  X.undo(); X.undo();
+  assert.deepEqual(shape(), before);
+  X.redo();
+  assert.equal(shape().length, 4);
+  assert.equal(new Set(plain(X.S.blocks).map(b => b.id)).size, 4);
+});
+test('a part and its name move with the junction', () => {
+  start();
+  X.docEdit(() => X.opPartName(1, '下半場'));
+  X.docEdit(() => X.opEdge(2, 170));
+  assert.deepEqual([plain(X.S.parts), plain(X.S.pn)], [[170], { '170.0': '下半場' }]);
+});
+test('a transcript that arrives after an undo still lands on its block', () => {
+  start();
+  X.docEdit(() => X.opName(0, '乙'));
+  const old = X.S.blocks[1];
+  X.undo(); // replaces every block object
+  assert.ok(X.docPatch(2, { text: { s: 100, e: 160, lines: [] } }));
+  assert.ok(X.S.blocks[1].text && !old.text);
+  assert.equal(X.docPatch(99, { text: {} }), null);
+});
+test('edits made while the analysis runs survive newer blocks', () => {
+  X.S.dur = 300;
+  X.docReset({ names: true, fix: X.FIX0() });
+  X.S.busy = true;
+  const gen = () => [{ id: X.S.nid + 50, type: 'song', s: 0, e: 100, name: '', conf: 1 }, { id: X.S.nid + 51, type: 'song', s: 100, e: 300, name: '', conf: 1 }];
+  const put = () => X.docGenerated(gen(), { refix: true, parts: () => [] });
+  put();
+  X.docEdit(() => X.opType(0, 'talk'));
+  X.docEdit(() => X.opSplit(1, 200));
+  X.docEdit(() => X.opName(0, '改過類型'));
+  X.docEdit(() => X.opName(2, '切開的後半'));
+  put();
+  X.S.busy = false;
+  X.docEndLive();
+  assert.deepEqual(shape().map(b => b[0]), ['talk', 'song', 'song']);
+  assert.deepEqual(shape().map(b => b[1]), [0, 100, 200]);
+  assert.deepEqual(plain(X.S.blocks).map(b => b.name), ['改過類型', '', '切開的後半']);
+  assert.equal(X.S.fix, null);
+});
+test('opening another file forgets the last one, undo steps included', () => {
+  start();
+  X.docEdit(() => X.opName(0, 'x'));
+  X.docReset({ names: true });
+  assert.deepEqual([X.S.blocks.length, X.S.undo.length, X.S.redo.length, X.S.sel], [0, 0, 0, -1]);
+});

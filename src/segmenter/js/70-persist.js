@@ -36,11 +36,8 @@ function applyProject(p) {
   S.dur = p.dur;
   S.fps = p.fps || S.fps;
   S.mode = p.mode || '';
-  S.blocks = p.blocks || [];
-  S.parts = p.parts || [];
-  S.pn = p.pn || {};
+  docLoad(p);
   S.projFile = p.file;
-  S.nid = Math.max(1, ...S.blocks.map(b => b.id + 1));
   if (p.cur) {
     const c = { n: p.cur.n, db: Float32Array.from(p.cur.db) };
     if (p.cur.env)
@@ -51,13 +48,7 @@ function applyProject(p) {
     for (const f of QF) if (p.cur[f]) c[f] = Float32Array.from(p.cur[f], v => v / 100);
     S.cur = c;
   } else S.cur = null;
-  S.sel = -1;
-  S.selId = null;
-  S.fix = null;
-  S.partsManual = false;
   S.frontier = null;
-  S.undo = [];
-  S.redo = [];
   showMode();
   if (!S.view.span || S.view.span > S.dur) S.view = { t0: 0, span: Math.min(S.dur, 900) };
 }

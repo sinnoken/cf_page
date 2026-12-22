@@ -1199,6 +1199,342 @@ body.app .work > .prog {
         <div class="row" id="cfgAll" style="margin-top:10px;border-top:1px solid var(--line,#e5e5e5);padding-top:10px"><button type="button" class="ghost" id="tuReset">全部恢復預設</button><button type="button" class="ghost" id="tuCopy">複製有改過的設定</button></div>
 
         <p class="note">預設用 GPU；電腦不支援時會自動改用 CPU（慢很多）。這些設定和分析結果都會記在這台電腦的瀏覽器，下次開同一支影片可以直接載入。</p>
+        <details class="note"><summary>第三方授權</summary><pre style="white-space:pre-wrap;font-size:12px;max-height:50vh;overflow:auto">演出分段器：第三方授權 / Third-party licences
+
+這個工具包含下列第三方模型和程式庫，依各自的授權散布。
+This tool includes the models and libraries below, distributed under their own licences.
+
+MIT
+- EfficientAT mn10_as — github.com/fschmid56/EfficientAT（已修改：轉成 ONNX fp16 / modified: converted to ONNX fp16）
+- ONNX Runtime Web 1.30.0 — github.com/microsoft/onnxruntime（其第三方聲明 / its own third-party notices: ThirdPartyNotices.txt in that repository）
+- opencc-js 1.4.2 — github.com/nk2028/opencc-js
+
+BSD-3-Clause
+- mp4box.js 0.5.2 — github.com/gpac/mp4box.js
+
+Apache-2.0
+- YAMNet — Google, github.com/tensorflow/models（已修改：ONNX fp16，由 huggingface.co/audiojs/yamnet 轉換 / modified: ONNX fp16 conversion）
+- BudouX ja and zh-hant models — Google, github.com/google/budoux
+- OpenCC dictionaries — github.com/BYVoid/OpenCC
+- Qwen3-ASR-0.6B mel filterbank — Alibaba Qwen, huggingface.co/Qwen/Qwen3-ASR-0.6B
+
+第一次轉錄時才下載，不包含在這個檔案裡 / downloaded on first use, not included here:
+- Qwen3-ASR-0.6B（Apache-2.0），ONNX 版 / ONNX version: huggingface.co/jiangzhuo9357/Qwen3-ASR-0.6B-ONNX（Apache-2.0）
+
+==============================================================================
+EfficientAT (MIT)
+==============================================================================
+
+MIT License
+
+Copyright (c) 2022 Florian Schmid
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+==============================================================================
+ONNX Runtime (MIT)
+==============================================================================
+
+MIT License
+
+Copyright (c) Microsoft Corporation
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+==============================================================================
+opencc-js (MIT)
+==============================================================================
+
+MIT License
+
+Copyright (c) 2020-2021 The nk2028 Project
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+==============================================================================
+mp4box.js (BSD-3-Clause)
+==============================================================================
+
+Copyright (c) 2012. Telecom ParisTech/TSI/MM/GPAC Cyril Concolato
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+    * Redistributions of source code must retain the above copyright
+      notice, this list of conditions and the following disclaimer.
+    * Redistributions in binary form must reproduce the above copyright
+      notice, this list of conditions and the following disclaimer in the
+      documentation and/or other materials provided with the distribution.
+    * Neither the name of the copyright holder nor the
+      names of its contributors may be used to endorse or promote products
+      derived from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL &lt;COPYRIGHT HOLDER> BE LIABLE FOR ANY
+DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+==============================================================================
+YAMNet, BudouX, OpenCC, Qwen3-ASR (Apache License 2.0)
+==============================================================================
+
+Apache License
+                           Version 2.0, January 2004
+                        http://www.apache.org/licenses/
+
+   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+   1. Definitions.
+
+      "License" shall mean the terms and conditions for use, reproduction,
+      and distribution as defined by Sections 1 through 9 of this document.
+
+      "Licensor" shall mean the copyright owner or entity authorized by
+      the copyright owner that is granting the License.
+
+      "Legal Entity" shall mean the union of the acting entity and all
+      other entities that control, are controlled by, or are under common
+      control with that entity. For the purposes of this definition,
+      "control" means (i) the power, direct or indirect, to cause the
+      direction or management of such entity, whether by contract or
+      otherwise, or (ii) ownership of fifty percent (50%) or more of the
+      outstanding shares, or (iii) beneficial ownership of such entity.
+
+      "You" (or "Your") shall mean an individual or Legal Entity
+      exercising permissions granted by this License.
+
+      "Source" form shall mean the preferred form for making modifications,
+      including but not limited to software source code, documentation
+      source, and configuration files.
+
+      "Object" form shall mean any form resulting from mechanical
+      transformation or translation of a Source form, including but
+      not limited to compiled object code, generated documentation,
+      and conversions to other media types.
+
+      "Work" shall mean the work of authorship, whether in Source or
+      Object form, made available under the License, as indicated by a
+      copyright notice that is included in or attached to the work
+      (an example is provided in the Appendix below).
+
+      "Derivative Works" shall mean any work, whether in Source or Object
+      form, that is based on (or derived from) the Work and for which the
+      editorial revisions, annotations, elaborations, or other modifications
+      represent, as a whole, an original work of authorship. For the purposes
+      of this License, Derivative Works shall not include works that remain
+      separable from, or merely link (or bind by name) to the interfaces of,
+      the Work and Derivative Works thereof.
+
+      "Contribution" shall mean any work of authorship, including
+      the original version of the Work and any modifications or additions
+      to that Work or Derivative Works thereof, that is intentionally
+      submitted to Licensor for inclusion in the Work by the copyright owner
+      or by an individual or Legal Entity authorized to submit on behalf of
+      the copyright owner. For the purposes of this definition, "submitted"
+      means any form of electronic, verbal, or written communication sent
+      to the Licensor or its representatives, including but not limited to
+      communication on electronic mailing lists, source code control systems,
+      and issue tracking systems that are managed by, or on behalf of, the
+      Licensor for the purpose of discussing and improving the Work, but
+      excluding communication that is conspicuously marked or otherwise
+      designated in writing by the copyright owner as "Not a Contribution."
+
+      "Contributor" shall mean Licensor and any individual or Legal Entity
+      on behalf of whom a Contribution has been received by Licensor and
+      subsequently incorporated within the Work.
+
+   2. Grant of Copyright License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      copyright license to reproduce, prepare Derivative Works of,
+      publicly display, publicly perform, sublicense, and distribute the
+      Work and such Derivative Works in Source or Object form.
+
+   3. Grant of Patent License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      (except as stated in this section) patent license to make, have made,
+      use, offer to sell, sell, import, and otherwise transfer the Work,
+      where such license applies only to those patent claims licensable
+      by such Contributor that are necessarily infringed by their
+      Contribution(s) alone or by combination of their Contribution(s)
+      with the Work to which such Contribution(s) was submitted. If You
+      institute patent litigation against any entity (including a
+      cross-claim or counterclaim in a lawsuit) alleging that the Work
+      or a Contribution incorporated within the Work constitutes direct
+      or contributory patent infringement, then any patent licenses
+      granted to You under this License for that Work shall terminate
+      as of the date such litigation is filed.
+
+   4. Redistribution. You may reproduce and distribute copies of the
+      Work or Derivative Works thereof in any medium, with or without
+      modifications, and in Source or Object form, provided that You
+      meet the following conditions:
+
+      (a) You must give any other recipients of the Work or
+          Derivative Works a copy of this License; and
+
+      (b) You must cause any modified files to carry prominent notices
+          stating that You changed the files; and
+
+      (c) You must retain, in the Source form of any Derivative Works
+          that You distribute, all copyright, patent, trademark, and
+          attribution notices from the Source form of the Work,
+          excluding those notices that do not pertain to any part of
+          the Derivative Works; and
+
+      (d) If the Work includes a "NOTICE" text file as part of its
+          distribution, then any Derivative Works that You distribute must
+          include a readable copy of the attribution notices contained
+          within such NOTICE file, excluding those notices that do not
+          pertain to any part of the Derivative Works, in at least one
+          of the following places: within a NOTICE text file distributed
+          as part of the Derivative Works; within the Source form or
+          documentation, if provided along with the Derivative Works; or,
+          within a display generated by the Derivative Works, if and
+          wherever such third-party notices normally appear. The contents
+          of the NOTICE file are for informational purposes only and
+          do not modify the License. You may add Your own attribution
+          notices within Derivative Works that You distribute, alongside
+          or as an addendum to the NOTICE text from the Work, provided
+          that such additional attribution notices cannot be construed
+          as modifying the License.
+
+      You may add Your own copyright statement to Your modifications and
+      may provide additional or different license terms and conditions
+      for use, reproduction, or distribution of Your modifications, or
+      for any such Derivative Works as a whole, provided Your use,
+      reproduction, and distribution of the Work otherwise complies with
+      the conditions stated in this License.
+
+   5. Submission of Contributions. Unless You explicitly state otherwise,
+      any Contribution intentionally submitted for inclusion in the Work
+      by You to the Licensor shall be under the terms and conditions of
+      this License, without any additional terms or conditions.
+      Notwithstanding the above, nothing herein shall supersede or modify
+      the terms of any separate license agreement you may have executed
+      with Licensor regarding such Contributions.
+
+   6. Trademarks. This License does not grant permission to use the trade
+      names, trademarks, service marks, or product names of the Licensor,
+      except as required for reasonable and customary use in describing the
+      origin of the Work and reproducing the content of the NOTICE file.
+
+   7. Disclaimer of Warranty. Unless required by applicable law or
+      agreed to in writing, Licensor provides the Work (and each
+      Contributor provides its Contributions) on an "AS IS" BASIS,
+      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+      implied, including, without limitation, any warranties or conditions
+      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
+      PARTICULAR PURPOSE. You are solely responsible for determining the
+      appropriateness of using or redistributing the Work and assume any
+      risks associated with Your exercise of permissions under this License.
+
+   8. Limitation of Liability. In no event and under no legal theory,
+      whether in tort (including negligence), contract, or otherwise,
+      unless required by applicable law (such as deliberate and grossly
+      negligent acts) or agreed to in writing, shall any Contributor be
+      liable to You for damages, including any direct, indirect, special,
+      incidental, or consequential damages of any character arising as a
+      result of this License or out of the use or inability to use the
+      Work (including but not limited to damages for loss of goodwill,
+      work stoppage, computer failure or malfunction, or any and all
+      other commercial damages or losses), even if such Contributor
+      has been advised of the possibility of such damages.
+
+   9. Accepting Warranty or Additional Liability. While redistributing
+      the Work or Derivative Works thereof, You may choose to offer,
+      and charge a fee for, acceptance of support, warranty, indemnity,
+      or other liability obligations and/or rights consistent with this
+      License. However, in accepting such obligations, You may act only
+      on Your own behalf and on Your sole responsibility, not on behalf
+      of any other Contributor, and only if You agree to indemnify,
+      defend, and hold each Contributor harmless for any liability
+      incurred by, or claims asserted against, such Contributor by reason
+      of your accepting any such warranty or additional liability.
+
+   END OF TERMS AND CONDITIONS
+
+   APPENDIX: How to apply the Apache License to your work.
+
+      To apply the Apache License to your work, attach the following
+      boilerplate notice, with the fields enclosed by brackets "[]"
+      replaced with your own identifying information. (Don't include
+      the brackets!)  The text should be enclosed in the appropriate
+      comment syntax for the file format. We also recommend that a
+      file or class name and description of purpose be included on the
+      same "printed page" as the copyright notice for easier
+      identification within third-party archives.
+
+   Copyright [yyyy] [name of copyright owner]
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+
+</pre></details>
       </form></div>
       <div data-cpane="tune" id="cp-tune" role="tabpanel" hidden>
         <p class="note" id="tuP" style="margin:0 0 10px"></p>
@@ -1232,6 +1568,16 @@ const MP4_URL = LOCAL
 const SR = 16000,
   WIN = 163840,
   TYPES = { song: '歌曲', talk: '講話', crowd: '觀眾', quiet: '安靜' };
+/* The data everything passes around:
+   @typedef {{s:number, e:number, t:string, flag?:1, edited?:1, w?:{s:number,e:number,t:string}[]}} Line   a transcribed sentence; flag: may be wrong; w: word times
+   @typedef {{id:number, type:'song'|'talk'|'crowd'|'quiet', s:number, e:number, name:string, conf:number, rev?:boolean,
+              lyric?:string, text?:{s:number, e:number, lang:string, auto?:boolean, at?:number, lines:Line[]}}} Block
+              a segment; s/e in seconds; conf: how sure the cut before it is; rev: the user has checked that cut; text.s/e: the range that was transcribed
+   @typedef {{n:number, sp:Float32Array, si:Float32Array, mu:Float32Array, cr:Float32Array, db:Float32Array, ton:Float32Array, nov:Float32Array}} Curves
+              one value per second: speech, singing, music, crowd (0–1), loudness (dB), tonality, change
+   @typedef {{t:number, s:number, sp:number, si:number, mu:number, cr:number, vec?:Float32Array, db:number, flat:number, chroma:Float32Array}} Probe
+              one classified sample: s its start, t its middle
+   S.blocks and what belongs to them change only in 15-doc. */
 const S = {
   edge: -1,
   hoverEdge: -1,
@@ -1346,7 +1692,18 @@ const UI = {
   steps: (...a) => setSteps(...a),
   notice: (m, long) => toast(m, long),
   done: () => hideProg(),
-  update: () => renderAll()
+  update: () => renderAll(),
+  mode: () => showMode(),
+  // after a user edit: what was done, with an undo button
+  edited: m => toast(m, false, { label: '復原', fn: undo }),
+  save: () => save(),
+  // the settings as they are now
+  cfg: () => cfg(),
+  fps: () => +$('#xFps').value || +S.fps || 30,
+  // the transcription model is not here yet: get it (rejects when the user cancels)
+  model: () => modelCard(),
+  // lyric recognition of the selected song: a status line or the result
+  lyric: m => lyricStatus(m)
 };
 function esc(s) {
   return String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -1382,6 +1739,276 @@ function loadScript(u) {
     s.onerror = () => rej(new Error('無法載入程式庫，請確認網路連線'));
     document.head.appendChild(s);
   });
+}
+/* ---------- the show's segments: the only place that changes them ----------
+   S.blocks, S.parts (part starts), S.pn (part names), S.fix, S.partsManual, S.undo, S.redo and S.nid are
+   assigned here and nowhere else (test/boundaries.test.mjs checks). Everybody else reads S and calls:
+     docEdit(fn, msg)      one user edit: undo step, fn(), then save and redraw. The ops below are for use inside fn
+     docGenerated(blocks…) new blocks from the analysis or the rules (no undo step)
+     docPatch(id, o, how)  facts about one block that are not an undo step (transcript, lyric, checked)
+     docReset / docLoad    another file, a saved project */
+function docChanged() {
+  S.parts = [...new Set(S.parts.map(t => Math.round(t * 10) / 10))]
+    .filter(t => t > 0 && t < S.dur)
+    .sort((a, b) => a - b);
+  UI.save();
+  UI.update();
+}
+const docId = () => S.nid++;
+const FIX0 = () => ({ edges: [], noEdges: [], types: [] });
+const pk = t => (Math.round(t * 10) / 10).toFixed(1); // a part's name is kept under its start time
+function docSelect(i) {
+  S.sel = i;
+  S.selId = i >= 0 && S.blocks[i] ? S.blocks[i].id : null;
+}
+// after blocks changed under the selection
+function docSyncSel() {
+  if (S.selId != null) {
+    S.sel = S.blocks.findIndex(b => b.id === S.selId);
+    if (S.sel < 0) S.selId = null;
+  } else if (S.sel >= S.blocks.length) S.sel = -1;
+}
+/* ----- whole documents ----- */
+function docReset({ names = false, fix = null } = {}) {
+  S.blocks = [];
+  S.parts = [];
+  if (names) S.pn = {};
+  S.fix = fix;
+  S.partsManual = false;
+  S.undo = [];
+  S.redo = [];
+  docSelect(-1);
+}
+function docLoad(p) {
+  docReset({ names: true });
+  S.blocks = p.blocks || [];
+  S.parts = p.parts || [];
+  S.pn = p.pn || {};
+  S.nid = Math.max(1, ...S.blocks.map(b => b.id + 1));
+}
+// blocks made by the rules; names, transcripts and ids carry over from the old ones where they overlap (keep), and the
+// edits made while the analysis was running are applied again (refix)
+function docGenerated(gen, { keep = true, refix = false, parts } = {}) {
+  if (refix) gen = applyFix(gen);
+  if (keep) carry(S.blocks, gen); // after the edits: a retyped or split block then finds its old self
+  S.blocks = gen;
+  if (!S.partsManual) S.parts = parts(S.blocks);
+}
+// the analysis is over: later edits need no replaying
+function docEndLive() {
+  S.fix = null;
+}
+/* ----- undo ----- */
+function docSnap() {
+  return JSON.stringify({ b: S.blocks, p: S.parts, f: S.fix || null, m: !!S.partsManual, n: S.pn || {} });
+}
+function docStep(snap) {
+  S.undo.push(snap);
+  if (S.undo.length > 100) S.undo.shift();
+  S.redo = [];
+}
+function docEdit(fn, msg) {
+  docStep(docSnap());
+  fn();
+  docChanged();
+  if (msg) UI.edited(typeof msg === 'function' ? msg() : msg);
+}
+function docRestore(js) {
+  const o = JSON.parse(js);
+  S.blocks = o.b;
+  S.parts = o.p;
+  S.fix = o.f || null;
+  S.partsManual = o.m;
+  S.pn = o.n || {};
+  docChanged();
+}
+function undo() {
+  if (!S.undo.length) return UI.notice('沒有可以復原的動作');
+  S.redo.push(docSnap());
+  docRestore(S.undo.pop());
+}
+function redo() {
+  if (!S.redo.length) return;
+  S.undo.push(docSnap());
+  docRestore(S.redo.pop());
+}
+/* ----- one block, no undo step: found again by id, because an undo or a merge may have replaced it meanwhile ----- */
+function docPatch(id, o) {
+  const b = S.blocks.find(x => x.id === id);
+  if (!b) return null;
+  Object.assign(b, o);
+  UI.save();
+  return b;
+}
+function docLine(b, k, text) {
+  const l = b.text.lines[k];
+  l.t = text;
+  l.edited = 1;
+  delete l.flag;
+  UI.save();
+}
+/* ----- operations, inside docEdit ----- */
+// edits made while the analysis runs are written down, so they can be applied to every newer version of the blocks
+function rec(kind, v) {
+  if (!S.busy) return;
+  const F = S.fix || (S.fix = FIX0());
+  if (kind === 'edge') {
+    F.edges = F.edges.filter(x => Math.abs(x - v.t) > 1);
+    F.noEdges = F.noEdges.filter(x => Math.abs(x - v.t) > 3);
+    if (v.old != null && Math.abs(v.old - v.t) > 3) {
+      F.edges = F.edges.filter(x => Math.abs(x - v.old) > 1);
+      F.noEdges.push(v.old);
+    }
+    F.edges.push(v.t);
+  } else if (kind === 'noEdge') {
+    F.edges = F.edges.filter(x => Math.abs(x - v) > 1);
+    F.noEdges.push(v);
+  } else if (kind === 'type') {
+    F.types = F.types.filter(x => Math.abs(x.t - v.t) > 1);
+    F.types.push(v);
+  }
+}
+function opType(i, type) {
+  const b = S.blocks[i];
+  b.type = type;
+  rec('type', { t: (b.s + b.e) / 2, type });
+}
+function opName(i, name) {
+  S.blocks[i].name = name.trim();
+}
+// the set list onto the songs, in order
+function opSongNames(L) {
+  let k = 0;
+  for (const b of S.blocks) if (b.type === 'song' && k < L.length) b.name = L[k++];
+}
+function opConfirm(i) {
+  const b = S.blocks[i];
+  b.conf = Math.max(b.conf ?? 1, 1);
+  b.rev = true;
+}
+function opSplit(i, t) {
+  const b = S.blocks[i],
+    nb = { id: docId(), type: b.type, s: Math.round(t * 10) / 10, e: b.e, name: '', conf: 1 };
+  if (b.text) nb.text = { ...b.text, lines: b.text.lines.filter(l => l.s >= nb.s - 0.5) };
+  S.blocks.splice(i + 1, 0, nb);
+  b.e = nb.s;
+  docSelect(i + 1);
+  rec('edge', { t: nb.s });
+}
+function opMerge(i) {
+  const a = S.blocks[i],
+    b = S.blocks[i + 1];
+  a.e = b.e;
+  if (!a.name) a.name = b.name;
+  rec('noEdge', b.s);
+  if (b.type === 'song') a.type = 'song';
+  if (b.lyric && !a.lyric) a.lyric = b.lyric;
+  if (a.text || b.text) {
+    const A = a.text || { s: b.text.s, e: b.text.s, lines: [] },
+      B = b.text || { s: A.e, e: A.e, lines: [] };
+    a.text = { ...A, s: Math.min(A.s, B.s), e: Math.max(A.e, B.e), lines: [...A.lines, ...B.lines] };
+    if (!a.text.lines.length || !b.text || !A.lines.length) a.text.e = A.e; // only one side was transcribed
+  }
+  S.blocks.splice(i + 1, 1);
+  docSelect(i);
+}
+// the junction before block i; also used live while dragging. A part that starts there moves along
+function opEdge(i, t) {
+  const a = S.blocks[i - 1],
+    b = S.blocks[i],
+    old = b.s;
+  t = Math.round(clamp(t, a.s + 1, b.e - 1) * 10) / 10;
+  S.parts = S.parts.map(x => (Math.abs(x - old) < 0.6 ? t : x));
+  if (S.pn && S.pn[pk(old)] != null) {
+    S.pn[pk(t)] = S.pn[pk(old)];
+    delete S.pn[pk(old)];
+  }
+  a.e = t;
+  b.s = t;
+  b.conf = 1;
+}
+function opParts(list) {
+  S.partsManual = true;
+  S.parts = list;
+}
+function opPartsAuto(list) {
+  S.partsManual = false;
+  S.parts = list;
+}
+function opPartMove(k, t) {
+  S.parts[k] = Math.round(clamp(t, 1, S.dur - 1) * 10) / 10;
+}
+function opPartName(k, name) {
+  const st = k ? S.parts[k - 1] : 0;
+  S.partsManual = true;
+  S.pn = S.pn || {};
+  if (name && name !== `第 ${k + 1} 段`) S.pn[pk(st)] = name;
+  else delete S.pn[pk(st)];
+}
+// a drag changes the blocks live, then becomes one undo step
+function docDragEnd(snap, part) {
+  docStep(snap);
+  if (part) S.partsManual = true;
+  docChanged();
+}
+/* ----- carrying things over to newly generated blocks ----- */
+function carry(old, tail) {
+  const used = new Set();
+  for (const t of tail) {
+    let best = null,
+      bo = 0;
+    for (const o of old) {
+      if (used.has(o.id) || o.type !== t.type) continue;
+      const ov = Math.min(o.e, t.e) - Math.max(o.s, t.s);
+      if (ov > bo && ov > 0.5 * Math.min(o.e - o.s, t.e - t.s)) {
+        bo = ov;
+        best = o;
+      }
+    }
+    if (best) {
+      used.add(best.id);
+      t.id = best.id;
+      if (best.name) t.name = best.name;
+      if (best.lyric) t.lyric = best.lyric;
+      if (best.text) t.text = best.text;
+    }
+  }
+}
+// re-apply the user's recorded edits to freshly generated blocks
+function applyFix(B) {
+  const F = S.fix;
+  if (!F) return B;
+  for (const x of F.noEdges) {
+    const i = B.findIndex((b, k) => k && Math.abs(b.s - x) <= 4);
+    if (i > 0) {
+      const a = B[i - 1],
+        b = B[i];
+      a.e = b.e;
+      if (b.type === 'song') a.type = 'song';
+      if (!a.name) a.name = b.name;
+      B.splice(i, 1);
+    }
+  }
+  for (const t of F.edges) {
+    const i = B.findIndex((b, k) => k && Math.abs(b.s - t) <= 4);
+    if (i > 0 && t > B[i - 1].s + 0.5 && t < B[i].e - 0.5) {
+      B[i - 1].e = t;
+      B[i].s = t;
+      B[i].conf = 1;
+      continue;
+    }
+    const j = B.findIndex(b => t > b.s + 0.5 && t < b.e - 0.5);
+    if (j >= 0) {
+      const b = B[j];
+      B.splice(j + 1, 0, { id: docId(), type: b.type, s: t, e: b.e, name: '', conf: 1 });
+      b.e = t;
+    }
+  }
+  for (const { t, type } of F.types) {
+    const j = B.findIndex(b => t >= b.s && t < b.e);
+    if (j >= 0) B[j].type = type;
+  }
+  return B;
 }
 /* ---------- audio sources ---------- */
 async function rb(f, p, n) {
@@ -1986,7 +2613,7 @@ class Feat {
   }
 }
 /* ---------- performance log (local only; user copies it back to Claude) ---------- */
-const VER = '2026-12-22a';
+const VER = '2026-12-22b';
 // the log survives version updates (the time estimates calibrate on it); PERF_FMT changes only when its shape changes
 const PERF_FMT = 1;
 const PERF = (() => {
@@ -2072,6 +2699,104 @@ async function tryDevices(dev, fn, what, list) {
     }
   }
   throw err;
+}
+/* ---------- environment check and time estimate ----------
+   Once per opened file: GPU, the disk the file is on (seek time and sequential speed) and how fast its audio decodes.
+   From these and this computer's own past runs, estimate how long each way of analysing would take. */
+async function envCheck(src, f) {
+  const G = PERF.env.gpu,
+    E = {
+      gpu:
+        navigator.gpu && G && typeof G === 'object'
+          ? { ok: true, f16: !!G.f16, name: [G.vendor, G.arch].filter(Boolean).join(' ') || 'WebGPU' }
+          : { ok: false },
+      codec: src.cfg?.codec || (src.kind === 'mp4' ? '?' : '整檔解碼'),
+      sr: src.sr,
+      ch: src.cfg?.numberOfChannels,
+      MBperSec: +(f.size / 1e6 / src.dur).toFixed(2)
+    };
+  if (src.kind === 'mp4') {
+    const span = Math.max(0, f.size - 4e7),
+      off = () => Math.floor((0.05 + 0.9 * Math.random()) * span),
+      lat = [];
+    for (let k = 0; k < 6; k++) {
+      const t = ms0();
+      await rb(f, off(), 4096);
+      lat.push(ms0() - t);
+    }
+    E.latMs = +pct(lat, 0.5).toFixed(1);
+    const n = Math.min(f.size, 32e6),
+      t = ms0();
+    await rb(f, off(), n);
+    E.seqMBps = Math.round(n / 1e6 / Math.max(0.001, (ms0() - t) / 1000));
+    const r0 = src.st.ms,
+      t1 = ms0(),
+      mid = src.dur / 2,
+      len = Math.min(6, src.dur);
+    await readPCM(src, Math.max(0, mid - len / 2), Math.max(0, mid - len / 2) + len, async () => {});
+    E.decodeX = Math.round(len / Math.max(0.001, (ms0() - t1 - (src.st.ms - r0)) / 1000));
+    E.disk = E.latMs < 2 && E.seqMBps > 250 ? 'ssd' : E.latMs >= 4 || E.seqMBps < 250 ? 'hdd' : '?';
+  } else {
+    E.disk = 'mem';
+    E.seqMBps = 1e6;
+    E.latMs = 0;
+    E.decodeX = 1e6;
+  }
+  return E;
+}
+const MSW = { gpu: { yam: 3, eat: 12 }, cpu: { yam: 20, eat: 90 } }; // ms per window: first guesses, replaced by this computer's own runs
+function msPerWin(m, gpu) {
+  for (let i = PERF.runs.length - 1; i >= 0; i--) {
+    const r = PERF.runs[i],
+      F = r.full;
+    if (
+      F &&
+      F.windows &&
+      F.windows[m] > 20 &&
+      F.inferSec &&
+      r.models &&
+      r.models[m] &&
+      (r.models[m].dev === 'webgpu') === gpu
+    )
+      return ((F.inferSec[m] + (F.inferSec[m + 'Spec'] || 0)) * 1000) / F.windows[m];
+  }
+  return MSW[gpu ? 'gpu' : 'cpu'][m];
+}
+/* self-calibration: how far the last estimates on this browser were off, per mode (actual ÷ estimated, median of the last 5, kept within ×0.5–×3) */
+function estK(mode) {
+  const k = PERF.runs
+    .filter(
+      r =>
+        r.status === 'done' &&
+        r.est &&
+        r.cache !== 'hit' &&
+        !r.recomputeOnly &&
+        (mode === 'full' ? r.full : !r.full && r.probes)
+    )
+    .slice(-5)
+    .map(r => r.totalSec / r.est[mode])
+    .filter(isFinite)
+    .sort((a, b) => a - b);
+  return k.length ? Math.min(3, Math.max(0.5, k[k.length >> 1])) : 1;
+}
+// raw: before the correction from past runs (what the log stores)
+function estimate(E, dur, MB, raw) {
+  const gpu = E.gpu.ok && UI.cfg().dev === 'webgpu',
+    read = MB / Math.max(1, E.seqMBps) + dur / Math.max(1, E.decodeX),
+    seek = E.latMs / 1000,
+    gain = E.disk === 'ssd' ? 3 : 1.3;
+  const full = Math.max(read, ((dur / 4) * msPerWin('eat', gpu)) / 1000 + (dur / 4) * 0.006) + 4;
+  // quick: about 13 model samples a minute (~2.5 s of audio each) plus a 0.3-s loudness snippet every 3 s and a 6-s look at ~20 dips
+  const nP = (dur / 60) * 13,
+    nL = dur / LOUD.step,
+    quick =
+      (nP * ((2.5 * E.MBperSec) / Math.max(1, E.seqMBps) + seek) +
+        nL * ((0.3 * E.MBperSec) / Math.max(1, E.seqMBps) + seek) +
+        20 * ((6 * E.MBperSec) / Math.max(1, E.seqMBps) + seek)) /
+        gain +
+      ((nP * msPerWin('yam', gpu)) / 1000) * 2 +
+      3;
+  return raw ? { full, quick } : { full: full * estK('full'), quick: quick * estK('quick') };
 }
 /* YAMNet (Google, Apache-2.0) as ONNX: log-mel patches computed here exactly as upstream features.py does; model file checked by SHA-256 */
 const YAM = {
@@ -3044,19 +3769,6 @@ function qwMid(pcm, sr = 16000) {
   }
   return best;
 }
-/* ---------- analysis ---------- */
-function cfg() {
-  return {
-    model: $('#cMode').value === 'full' ? 'eat' : 'yam',
-    dev: $('#cDev').value,
-    hop: $('#cMode').value === 'full' ? 'full' : 'std',
-    fresh: $('#cFresh').checked,
-    songs: parseInt($('#cSongs').value) || 0,
-    tsp: PRM.tsp,
-    pmin: Math.max(1, +$('#cMin').value || 20),
-    pmax: Math.max(2, +$('#cMax').value || 30)
-  };
-}
 /* ---------- text: MC transcription and lyric snippets with Qwen3-ASR (on demand, GPU only) ----------
    The model (~0.88 GB) is fetched once from Hugging Face or copied from a local folder into the browser's
    IndexedDB, in 64 MB pieces (OPFS is refused on file:// pages); after that it loads with no network. Results live on the blocks (b.text, b.lyric). */
@@ -3066,14 +3778,6 @@ const QWLOCAL = LOCAL && new URLSearchParams(location.search).has('qwlocal'),
 let QWQ = null, // loaded model
   QWP = null, // loading promise
   QWMEM = null; // picked files kept for this session when IndexedDB refuses: name → File
-const TX = { queue: [], cur: null, abort: false, done: 0, total: 0 }; // batch state
-const asrLang = () => {
-  try {
-    return localStorage.getItem('seg:asrLang') || 'auto';
-  } catch (_) {
-    return 'auto';
-  }
-};
 const QW_CH = 64 << 20;
 let QWDB = null;
 function qwDB() {
@@ -3241,58 +3945,19 @@ async function qwFromFolder(list, onProg) {
     await navigator.storage.persist?.();
   } catch (_) {}
 }
-/* the model card: GPU check, download or folder; resolves when the model files are in place */
-function modelCard() {
-  const dlg = $('#asrDlg'),
-    lock = v => {
-      for (const id of ['asrDl', 'asrDirIn', 'asrFilesIn']) $('#' + id).disabled = v;
-      for (const id of ['asrDir', 'asrFiles']) $('#' + id).classList.toggle('off', v);
-    };
-  return new Promise(async (res, rej) => {
-    const g = await gpuF16();
-    $('#asrGpu').innerHTML = g.ok
-      ? `<span class="ok">✓</span> GPU：${esc(g.name || '可用')}（支援 f16）`
-      : `<span class="unc"><i>▲</i></span> ${esc(g.why)}。轉錄需要支援 f16 的 GPU，請改用 Chrome 或 Edge。`;
-    lock(!g.ok && !QWCPU);
-    let q = '';
-    try {
-      const e = await navigator.storage.estimate();
-      q = `可用空間：約 ${Math.round((e.quota - e.usage) / 1e9)} GB`;
-    } catch (_) {}
-    $('#asrSpace').textContent = q;
-    $('#asrProg').hidden = true;
-    $('#asrErr').textContent = '';
-    const prog = (b, n) => {
-      $('#asrProg').hidden = false;
-      $('#asrBar').style.width = ((100 * b) / QW.total).toFixed(1) + '%';
-      $('#asrProgT').textContent = `${n}　${Math.round(b / 1e6)} / ${Math.round(QW.total / 1e6)} MB`;
-    };
-    const run = async f => {
-      lock(true);
-      TX.abort = false;
-      try {
-        await f();
-        dlg.close();
-        res();
-      } catch (e) {
-        $('#asrErr').textContent = e.message;
-        lock(false);
-      }
-    };
-    $('#asrDl').onclick = () => run(() => qwDownload(prog));
-    $('#asrDirIn').onchange = $('#asrFilesIn').onchange = e => run(() => qwFromFolder([...e.target.files], prog));
-    $('#asrClose').onclick = () => {
-      TX.abort = true;
-      dlg.close();
-    };
-    dlg.onclose = () => rej(new Error('已取消'));
-    dlg.showModal();
-  });
-}
+/* ---------- transcription: talk blocks → sentences with times, lyric snippets. Reports through UI, no page access ---------- */
+const TX = { queue: [], cur: null, abort: false, done: 0, total: 0 }; // batch state
+const asrLang = () => {
+  try {
+    return localStorage.getItem('seg:asrLang') || 'auto';
+  } catch (_) {
+    return 'auto';
+  }
+};
 async function getQwen() {
   if (QWQ) return QWQ;
   if (QWP) return QWP;
-  if (!(await qwHave())) await modelCard();
+  if (!(await qwHave())) await UI.model();
   QWP = (async () => {
     const t0 = ms0(),
       ort = await ortLib();
@@ -3406,20 +4071,6 @@ async function transcribeRange(Q, a, z, lang, onPiece) {
   }
   return { lines, lang: code || det, reruns };
 }
-const LANG_ZH = {
-    chinese: '中文',
-    japanese: '日文',
-    english: '英文',
-    korean: '韓文',
-    cantonese: '粵語',
-    zh: '中文',
-    ja: '日文',
-    en: '英文',
-    ko: '韓文',
-    yue: '粵語'
-  },
-  langName = l => LANG_ZH[String(l || '').toLowerCase()] || l || '';
-const langChip = b => (b.text?.lang ? ' · ' + esc(langName(b.text.lang)) + (b.text.auto ? '（自動偵測）' : '') : '');
 const textOf = b => (b.text?.lines || []).filter(l => l.e > b.s - 1 && l.s < b.e + 1);
 const firstLine = b => textOf(b)[0]?.t || '';
 function textGap(b) {
@@ -3436,11 +4087,11 @@ function textState(b) {
 }
 /* the batch: talk blocks in order, one at a time; the analysis has the GPU first */
 async function transcribe(ids) {
-  if (S.busy) return toast('分析完成後才能轉錄');
-  if (!S.src) return toast('請先開啟這支影片');
+  if (S.busy) return UI.notice('分析完成後才能轉錄');
+  if (!S.src) return UI.notice('請先開啟這支影片');
   for (const id of ids) if (!TX.queue.includes(id) && TX.cur !== id) TX.queue.push(id);
   TX.total = TX.queue.length + (TX.cur != null ? 1 : 0) + TX.done;
-  renderAll();
+  UI.update();
   if (TX.cur != null || TX.running) return;
   TX.running = true;
   TX.abort = false;
@@ -3452,8 +4103,8 @@ async function transcribe(ids) {
     TX.running = false;
     TX.done = TX.total = 0;
     UI.done();
-    renderAll();
-    if (e.message !== '已取消') toast('無法載入轉錄模型：' + e.message, true);
+    UI.update();
+    if (e.message !== '已取消') UI.notice('無法載入轉錄模型：' + e.message, true);
     return;
   }
   const lang = asrLang();
@@ -3462,7 +4113,7 @@ async function transcribe(ids) {
       b = S.blocks.find(x => x.id === id);
     if (!b) continue;
     TX.cur = id;
-    renderAll();
+    UI.update();
     const t0 = ms0(),
       a = b.s,
       z = b.e,
@@ -3478,242 +4129,58 @@ async function transcribe(ids) {
       const r = await transcribeRange(Q, a, z, lang, f =>
         UI.progress((TX.done + f) / TX.total, `轉錄 MC ${TX.done + 1} / ${TX.total}：${fmt(a)}–${fmt(z)}`)
       );
-      b.text = { s: a, e: z, lang: r.lang || lang, auto: lang === 'auto', at: Date.now(), lines: r.lines };
+      docPatch(id, { text: { s: a, e: z, lang: r.lang || lang, auto: lang === 'auto', at: Date.now(), lines: r.lines } });
       L.inferSec = +((ms0() - t0) / 1000).toFixed(1);
       L.chars = r.lines.reduce((s, l) => s + l.t.length, 0);
       L.reruns = r.reruns;
       L.lang = r.lang;
-      save();
     } catch (e) {
       L.err = String(e.message).slice(0, 200);
-      if (e.message !== '已取消') toast('轉錄失敗：' + e.message, true);
+      if (e.message !== '已取消') UI.notice('轉錄失敗：' + e.message, true);
     }
     PERF.lyr.push(L);
     perfSave();
     TX.done++;
     TX.cur = null;
-    capsUpdate();
-    renderAll();
+    UI.update();
   }
   TX.queue = [];
   TX.running = false;
   TX.done = TX.total = 0;
   UI.done();
-  renderAll();
+  UI.update();
 }
 function cancelText() {
   TX.abort = true;
   TX.queue = [];
-  renderAll();
+  UI.update();
 }
-// song: a lyric snippet (middle 30 s, from the play head, or the whole song) → b.lyric
-async function lyricSnippet(i, how) {
-  const b = S.blocks[i];
-  if (!b || !S.src) return toast('請先開啟這支影片');
-  if (S.busy) return toast('分析完成後才能辨識');
-  let a, z;
-  if (how === 'all') ((a = b.s), (z = b.e));
-  else if (how === 'here') ((a = clamp(vid.currentTime, b.s, b.e)), (z = Math.min(b.e, a + 30)));
-  else ((a = Math.max(b.s, (b.s + b.e) / 2 - 15)), (z = Math.min(b.e, a + 30)));
-  if (z - a < 3) return toast('可辨識的範圍太短');
-  const out = $('#lyrOut');
-  if (out) {
-    out.hidden = false;
-    out.textContent = '載入模型中…';
-  }
+// song: b.lyric from the seconds a–z of the block
+async function lyricSnippet(b, a, z) {
   const t0 = ms0(),
     L = { at: new Date().toLocaleString(), kind: 'lyric', model: 'qwen3-asr-0.6b', audioSec: +(z - a).toFixed(1) };
+  UI.lyric('載入模型中…');
   try {
     const Q = await getQwen();
     L.dev = Q.ep;
-    if ($('#lyrOut')) $('#lyrOut').textContent = `辨識 ${fmt(a)} – ${fmt(z)} 中…`;
+    UI.lyric(`辨識 ${fmt(a)} – ${fmt(z)} 中…`);
     TX.abort = false;
-    const r = await transcribeRange(Q, a, z, asrLang());
+    const r = await transcribeRange(Q, a, z, asrLang()),
+      lyric = r.lines.map(l => l.t).join(' ') || '（沒有辨識出文字）';
     L.inferSec = +((ms0() - t0) / 1000).toFixed(1);
-    b.lyric = r.lines.map(l => l.t).join(' ') || '（沒有辨識出文字）';
-    L.chars = b.lyric.length;
-    save();
+    L.chars = lyric.length;
+    docPatch(b.id, { lyric });
+    return true;
   } catch (e) {
     L.err = String(e.message).slice(0, 200);
-    if ($('#lyrOut')) $('#lyrOut').textContent = e.message === '已取消' ? '' : '辨識失敗：' + e.message;
+    UI.lyric(e.message === '已取消' ? '' : '辨識失敗：' + e.message);
+  } finally {
+    PERF.lyr.push(L);
+    perfSave();
+    UI.done();
   }
-  PERF.lyr.push(L);
-  perfSave();
-  UI.done();
-  if (S.sel === i) renderSel();
+  return false;
 }
-/* captions on the video: every talk line as a WebVTT track */
-let capSig = '',
-  capUrl = null;
-function vttTime(t) {
-  const ms = Math.round(t * 1000),
-    h = Math.floor(ms / 3600000),
-    m = Math.floor(ms / 60000) % 60,
-    s = Math.floor(ms / 1000) % 60;
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(ms % 1000).padStart(3, '0')}`;
-}
-function allLines(a = 0, z = Infinity) {
-  const o = [];
-  for (const b of S.blocks) if (b.type === 'talk') for (const l of textOf(b)) if (l.s >= a - 0.5 && l.s < z) o.push(l);
-  return o.sort((x, y) => x.s - y.s);
-}
-/* subtitle cues: each talk block's sentences laid out by 53-subs (Netflix line lengths, two lines,
-   BudouX breaks, minimum duration, 2-frame chaining at the video's frame rate). The video captions and
-   the SRT/VTT export use the same cues. */
-const capFps = () => +$('#xFps')?.value || +S.fps || 30; // the export tab's frame rate
-function allCues(a = 0, z = Infinity) {
-  const fps = capFps(),
-    o = [];
-  for (const b of S.blocks)
-    if (b.type === 'talk') {
-      const L = textOf(b);
-      if (L.length)
-        for (const c of subCues(L, b.text.lang || 'auto', { fps })) if (c.s >= a - 0.5 && c.s < z) o.push(c);
-    }
-  return o.sort((x, y) => x.s - y.s);
-}
-function vttText(a, z) {
-  return (
-    'WEBVTT\n\n' +
-    allCues(a, z)
-      .map(c => `${vttTime(c.s)} --> ${vttTime(c.e)}\n${c.text}\n`)
-      .join('\n')
-  );
-}
-function srtText(a, z) {
-  return allCues(a, z)
-    .map((c, i) => `${i + 1}\n${vttTime(c.s).replace('.', ',')} --> ${vttTime(c.e).replace('.', ',')}\n${c.text}\n`)
-    .join('\n');
-}
-function txtText(a, z) {
-  const o = [(S.file?.name || S.projFile?.name || '') + (S.dur ? '　' + fmt(S.dur) : ''), ''];
-  let k = 0,
-    m = 0;
-  S.blocks.forEach(b => {
-    if (b.type === 'song') k++;
-    if (b.e <= a || b.s >= z) return;
-    if (b.type === 'song') o.push(`—— 第 ${k} 首${b.name ? '：' + b.name : ''} ——`);
-    else if (b.type === 'talk') {
-      m++;
-      const L = textOf(b);
-      o.push(`[${fmt(b.s)}] ${b.name || 'MC ' + m}${L.length ? '' : '　（尚未轉錄）'}`);
-      for (const l of L) o.push(l.t);
-      o.push('');
-    }
-  });
-  return o.join('\n').replace(/\n{3,}/g, '\n\n');
-}
-function capsUpdate() {
-  const L = allLines(),
-    sig = capFps() + ':' + L.length + ':' + L.reduce((s, l) => s + l.t.length + l.s, 0);
-  if (sig === capSig) return;
-  capSig = sig;
-  vid.querySelectorAll('track').forEach(t => t.remove());
-  if (capUrl) URL.revokeObjectURL(capUrl);
-  capUrl = null;
-  if (!L.length) return;
-  capUrl = URL.createObjectURL(new Blob([vttText(0, Infinity)], { type: 'text/vtt' }));
-  const tr = document.createElement('track');
-  Object.assign(tr, { kind: 'subtitles', label: 'MC 文字', srclang: 'und', src: capUrl, default: true });
-  vid.appendChild(tr);
-  tr.track.mode = 'showing';
-}
-/* the "文字" section of the selection panel */
-function textSection(i) {
-  const b = S.blocks[i];
-  if (b.type === 'song') {
-    const has = b.lyric && !/^（/.test(b.lyric);
-    return `<section class="txt" aria-label="文字"><div class="row"><h4>文字</h4><span class="chip">歌詞片段</span></div>
-  <div class="row"><button data-a="lyr">辨識中段 30 秒</button><button class="ghost" data-a="lyrHere">從播放位置起 30 秒</button><button class="ghost" data-a="lyrAll">整首</button></div>
-  <div id="lyrOut" class="out"${b.lyric ? '' : ' hidden'}>${esc(b.lyric || '')}</div>
-  ${has ? `<div class="row"><a class="btn ghost" target="_blank" rel="noopener" href="https://www.google.com/search?q=${encodeURIComponent(b.lyric.replace(/\s+/g, ' ').slice(0, 38) + ' 歌詞')}">用這段歌詞搜尋歌名</a></div>` : ''}
-  <p class="note">和 MC 用同一個模型。現場收音的歌詞常只對一半，通常足夠搜尋出歌名。</p></section>`;
-  }
-  if (b.type !== 'talk') return '';
-  const st = textState(b),
-    L = textOf(b),
-    chip = {
-      none: '<span class="chip">尚未轉錄</span>',
-      run: '<span class="chip">轉錄中…</span>',
-      wait: '<span class="chip">排隊中</span>',
-      ok: `<span class="chip ok">已轉錄${langChip(b)}</span>`,
-      flag: `<span class="chip ok">已轉錄${langChip(b)}</span>`,
-      stale: `<span class="chip warn">有 ${Math.round(textGap(b))} 秒還沒轉錄</span>`
-    }[st],
-    btn =
-      st === 'run' || st === 'wait'
-        ? '<button class="ghost" data-a="txCancel">取消</button>'
-        : `<button${st === 'none' ? '' : ' class="ghost"'} data-a="txThis">${st === 'none' ? '轉錄這段' : '重新轉錄'}</button>${L.length ? '<button class="ghost" data-a="txCopy">複製全文</button>' : ''}`;
-  return `<section class="txt" aria-label="文字"><div class="row"><h4>文字</h4>${chip}<span class="sp"></span>${btn}</div>
-  ${
-    L.length
-      ? `<ol class="lines">${L.map(
-          (l, k) =>
-            `<li data-k="${b.text.lines.indexOf(l)}"><button class="lt" data-a="txSeek" data-t="${l.s}" aria-label="跳到 ${fmt(l.s)}">${fmt(l.s)}</button>${l.flag ? '<span class="unc" title="可能漏字或重複"><i>▲</i></span>' : '<span class="fl"></span>'}<span class="lx" contenteditable="plaintext-only" spellcheck="false">${esc(l.t)}</span></li>`
-        ).join('')}</ol><p class="note">點時間跳到那一句；點文字可直接修改，改過的句子會保留。▲ 可能漏字或重複。</p>`
-      : st === 'none'
-        ? `<p class="note">只轉錄這一段（${fmt(b.e - b.s)}）。全部 MC 一次轉錄：「匯出」分頁。</p>`
-        : ''
-  }</section>`;
-}
-// highlight the line being played
-vid.addEventListener('timeupdate', () => {
-  const t = vid.currentTime;
-  $$('#sel .lines li').forEach(li => {
-    const l = S.blocks[S.sel]?.text?.lines[+li.dataset.k];
-    li.classList.toggle('now', !!l && t >= l.s && t < l.e);
-  });
-});
-// edits to a line
-$('#sel').addEventListener('focusout', e => {
-  const x = e.target.closest?.('.lx');
-  if (!x) return;
-  const b = S.blocks[S.sel],
-    l = b?.text?.lines[+x.closest('li').dataset.k];
-  if (!l) return;
-  const v = x.textContent.replace(/\s+/g, ' ').trim();
-  if (v === l.t) return;
-  l.t = v;
-  l.edited = 1;
-  delete l.flag;
-  save();
-  capsUpdate();
-  renderList();
-});
-$('#sel').addEventListener('keydown', e => {
-  if (e.target.closest?.('.lx') && e.key === 'Enter') {
-    e.preventDefault();
-    e.target.blur();
-  }
-});
-/* the batch box in the export tab */
-function renderTextBox() {
-  const T = S.blocks.filter(b => b.type === 'talk'),
-    sec = T.reduce((s, b) => s + b.e - b.s, 0),
-    todo = T.filter(b => ['none', 'stale'].includes(textState(b))),
-    tsec = todo.reduce((s, b) => s + b.e - b.s, 0),
-    run = TX.running;
-  $('#mcInfo').textContent = !T.length
-    ? '沒有判成講話的段落。'
-    : `${T.length} 段講話，共 ${fmt(sec)}。` +
-      (todo.length
-        ? `${T.length - todo.length ? `已完成 ${T.length - todo.length} 段，` : ''}剩 ${todo.length} 段（${fmt(tsec)}）。`
-        : '全部轉錄完成。');
-  $('#mcGo').hidden = run || !todo.length;
-  $('#mcGo').textContent = todo.length === T.length ? `轉錄全部 ${T.length} 段` : `轉錄剩下 ${todo.length} 段`;
-  $('#mcGo').disabled = S.busy;
-  $('#mcCancel').hidden = !run;
-  $('#mcRun').textContent = run ? `轉錄中：第 ${TX.done + 1} / ${TX.total} 段` : S.busy ? '分析完成後才能轉錄。' : '';
-}
-$('#mcGo').onclick = () =>
-  transcribe(S.blocks.filter(b => b.type === 'talk' && ['none', 'stale'].includes(textState(b))).map(b => b.id));
-$('#mcCancel').onclick = cancelText;
-$('#mcLang').value = asrLang();
-$('#mcLang').onchange = e => {
-  try {
-    localStorage.setItem('seg:asrLang', e.target.value);
-  } catch (_) {}
-};
 /* ---------- subs: transcript sentences → subtitle cues (Netflix Timed Text Style Guide numbers, BBC line breaks) ----------
    Pure layout, no DOM except reading the embedded BudouX models (<script type="application/json" id="budoux-ja|budoux-zht">).
    Line breaks fall only between phrases: BudouX phrases for ja / zh / yue, whitespace words otherwise.
@@ -4049,6 +4516,64 @@ function subCues(lines, lang, opts, models) {
     }
   }
   return out;
+}
+/* ---------- text output: WebVTT, SRT, transcript (pure text from the blocks) ---------- */
+function vttTime(t) {
+  const ms = Math.round(t * 1000),
+    h = Math.floor(ms / 3600000),
+    m = Math.floor(ms / 60000) % 60,
+    s = Math.floor(ms / 1000) % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(ms % 1000).padStart(3, '0')}`;
+}
+function allLines(a = 0, z = Infinity) {
+  const o = [];
+  for (const b of S.blocks) if (b.type === 'talk') for (const l of textOf(b)) if (l.s >= a - 0.5 && l.s < z) o.push(l);
+  return o.sort((x, y) => x.s - y.s);
+}
+/* subtitle cues: each talk block's sentences laid out by 53-subs (Netflix line lengths, two lines,
+   BudouX breaks, minimum duration, 2-frame chaining at the video's frame rate). The video captions and
+   the SRT/VTT export use the same cues. */
+function allCues(a = 0, z = Infinity) {
+  const fps = UI.fps(), // the export tab's frame rate
+    o = [];
+  for (const b of S.blocks)
+    if (b.type === 'talk') {
+      const L = textOf(b);
+      if (L.length)
+        for (const c of subCues(L, b.text.lang || 'auto', { fps })) if (c.s >= a - 0.5 && c.s < z) o.push(c);
+    }
+  return o.sort((x, y) => x.s - y.s);
+}
+function vttText(a, z) {
+  return (
+    'WEBVTT\n\n' +
+    allCues(a, z)
+      .map(c => `${vttTime(c.s)} --> ${vttTime(c.e)}\n${c.text}\n`)
+      .join('\n')
+  );
+}
+function srtText(a, z) {
+  return allCues(a, z)
+    .map((c, i) => `${i + 1}\n${vttTime(c.s).replace('.', ',')} --> ${vttTime(c.e).replace('.', ',')}\n${c.text}\n`)
+    .join('\n');
+}
+function txtText(a, z) {
+  const o = [(S.file?.name || S.projFile?.name || '') + (S.dur ? '　' + fmt(S.dur) : ''), ''];
+  let k = 0,
+    m = 0;
+  S.blocks.forEach(b => {
+    if (b.type === 'song') k++;
+    if (b.e <= a || b.s >= z) return;
+    if (b.type === 'song') o.push(`—— 第 ${k} 首${b.name ? '：' + b.name : ''} ——`);
+    else if (b.type === 'talk') {
+      m++;
+      const L = textOf(b);
+      o.push(`[${fmt(b.s)}] ${b.name || 'MC ' + m}${L.length ? '' : '　（尚未轉錄）'}`);
+      for (const l of L) o.push(l.t);
+      o.push('');
+    }
+  });
+  return o.join('\n').replace(/\n{3,}/g, '\n\n');
 }
 /* ---------- analysis: jump around the file (coarse to fine) instead of reading it start to end ---------- */
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -4435,472 +4960,6 @@ function fuseP(FM) {
     return o;
   });
 }
-async function runAnalysis(opt = {}) {
-  if (!S.src || S.busy) return;
-  S.busy = true;
-  S.abort = false;
-  UI.started();
-  const C = cfg();
-  const RUN = {
-    at: new Date().toLocaleString(),
-    file: {
-      name: S.file?.name,
-      MB: S.file ? +(S.file.size / 1e6).toFixed(0) : null,
-      kind: S.src.kind,
-      codec: S.src.cfg?.codec,
-      sr: S.src.sr,
-      ch: S.src.cfg?.numberOfChannels,
-      durMin: +(S.src.dur / 60).toFixed(1)
-    },
-    cfg: C,
-    envi: S.envi || null,
-    status: 'running'
-  };
-  try {
-    if (S.envi && S.file) RUN.est = estimate(S.envi, S.src.dur, S.file.size / 1e6, true);
-  } catch (_) {}
-  const T0 = ms0();
-  let st0 = null,
-    secAud = 0,
-    loadSec = 0,
-    decMs = 0,
-    infMs = 0,
-    nProbe = 0,
-    liveMs = 0,
-    liveN = 0,
-    P = [],
-    phases = {};
-  try {
-    let clf = null,
-      mode = 'basic';
-    UI.progress(0, '準備中…');
-    const full = C.hop === 'full',
-      want = [C.model],
-      MS = {};
-    RUN.models = {};
-    for (const m of want) {
-      try {
-        const tl = ms0();
-        UI.progress(
-          0,
-          {
-            yam: '載入 YAMNet 模型中…',
-            eat: '載入 EfficientAT 模型中…'
-          }[m]
-        );
-        MS[m] = await loadClf(m, C.dev);
-        loadSec += (ms0() - tl) / 1000;
-        RUN.models[m] = PERF.last;
-      } catch (e) {
-        console.warn(e);
-        perr(m + ' load: ' + e.message);
-        UI.notice(`${MN[m]} 載入失敗，改用簡易模式：` + e.message, true);
-      }
-    }
-    {
-      const ns = Object.keys(MS);
-      if (full) mode = 'F:' + (ns.length ? ns.join('+') : 'basic');
-      else if (ns.length) {
-        clf = MS[ns[0]];
-        mode = ns[0];
-        RUN.model = RUN.models[mode];
-      }
-    }
-    RUN.gpuFront = Object.fromEntries(
-      Object.entries(MS)
-        .filter(([k, c]) => 'front' in c)
-        .map(([k, c]) => [k, c.front])
-    );
-    if (MS.eat) RUN.eatRate = MS.eat.sr2;
-    RUN.mode = mode;
-    if (S.src.layout) RUN.file.layout = S.src.layout;
-    st0 = S.src.st ? { ...S.src.st } : null;
-    const dur = S.src.dur,
-      L = clf ? clf.len : 2;
-    const ST = { coarse: [64, 32, 16], longRun: 330, longStep: 6, distStep: 4, bisect: 1.2, segStep: 2, chunk: 48 };
-    const est = Math.round((dur / ST.coarse[2]) * 1.7);
-    S.novScale = 1;
-    S.blocks = [];
-    S.parts = [];
-    S.cur = null;
-    S.fix = FIX0();
-    S.userEdited = false;
-    S.partsManual = false;
-    S.sel = -1;
-    S.selId = null;
-    S.undo = [];
-    S.redo = [];
-    S.mode = mode;
-    showMode();
-    UI.update();
-    // storage cannot be queried from a browser, so measure it: try 1, 2, 4, 8 parallel reads on the first samples and keep the fastest
-    const IO = {
-      tries: S.envi && S.envi.disk === 'hdd' ? [1, 2, 4] : S.envi && S.envi.disk === 'ssd' ? [2, 4, 8] : [1, 2, 4, 8],
-      res: {},
-      mbps: {},
-      conc: S.src.st ? 0 : 4,
-      ms1: null,
-      mbRead: 0,
-      pick() {
-        return this.conc || this.tries.find(x => this.res[x] == null) || 4;
-      },
-      done(c, mb, ms, reads, n) {
-        this.res[c] = +(n / Math.max(0.001, ms / 1000)).toFixed(1);
-        this.mbps[c] = +(mb / Math.max(0.001, ms / 1000)).toFixed(0);
-        if (reads) this.mbRead = mb / reads;
-        if (c === 1 && reads) this.ms1 = +(ms / reads).toFixed(0);
-        const k = this.tries.indexOf(c);
-        if (k === this.tries.length - 1 || (k > 0 && this.res[c] < this.res[this.tries[k - 1]] * 0.9)) {
-          const best = Math.max(...Object.values(this.res));
-          this.conc =
-            Object.keys(this.res)
-              .map(Number)
-              .sort((a, b) => a - b)
-              .find(x => this.res[x] >= best * 0.9) || 4;
-        }
-      }
-    };
-    let stp = 0,
-      pb = 0,
-      ps = 1;
-    const have = new Set(),
-      key = t => Math.round(t * 4),
-      at = (t, len) => Math.round(clamp(t, 0, Math.max(0, dur - len)) * 100) / 100;
-    let phase = '',
-      lastW = 0,
-      tp = ms0();
-    // reuse probes saved by an earlier run of the same file and model: only new positions touch the disk
-    const ck = S.key + '|' + mode;
-    S.P = null;
-    S.FM = null;
-    RUN.cache = C.fresh ? 'skipped' : 'none';
-    if (!C.fresh)
-      try {
-        const c = await idb.get(ck);
-        if (c && (c.P || c.FM) && Math.abs(c.dur - dur) < 1) {
-          RUN.cache = 'hit';
-          if (c.FM) {
-            S.FM = c.FM;
-            for (const q of fuseP(c.FM)) P.push(q);
-          } else
-            for (const q of c.P) {
-              P.push(q);
-              have.add(key(q.s));
-            }
-          if (c.env && c.env.length === S.env.length) S.env.set(c.env);
-          RUN.cachedProbes = P.length;
-        }
-      } catch (e) {
-        RUN.cache = 'error';
-        perr('cache read: ' + e.message);
-      }
-    if (P.length && (!opt.extend || S.FM)) {
-      UI.steps(4, 1, `用已儲存的分析結果重算（不讀影片）……`);
-      rebuild(P, true);
-      S.P = P;
-      RUN.recomputeOnly = true;
-      RUN.status = 'done';
-      RUN.labelSec = labelStats(S.cur);
-      RUN.songs = S.blocks.filter(b => b.type === 'song').length;
-      RUN.talks = S.blocks.filter(b => b.type === 'talk').length;
-      RUN.parts = S.parts.length + 1;
-      UI.notice(`已用儲存的分析結果重算：${RUN.songs} 首歌、${RUN.parts} 個分段`);
-      return;
-    }
-    if (P.length) {
-      UI.steps(0, 0, `使用已儲存的分析結果，只讀取新的位置……`);
-      rebuild(P, false);
-    }
-    if (full) {
-      const fm = (S.FM = {
-        v: 2,
-        grid: [],
-        raw: {},
-        vecModel: null,
-        fx: { flux: new Float32Array(Math.ceil(dur * 100)) }
-      });
-      S.frontier = 0;
-      const st = await runFull(MS, dur, fm, {
-        prog: (f, t) => UI.progress(f, t, true),
-        live: end => {
-          const tq = ms0();
-          S.frontier = end < dur - 0.5 ? end : null;
-          rebuild(fuseP(fm), false, S.frontier ? end : 0);
-          liveMs += ms0() - tq;
-          liveN++;
-        }
-      });
-      S.frontier = null;
-      nProbe = fm.grid.length;
-      secAud = dur;
-      decMs = st.read;
-      infMs = Object.values(st.inf).reduce((a, b) => a + b, 0);
-      RUN.full = {
-        readSec: +(st.read / 1000).toFixed(1),
-        waitSec: +(st.wait / 1000).toFixed(1),
-        inferSec: Object.fromEntries(Object.entries(st.inf).map(([k, v]) => [k, +(v / 1000).toFixed(1)])),
-        windows: Object.fromEntries(Object.entries(fm.raw).map(([k, v]) => [k, v.length]))
-      };
-      UI.progress(1, '整理結果…');
-      P.length = 0;
-      for (const q of fuseP(fm)) P.push(q);
-      rebuild(P, true);
-      S.P = P;
-      try {
-        await idb.set(ck, { v: 2, dur, mode, FM: fm, env: S.env, at: Date.now() });
-      } catch (e) {
-        perr('cache write: ' + e.message);
-      }
-      RUN.status = 'done';
-      RUN.songs = S.blocks.filter(b => b.type === 'song').length;
-      RUN.talks = S.blocks.filter(b => b.type === 'talk').length;
-      RUN.parts = S.parts.length + 1;
-      RUN.labelSec = labelStats(S.cur);
-      UI.notice(`完整分析完成：${RUN.songs} 首歌、${RUN.parts} 個分段`);
-      return;
-    }
-    const probe = async (ts, len = L) => {
-      ts = [...new Set(ts.map(t => at(t, len)))].filter(t => !have.has(key(t))).sort((a, b) => a - b);
-      if (!ts.length) return 0;
-      ts.forEach(t => have.add(key(t)));
-      const readB = (ch, c) => {
-        const b0 = S.src.st ? S.src.st.bytes : 0,
-          r0 = S.src.st ? S.src.st.reads : 0,
-          td = ms0();
-        return pMap(ch, t => getRange(t, Math.min(dur, t + len)), c).then(auds => ({
-          auds,
-          dt: ms0() - td,
-          mb: S.src.st ? (S.src.st.bytes - b0) / 1e6 : 0,
-          reads: S.src.st ? S.src.st.reads - r0 : 0
-        }));
-      };
-      let i = 0,
-        doneN = 0,
-        next = null;
-      while (i < ts.length || next) {
-        abortSig.throwIfAborted();
-        let cur;
-        if (next) {
-          cur = next;
-          next = null;
-        } else {
-          const c = IO.pick(),
-            n = IO.conc ? ST.chunk : Math.max(8, c * 3),
-            ch = ts.slice(i, i + n);
-          i += n;
-          cur = { ch, c, p: readB(ch, c) };
-        }
-        const RB = await cur.p,
-          ch = cur.ch,
-          auds = RB.auds;
-        decMs += RB.dt;
-        if (!IO.conc && !cur.pre) IO.done(cur.c, RB.mb, RB.dt, RB.reads, ch.length);
-        if (IO.conc && i < ts.length) {
-          const nch = ts.slice(i, i + ST.chunk);
-          i += nch.length;
-          next = { ch: nch, c: IO.conc, pre: true, p: readB(nch, IO.conc) };
-          next.p.catch(() => {});
-        }
-        const fs = auds.map(probeFeat);
-        const ti = ms0();
-        const rs = clf ? await clf.run(auds) : fs.map(heurP);
-        infMs += ms0() - ti;
-        ch.forEach((t, j) => {
-          const f = fs[j];
-          P.push({
-            t: t + len / 2,
-            s: t,
-            sp: rs[j].sp,
-            si: rs[j].si,
-            mu: rs[j].mu,
-            cr: rs[j].cr,
-            vec: rs[j].vec,
-            db: f.db,
-            flat: f.flat,
-            chroma: f.chroma
-          });
-          const e0 = Math.round(t * 10);
-          for (let k = 0; k < f.rms.length && e0 + k < S.env.length; k++)
-            S.env[e0 + k] = 20 * Math.log10(f.rms[k] + 1e-9);
-        });
-        nProbe += ch.length;
-        secAud += len * ch.length;
-        doneN += ch.length;
-        UI.steps(
-          stp,
-          pb + ps * Math.min(1, doneN / ts.length),
-          `步驟 ${stp + 1}/4　${phase}　已抽樣 ${nProbe} 處（只分析了全長的 ${Math.min(100, (secAud / dur) * 100).toFixed(0)}%）`
-        );
-        if (P.length > 2 && performance.now() - lastW > 700) {
-          const tq = ms0();
-          rebuild(P, false);
-          liveMs += ms0() - tq;
-          liveN++;
-          lastW = performance.now();
-        }
-      }
-      return ts.length;
-    };
-    const mark = n => {
-      phases[n] = +((ms0() - tp) / 1000).toFixed(1);
-      tp = ms0();
-    };
-    const sorted = () => [...P].sort((a, b) => a.t - b.t),
-      refDb = () =>
-        pct(
-          P.map(p => p.db),
-          0.75
-        );
-    // 1) coarse passes over the whole show: every 64 s, then 32 s, then 16 s
-    for (const [li, g] of ST.coarse.entries()) {
-      stp = 0;
-      pb = li / 3;
-      ps = 1 / 3;
-      const g0 = li === 0;
-      phase = g0 ? '粗掃整場' : '補抽樣點';
-      const ts = [];
-      for (let t = g0 ? 0 : g; t < dur; t += g) ts.push(t);
-      if (g0) ts.push(dur - L);
-      await probe(ts);
-      rebuild(P, false);
-    }
-    mark('coarse');
-    // 2) look closer only where something may hide: song stretches too long to be one song, or a big change in sound between two song probes
-    stp = 1;
-    pb = 0;
-    ps = 1;
-    phase = '檢查可能漏掉的換歌點';
-    {
-      const ref = refDb(),
-        Q = sorted(),
-        ts = [];
-      let i = 0;
-      while (i < Q.length) {
-        if (plab(Q[i], ref) !== 0) {
-          i++;
-          continue;
-        }
-        let j = i;
-        while (j + 1 < Q.length && plab(Q[j + 1], ref) === 0) j++;
-        if (Q[j].s - Q[i].s > ST.longRun) for (let t = Q[i].s; t < Q[j].s; t += ST.longStep) ts.push(t);
-        i = j + 1;
-      }
-      {
-        const med = pct(
-          Q.filter(q => plab(q, ref) === 0).map(q => q.db),
-          0.5
-        );
-        for (const q of Q)
-          if (plab(q, ref) === 0 && q.db < med - PRM.dipDb * 0.6)
-            for (let t = q.s - 10; t <= q.s + 10; t += 2) ts.push(t);
-      }
-      const ds = [];
-      for (let k = 1; k < Q.length; k++)
-        if (plab(Q[k - 1], ref) === 0 && plab(Q[k], ref) === 0) ds.push([k, pdist(Q[k - 1], Q[k])]);
-      const th = pct(
-        ds.map(d => d[1]),
-        0.9
-      );
-      if (ST.distStep)
-        for (const [k, d] of ds)
-          if (d >= th && d > 0.12) for (let t = Q[k - 1].s + ST.distStep; t < Q[k].s; t += ST.distStep) ts.push(t);
-      await probe(ts, L);
-    }
-    mark('suspicious');
-    // 3) binary search every place where the label changes between neighbouring probes
-    stp = 2;
-    phase = '精確定位接點';
-    for (let it = 0; it < 9; it++) {
-      pb = it / 9;
-      ps = 1 / 9;
-      const ref = refDb(),
-        Q = sorted(),
-        ts = [];
-      for (let k = 1; k < Q.length; k++) {
-        const a = Q[k - 1],
-          b = Q[k];
-        if (b.t - a.t > ST.bisect && plab(a, ref) !== plab(b, ref)) ts.push((a.t + b.t) / 2 - L / 2);
-      }
-      if (!(await probe(ts, L))) break;
-    }
-    mark('bisect');
-    RUN.io = ioReport(IO);
-    // 4) direct segues (song straight into song): sample ±12 s around each one every 2 s, then place it again
-    stp = 3;
-    pb = 0;
-    ps = 1;
-    phase = '細找直接接歌的位置';
-    rebuild(P, false);
-    {
-      const ts = [];
-      S.blocks.forEach((b, i) => {
-        if (i && b.type === 'song' && S.blocks[i - 1].type === 'song')
-          for (let t = b.s - 12; t <= b.s + 12; t += ST.segStep) ts.push(t);
-      });
-      await probe(ts, L);
-    }
-    mark('segue');
-    stp = 3;
-    phase = '音量掃描（每 3 秒）';
-    {
-      const r = await loudScan(dur, Math.max(2, IO.conc || 4), f =>
-        UI.steps(3, f, '音量掃描：找很小聲的地方（換歌的主要線索）')
-      );
-      RUN.loud = r;
-    }
-    mark('loud');
-    UI.steps(4, 1, '整理結果…');
-    rebuild(P, true);
-    S.P = P;
-    try {
-      await idb.set(ck, { v: 1, dur, mode, P, env: S.env, at: Date.now() });
-    } catch (e) {
-      perr('cache write: ' + e.message);
-    }
-    UI.notice(
-      `分析完成：${S.blocks.filter(b => b.type === 'song').length} 首歌、${S.parts.length + 1} 個分段（抽樣 ${nProbe} 處）`
-    );
-    RUN.status = 'done';
-    RUN.songs = S.blocks.filter(b => b.type === 'song').length;
-    RUN.talks = S.blocks.filter(b => b.type === 'talk').length;
-    RUN.parts = S.parts.length + 1;
-    RUN.labelSec = labelStats(S.cur);
-  } catch (e) {
-    RUN.status = e.message === '已取消' ? 'cancelled' : 'failed: ' + e.message;
-    if (e.message !== '已取消') {
-      console.error(e);
-      perr('analysis: ' + e.message);
-      UI.notice('分析失敗：' + e.message, true);
-    } else UI.notice('已取消分析');
-  } finally {
-    const tot = (ms0() - T0) / 1000;
-    Object.assign(RUN, {
-      totalSec: +tot.toFixed(1),
-      modelLoadSec: +loadSec.toFixed(1),
-      probes: nProbe,
-      coveragePct: S.src ? +Math.min(100, (secAud / S.src.dur) * 100).toFixed(1) : 0,
-      decodeSec: +(decMs / 1000).toFixed(1),
-      inferSec: +(infMs / 1000).toFixed(1),
-      msPerProbe: nProbe ? Math.round((decMs + infMs) / nProbe) : undefined,
-      phases,
-      liveUpdates: liveN,
-      liveSec: +(liveMs / 1000).toFixed(1),
-      readsPerProbe: st0 && nProbe ? +((S.src.st.reads - st0.reads) / nProbe).toFixed(1) : undefined,
-      MBPerProbe: st0 && nProbe ? +((S.src.st.bytes - st0.bytes) / nProbe / 1e6).toFixed(2) : undefined,
-      MBRead: st0 ? Math.round((S.src.st.bytes - st0.bytes) / 1e6) : undefined,
-      readSec: st0 ? +((S.src.st.ms - st0.ms) / 1000).toFixed(1) : undefined,
-      speedX: S.src && RUN.status === 'done' ? +(S.src.dur / Math.max(0.1, tot - loadSec)).toFixed(1) : 0
-    });
-    PERF.runs.push(RUN);
-    perfSave();
-    S.busy = false;
-    S.fix = null;
-    if (RUN.status === 'done') save();
-    UI.done();
-    showMode();
-    UI.update();
-  }
-}
 /* per-second curves from the probes (interpolated), plus change ("novelty") curves from timbre and harmony (and, in full mode, tempo change) */
 function buildCurvesP(P, dur) {
   const Q = [...P].sort((a, b) => a.t - b.t),
@@ -4980,29 +5039,6 @@ function buildCurvesP(P, dur) {
   } // full mode only: half harmony/timbre change, half tempo change
   return c;
 }
-function carry(old, tail) {
-  const used = new Set();
-  for (const t of tail) {
-    let best = null,
-      bo = 0;
-    for (const o of old) {
-      if (used.has(o.id) || o.type !== t.type) continue;
-      const ov = Math.min(o.e, t.e) - Math.max(o.s, t.s);
-      if (ov > bo && ov > 0.5 * Math.min(o.e - o.s, t.e - t.s)) {
-        bo = ov;
-        best = o;
-      }
-    }
-    if (best) {
-      used.add(best.id);
-      t.id = best.id;
-      if (best.name) t.name = best.name;
-      if (best.lyric) t.lyric = best.lyric;
-      if (best.text) t.text = best.text;
-    }
-  }
-}
-/* rebuild blocks from the probes; edits the user made during analysis are re-applied on top */
 function labelStats(c) {
   const ref = pct(c.db, 0.75),
     q = Math.max(-62, ref - PRM.quietDb),
@@ -5019,22 +5055,475 @@ function labelStats(c) {
     speechP90: +pct(c.sp, 0.9).toFixed(2)
   };
 }
+// the curves of a stored analysis, built once
+function useCurves(P) {
+  if (!S.cur || S.cur.fromP !== P) {
+    S.cur = buildCurvesP(P, S.dur);
+    S.cur.fromP = P;
+  }
+  return S.cur;
+}
+/* rebuild blocks from the probes; edits the user made during analysis are re-applied on top */
 function rebuild(P, fin, upto) {
   if (P.length < 2) return;
-  const C = cfg();
-  S.cur = buildCurvesP(P, upto ? Math.min(S.dur, upto) : S.dur);
-  S.cur.fromP = P;
-  const c = S.cur,
+  const C = UI.cfg();
+  const c = (S.cur = buildCurvesP(P, upto ? Math.min(S.dur, upto) : S.dur)),
     F = S.fix,
     edited = F && (F.edges.length || F.noEdges.length || F.types.length);
-  const old = S.blocks,
-    gen = decide(c, { ...C, songs: fin && !edited ? C.songs : 0 });
-  carry(old, gen);
-  S.blocks = applyFix(gen);
+  c.fromP = P;
+  docGenerated(decide(c, { ...C, songs: fin && !edited ? C.songs : 0 }), {
+    refix: true,
+    parts: B => (upto ? planParts(B, C, upto, true) : planParts(B, C))
+  });
   if (fin && C.songs && edited)
     UI.notice('你在分析中手動編輯過，所以沒有套用「歌曲數」；需要的話可到設定按「套用」重切', true);
-  if (!S.partsManual) S.parts = upto ? planParts(S.blocks, C, upto, true) : planParts(S.blocks, C);
-  after();
+  docChanged();
+}
+/* ---------- one analysis run ----------
+   runAnalysis: settings, models, cache, then analyseFull or analyseQuick (they return the probes), then the final blocks, the
+   cache and the log. R is the run: its settings, models, probes so far and the counters for the log. */
+async function runAnalysis() {
+  if (!S.src || S.busy) return;
+  S.busy = true;
+  S.abort = false;
+  UI.started();
+  const R = newRun(UI.cfg());
+  try {
+    UI.progress(0, '準備中…');
+    await loadModels(R);
+    startBlank(R);
+    if (await fromCache(R)) return;
+    const res = await (R.full ? analyseFull(R) : analyseQuick(R));
+    rebuild(res.P, true);
+    S.P = res.P;
+    try {
+      await idb.set(R.key, { ...res.store, dur: R.dur, mode: R.mode, env: S.env, at: Date.now() });
+    } catch (e) {
+      perr('cache write: ' + e.message);
+    }
+    logResult(R);
+    const { songs, parts } = R.log;
+    UI.notice(
+      R.full
+        ? `完整分析完成：${songs} 首歌、${parts} 個分段`
+        : `分析完成：${songs} 首歌、${parts} 個分段（抽樣 ${R.n.probes} 處）`
+    );
+  } catch (e) {
+    const cancelled = e.message === '已取消';
+    R.log.status = cancelled ? 'cancelled' : 'failed: ' + e.message;
+    if (!cancelled) {
+      console.error(e);
+      perr('analysis: ' + e.message);
+    }
+    UI.notice(cancelled ? '已取消分析' : '分析失敗：' + e.message, !cancelled);
+  } finally {
+    logTimes(R);
+    PERF.runs.push(R.log);
+    perfSave();
+    S.busy = false;
+    docEndLive();
+    if (R.log.status === 'done') UI.save();
+    UI.done();
+    UI.mode();
+    UI.update();
+  }
+}
+function newRun(C) {
+  const f = S.file,
+    log = {
+      at: new Date().toLocaleString(),
+      file: {
+        name: f?.name,
+        MB: f ? +(f.size / 1e6).toFixed(0) : null,
+        kind: S.src.kind,
+        codec: S.src.cfg?.codec,
+        sr: S.src.sr,
+        ch: S.src.cfg?.numberOfChannels,
+        durMin: +(S.src.dur / 60).toFixed(1)
+      },
+      cfg: C,
+      envi: S.envi || null,
+      status: 'running'
+    };
+  try {
+    if (S.envi && f) log.est = estimate(S.envi, S.src.dur, f.size / 1e6, true);
+  } catch (e) {
+    perr('estimate: ' + e.message);
+  }
+  return {
+    C,
+    log,
+    full: C.hop === 'full',
+    dur: S.src.dur,
+    t0: ms0(),
+    io0: null, // read counters when the run's own reading starts
+    models: {}, // loaded models by name
+    mode: 'basic',
+    key: '',
+    P: [], // probes
+    phases: {},
+    n: { probes: 0, live: 0 },
+    sec: { audio: 0, load: 0 },
+    ms: { decode: 0, infer: 0, live: 0 }
+  };
+}
+async function loadModels(R) {
+  const m = R.C.model;
+  R.log.models = {};
+  try {
+    const t = ms0();
+    UI.progress(0, `載入 ${MN[m]} 模型中…`);
+    R.models[m] = await loadClf(m, R.C.dev);
+    R.sec.load += (ms0() - t) / 1000;
+    R.log.models[m] = PERF.last;
+  } catch (e) {
+    console.warn(e);
+    perr(m + ' load: ' + e.message);
+    UI.notice(`${MN[m]} 載入失敗，改用簡易模式：` + e.message, true);
+  }
+  const ok = R.models[m];
+  R.mode = (R.full ? 'F:' : '') + (ok ? m : 'basic');
+  if (ok && !R.full) R.log.model = R.log.models[m];
+  R.log.gpuFront = ok && 'front' in ok ? { [m]: ok.front } : {};
+  if (m === 'eat' && ok) R.log.eatRate = ok.sr2;
+  R.log.mode = R.mode;
+  if (S.src.layout) R.log.file.layout = S.src.layout;
+}
+// an empty show that fills in while the analysis runs
+function startBlank(R) {
+  R.io0 = S.src.st ? { ...S.src.st } : null;
+  R.key = S.key + '|' + R.mode;
+  S.novScale = 1;
+  S.cur = S.P = S.FM = null;
+  S.mode = R.mode;
+  docReset({ fix: FIX0() });
+  UI.mode();
+  UI.update();
+}
+/* a stored analysis of the same file and model: blocks without reading the video */
+async function fromCache(R) {
+  R.log.cache = R.C.fresh ? 'skipped' : 'none';
+  if (R.C.fresh) return false;
+  let c = null;
+  try {
+    c = await idb.get(R.key);
+  } catch (e) {
+    R.log.cache = 'error';
+    perr('cache read: ' + e.message);
+  }
+  if (!c || !(c.P || c.FM) || Math.abs(c.dur - R.dur) >= 1) return false;
+  if (c.FM) S.FM = c.FM;
+  const P = c.FM ? fuseP(c.FM) : c.P;
+  if (c.env && c.env.length === S.env.length) S.env.set(c.env);
+  R.log.cache = 'hit';
+  R.log.cachedProbes = P.length;
+  if (!P.length) return false;
+  UI.steps(4, 1, `用已儲存的分析結果重算（不讀影片）……`);
+  rebuild(P, true);
+  S.P = P;
+  R.log.recomputeOnly = true;
+  logResult(R);
+  UI.notice(`已用儲存的分析結果重算：${R.log.songs} 首歌、${R.log.parts} 個分段`);
+  return true;
+}
+// redraw the blocks from what is known so far
+function live(R, P, upto) {
+  const t = ms0();
+  rebuild(P, false, upto);
+  R.ms.live += ms0() - t;
+  R.n.live++;
+}
+function logResult(R) {
+  const count = t => S.blocks.filter(b => b.type === t).length;
+  Object.assign(R.log, {
+    status: 'done',
+    labelSec: labelStats(S.cur),
+    songs: count('song'),
+    talks: count('talk'),
+    parts: S.parts.length + 1
+  });
+}
+function logTimes(R) {
+  const { log, n, sec, ms } = R,
+    tot = (ms0() - R.t0) / 1000,
+    st = R.io0 && S.src.st,
+    per = n.probes && st;
+  Object.assign(log, {
+    totalSec: +tot.toFixed(1),
+    modelLoadSec: +sec.load.toFixed(1),
+    probes: n.probes,
+    coveragePct: S.src ? +Math.min(100, (sec.audio / S.src.dur) * 100).toFixed(1) : 0,
+    decodeSec: +(ms.decode / 1000).toFixed(1),
+    inferSec: +(ms.infer / 1000).toFixed(1),
+    msPerProbe: n.probes ? Math.round((ms.decode + ms.infer) / n.probes) : undefined,
+    phases: R.phases,
+    liveUpdates: n.live,
+    liveSec: +(ms.live / 1000).toFixed(1),
+    readsPerProbe: per ? +((st.reads - R.io0.reads) / n.probes).toFixed(1) : undefined,
+    MBPerProbe: per ? +((st.bytes - R.io0.bytes) / n.probes / 1e6).toFixed(2) : undefined,
+    MBRead: st ? Math.round((st.bytes - R.io0.bytes) / 1e6) : undefined,
+    readSec: st ? +((st.ms - R.io0.ms) / 1000).toFixed(1) : undefined,
+    speedX: S.src && log.status === 'done' ? +(S.src.dur / Math.max(0.1, tot - sec.load)).toFixed(1) : 0
+  });
+}
+/* ----- full mode: every second of the show through EfficientAT ----- */
+async function analyseFull(R) {
+  const { dur } = R,
+    fm = (S.FM = {
+      v: 2,
+      grid: [],
+      raw: {},
+      vecModel: null,
+      fx: { flux: new Float32Array(Math.ceil(dur * 100)) }
+    });
+  S.frontier = 0; // how far the analysis has come; null when done
+  const st = await runFull(R.models, dur, fm, {
+    prog: (f, t) => UI.progress(f, t, true),
+    live: end => {
+      S.frontier = end < dur - 0.5 ? end : null;
+      live(R, fuseP(fm), S.frontier ? end : 0);
+    }
+  });
+  S.frontier = null;
+  R.n.probes = fm.grid.length;
+  R.sec.audio = dur;
+  R.ms.decode = st.read;
+  R.ms.infer = Object.values(st.inf).reduce((a, b) => a + b, 0);
+  R.log.full = {
+    readSec: +(st.read / 1000).toFixed(1),
+    waitSec: +(st.wait / 1000).toFixed(1),
+    inferSec: Object.fromEntries(Object.entries(st.inf).map(([k, v]) => [k, +(v / 1000).toFixed(1)])),
+    windows: Object.fromEntries(Object.entries(fm.raw).map(([k, v]) => [k, v.length]))
+  };
+  UI.progress(1, '整理結果…');
+  return { P: fuseP(fm), store: { v: 2, FM: fm } };
+}
+/* ----- quick mode: samples first everywhere, then only where something may hide ----- */
+const QUICK = { coarse: [64, 32, 16], longRun: 330, longStep: 6, distStep: 4, bisect: 1.2, segStep: 2, chunk: 48 };
+async function analyseQuick(R) {
+  const { dur, P } = R,
+    IO = readTuner(),
+    pr = prober(R, IO),
+    L = pr.len;
+  let tp = ms0();
+  const mark = n => {
+    R.phases[n] = +((ms0() - tp) / 1000).toFixed(1);
+    tp = ms0();
+  };
+  // 1) coarse passes over the whole show: every 64 s, then 32 s, then 16 s
+  for (const [li, g] of QUICK.coarse.entries()) {
+    pr.stage(0, li ? '補抽樣點' : '粗掃整場', li / 3, 1 / 3);
+    const ts = [];
+    for (let t = li ? g : 0; t < dur; t += g) ts.push(t);
+    if (!li) ts.push(dur - L);
+    await pr.at(ts);
+    rebuild(P, false);
+  }
+  mark('coarse');
+  // 2) look closer only where something may hide
+  pr.stage(1, '檢查可能漏掉的換歌點');
+  await pr.at(suspectTimes(P));
+  mark('suspicious');
+  // 3) binary search every place where the label changes between neighbouring probes
+  for (let it = 0; it < 9; it++) {
+    pr.stage(2, '精確定位接點', it / 9, 1 / 9);
+    if (!(await pr.at(bisectTimes(P, L)))) break;
+  }
+  mark('bisect');
+  R.log.io = ioReport(IO);
+  // 4) direct segues (song straight into song): sample ±12 s around each one every 2 s, then place it again
+  pr.stage(3, '細找直接接歌的位置');
+  rebuild(P, false);
+  const ts = [];
+  S.blocks.forEach((b, i) => {
+    if (i && b.type === 'song' && S.blocks[i - 1].type === 'song')
+      for (let t = b.s - 12; t <= b.s + 12; t += QUICK.segStep) ts.push(t);
+  });
+  await pr.at(ts);
+  mark('segue');
+  R.log.loud = await loudScan(dur, Math.max(2, IO.conc || 4), f =>
+    UI.steps(3, f, '音量掃描：找很小聲的地方（換歌的主要線索）')
+  );
+  mark('loud');
+  UI.steps(4, 1, '整理結果…');
+  return { P, store: { v: 1, P } };
+}
+const byTime = P => [...P].sort((a, b) => a.t - b.t),
+  loudRef = P =>
+    pct(
+      P.map(p => p.db),
+      0.75
+    );
+// where a song change may hide: song stretches too long to be one song, dips in loudness, or a big change in sound between two song probes
+function suspectTimes(P) {
+  const ref = loudRef(P),
+    Q = byTime(P),
+    song = q => plab(q, ref) === 0,
+    ts = [];
+  for (let i = 0; i < Q.length; i++) {
+    if (!song(Q[i])) continue;
+    let j = i;
+    while (j + 1 < Q.length && song(Q[j + 1])) j++;
+    if (Q[j].s - Q[i].s > QUICK.longRun) for (let t = Q[i].s; t < Q[j].s; t += QUICK.longStep) ts.push(t);
+    i = j;
+  }
+  const med = pct(
+    Q.filter(song).map(q => q.db),
+    0.5
+  );
+  for (const q of Q)
+    if (song(q) && q.db < med - PRM.dipDb * 0.6) for (let t = q.s - 10; t <= q.s + 10; t += 2) ts.push(t);
+  const ds = [];
+  for (let k = 1; k < Q.length; k++) if (song(Q[k - 1]) && song(Q[k])) ds.push([k, pdist(Q[k - 1], Q[k])]);
+  const th = pct(
+    ds.map(d => d[1]),
+    0.9
+  );
+  for (const [k, d] of ds)
+    if (d >= th && d > 0.12) for (let t = Q[k - 1].s + QUICK.distStep; t < Q[k].s; t += QUICK.distStep) ts.push(t);
+  return ts;
+}
+// halfway between neighbouring probes with different labels (L: length of a probe)
+function bisectTimes(P, L) {
+  const ref = loudRef(P),
+    Q = byTime(P),
+    ts = [];
+  for (let k = 1; k < Q.length; k++) {
+    const a = Q[k - 1],
+      b = Q[k];
+    if (b.t - a.t > QUICK.bisect && plab(a, ref) !== plab(b, ref)) ts.push((a.t + b.t) / 2 - L / 2);
+  }
+  return ts;
+}
+// storage cannot be queried from a browser, so measure it: try 1, 2, 4, 8 parallel reads on the first samples and keep the fastest
+function readTuner() {
+  const disk = S.envi && S.envi.disk;
+  return {
+    tries: disk === 'hdd' ? [1, 2, 4] : disk === 'ssd' ? [2, 4, 8] : [1, 2, 4, 8],
+    res: {},
+    mbps: {},
+    conc: S.src.st ? 0 : 4,
+    ms1: null,
+    mbRead: 0,
+    pick() {
+      return this.conc || this.tries.find(x => this.res[x] == null) || 4;
+    },
+    done(c, mb, ms, reads, n) {
+      this.res[c] = +(n / Math.max(0.001, ms / 1000)).toFixed(1);
+      this.mbps[c] = +(mb / Math.max(0.001, ms / 1000)).toFixed(0);
+      if (reads) this.mbRead = mb / reads;
+      if (c === 1 && reads) this.ms1 = +(ms / reads).toFixed(0);
+      const k = this.tries.indexOf(c);
+      if (k === this.tries.length - 1 || (k > 0 && this.res[c] < this.res[this.tries[k - 1]] * 0.9)) {
+        const best = Math.max(...Object.values(this.res));
+        this.conc =
+          Object.keys(this.res)
+            .map(Number)
+            .sort((a, b) => a - b)
+            .find(x => this.res[x] >= best * 0.9) || 4;
+      }
+    }
+  };
+}
+/* reads and classifies samples; at(times) adds them to R.P (each place once) and returns how many were new.
+   The next chunk is read while the model works on this one. */
+function prober(R, IO) {
+  const { dur, P } = R,
+    clf = R.models[R.C.model],
+    len = clf ? clf.len : 2,
+    have = new Set(),
+    key = t => Math.round(t * 4),
+    place = t => Math.round(clamp(t, 0, Math.max(0, dur - len)) * 100) / 100;
+  let step = 0,
+    phase = '',
+    from = 0,
+    span = 1,
+    lastLive = 0;
+  const read = (ch, c) => {
+    const st = S.src.st,
+      b0 = st ? st.bytes : 0,
+      r0 = st ? st.reads : 0,
+      t = ms0();
+    return pMap(ch, x => getRange(x, Math.min(dur, x + len)), c).then(auds => ({
+      auds,
+      dt: ms0() - t,
+      mb: st ? (st.bytes - b0) / 1e6 : 0,
+      reads: st ? st.reads - r0 : 0
+    }));
+  };
+  const add = (s, f, r) => {
+    P.push({
+      t: s + len / 2,
+      s,
+      sp: r.sp,
+      si: r.si,
+      mu: r.mu,
+      cr: r.cr,
+      vec: r.vec,
+      db: f.db,
+      flat: f.flat,
+      chroma: f.chroma
+    });
+    const e0 = Math.round(s * 10);
+    for (let k = 0; k < f.rms.length && e0 + k < S.env.length; k++) S.env[e0 + k] = 20 * Math.log10(f.rms[k] + 1e-9);
+  };
+  return {
+    len,
+    // what the progress line says from now on: step 0–3, its name, and which part of the step's bar the next samples fill
+    stage(s, name, f = 0, w = 1) {
+      step = s;
+      phase = name;
+      from = f;
+      span = w;
+    },
+    async at(ts) {
+      ts = [...new Set(ts.map(place))].filter(t => !have.has(key(t))).sort((a, b) => a - b);
+      if (!ts.length) return 0;
+      ts.forEach(t => have.add(key(t)));
+      let i = 0,
+        done = 0,
+        next = null;
+      while (i < ts.length || next) {
+        abortSig.throwIfAborted();
+        let cur = next;
+        next = null;
+        if (!cur) {
+          const c = IO.pick(),
+            ch = ts.slice(i, i + (IO.conc ? QUICK.chunk : Math.max(8, c * 3)));
+          i += ch.length;
+          cur = { ch, c, p: read(ch, c) };
+        }
+        const rd = await cur.p,
+          ch = cur.ch;
+        R.ms.decode += rd.dt;
+        if (!IO.conc && !cur.ahead) IO.done(cur.c, rd.mb, rd.dt, rd.reads, ch.length);
+        if (IO.conc && i < ts.length) {
+          const nch = ts.slice(i, i + QUICK.chunk);
+          i += nch.length;
+          next = { ch: nch, c: IO.conc, ahead: true, p: read(nch, IO.conc) };
+          next.p.catch(() => {}); // reported when it is awaited
+        }
+        const fs = rd.auds.map(probeFeat),
+          ti = ms0(),
+          rs = clf ? await clf.run(rd.auds) : fs.map(heurP);
+        R.ms.infer += ms0() - ti;
+        ch.forEach((t, j) => add(t, fs[j], rs[j]));
+        R.n.probes += ch.length;
+        R.sec.audio += len * ch.length;
+        done += ch.length;
+        UI.steps(
+          step,
+          from + span * Math.min(1, done / ts.length),
+          `步驟 ${step + 1}/4　${phase}　已抽樣 ${R.n.probes} 處（只分析了全長的 ${Math.min(100, (R.sec.audio / dur) * 100).toFixed(0)}%）`
+        );
+        if (P.length > 2 && performance.now() - lastLive > 700) {
+          live(R, P);
+          lastLive = performance.now();
+        }
+      }
+      return ts.length;
+    }
+  };
 }
 /* ---------- decision-layer parameters: everything between the model's scores and the blocks ---------- */
 const PRM_DEF = [
@@ -5136,7 +5625,7 @@ function labOf(sp, si, mu, cr, db, qth, ref) {
 /* what the decision layer reads besides the curves: the 0.1-s loudness envelope, the show length and an id source.
    The app passes its own state; tests or a native shell can pass their own (ADR-002). */
 function coreCtx() {
-  return { env: S.env, dur: S.dur, nextId: () => S.nid++ };
+  return { env: S.env, dur: S.dur, nextId: docId };
 }
 function segment(c, C, ctx = coreCtx()) {
   if (c.n < 1) return [];
@@ -5696,18 +6185,193 @@ function planParts(blocks, C, end, partial) {
     []
   );
 }
-function resegment() {
-  const C = cfg();
-  S.blocks = decide(S.cur, C);
-  S.parts = planParts(S.blocks, C);
-  S.fix = null;
-  S.userEdited = false;
-  S.partsManual = false;
-  S.sel = -1;
-  S.selId = null;
-  S.undo = [];
-  S.redo = [];
-  after();
+// cut again from the stored curves with the current settings; edits and undo steps start over
+function resegment(names) {
+  const C = UI.cfg(),
+    gen = decide(S.cur, C);
+  docReset();
+  docGenerated(gen, { keep: false, parts: B => planParts(B, C) });
+  if (names) opSongNames(names);
+  docChanged();
+}
+/* ---------- answer key: parse a set list, score a segmentation against it (pure; only needs the show length S.dur) ---------- */
+const TMAP = {
+  歌: 'song',
+  歌曲: 'song',
+  song: 'song',
+  s: 'song',
+  講話: 'talk',
+  串場: 'talk',
+  mc: 'talk',
+  talk: 'talk',
+  t: 'talk',
+  掌聲: 'crowd',
+  觀眾: 'crowd',
+  歡呼: 'crowd',
+  crowd: 'crowd',
+  c: 'crowd',
+  安靜: 'quiet',
+  quiet: 'quiet',
+  q: 'quiet'
+};
+function parseGT(text) {
+  const out = [];
+  for (let line of text.split(/\r?\n/)) {
+    line = line
+      .replace(/^﻿/, '')
+      .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+      .trim();
+    if (!line) continue;
+    let t,
+      ty,
+      name = '';
+    if (line.includes(',') && !/^\d+(?::\d+){0,2}(?:\.\d+)?\s/.test(line)) {
+      const f = [...line.matchAll(/"((?:[^"]|"")*)"|([^,]+)|(?<=,)(?=,|$)/g)].map(m =>
+        (m[1] ?? m[2] ?? '').replace(/""/g, '"').trim()
+      );
+      ty = TMAP[f[0]] || TMAP[(f[0] || '').toLowerCase()];
+      t = parseT(f[3] || '');
+      name = f[2] || '';
+    } else {
+      const m = line.match(/^(\d+(?::\d+){0,2}(?:\.\d+)?)\s+(\S+)(?:\s+(.*))?$/);
+      if (!m) continue;
+      t = parseT(m[1]);
+      ty = TMAP[m[2]] || TMAP[m[2].toLowerCase()];
+      name = m[3] || '';
+      // an English type word with more text after it may be the start of a title ("Talk to me", "Song for you"):
+      // it is a label only in lower case, and "song …" keeps every word (the type is song either way); MC is always a label
+      if (name && /^[a-z]+$/i.test(m[2]) && !/^mc$/i.test(m[2]) && (ty === 'song' || m[2] !== m[2].toLowerCase())) ty = null;
+      // a YouTube-style set list ("00:04:12 song title / artist"): every line is a song start; intros/SE are not songs
+      if (!ty) {
+        name = (m[2] + ' ' + (m[3] || '')).trim();
+        ty = 'song';
+      }
+    }
+    if (isNaN(t) || !ty) continue;
+    const opt = ty === 'song' && /\b(intro|overture|opening|se)\b|^(intro|se)$/i.test(name);
+    out.push(opt ? { s: t, type: ty, name, opt } : { s: t, type: ty, name });
+  }
+  out.sort((a, b) => a.s - b.s);
+  const o = [];
+  for (const b of out) {
+    const p = o[o.length - 1];
+    if (p && p.type === b.type && b.type !== 'song') continue;
+    o.push(b);
+  }
+  o.forEach((b, i) => (b.e = i < o.length - 1 ? o[i + 1].s : S.dur));
+  return o;
+}
+/* pair true cuts G with predicted cuts P (closest pairs first, each used once, at most tol seconds apart) */
+function matchCuts(G, P, tol) {
+  const pr = [];
+  G.forEach((g, i) =>
+    P.forEach((p, j) => {
+      const d = Math.abs(p.t - g.t);
+      if (d <= tol) pr.push([d, i, j]);
+    })
+  );
+  pr.sort((a, b) => a[0] - b[0]);
+  const ug = new Set(),
+    up = new Set(),
+    hits = [];
+  for (const [d, i, j] of pr) {
+    if (ug.has(i) || up.has(j)) continue;
+    ug.add(i);
+    up.add(j);
+    hits.push(d);
+  }
+  return { hits, miss: G.filter((_, i) => !ug.has(i)), extra: P.filter((_, j) => !up.has(j)) };
+}
+// F2 of a matchCuts result: a missed change costs four times an extra one
+function cutF2(m, G, P) {
+  return 4 * G.length + P.length ? (5 * m.hits.length) / (4 * G.length + P.length) : 1;
+}
+// set-list lines like SE / INTRO are optional: a cut there is neither required nor counted as extra
+function score(pred, gt) {
+  const songOnly = gt.every(b => b.type === 'song');
+  if (songOnly) return scoreStarts(pred, gt);
+  gt = gt.filter(b => !b.opt);
+  const bd = B => B.slice(1).map((b, i) => ({ t: b.s, from: B[i].type, to: b.type })),
+    P = bd(pred),
+    G = bd(gt);
+  const m2 = matchCuts(G, P, 2),
+    m5 = matchCuts(G, P, 5),
+    f1 = m => cutF2(m, G, P);
+  const n = Math.ceil(S.dur),
+    lab = B => {
+      const a = new Array(n).fill('');
+      for (const b of B) for (let s = Math.max(0, Math.floor(b.s)); s < Math.min(n, Math.ceil(b.e)); s++) a[s] = b.type;
+      return a;
+    },
+    A = lab(pred),
+    T = lab(gt);
+  let ok = 0,
+    okS = 0;
+  for (let s = 0; s < n; s++) {
+    if (A[s] === T[s]) ok++;
+    if ((A[s] === 'song') === (T[s] === 'song')) okS++;
+  }
+  const sp = pred.filter(b => b.type === 'song').length,
+    sg = gt.filter(b => b.type === 'song').length;
+  const r = {
+    songsPred: sp,
+    songsTrue: sg,
+    f1_2: f1(m2),
+    f1_5: f1(m5),
+    hits: m2.hits.length,
+    miss: m2.miss,
+    extra: m2.extra,
+    mae: m2.hits.length ? m2.hits.reduce((a, b) => a + b, 0) / m2.hits.length : 0,
+    acc: ok / n,
+    accSong: okS / n,
+    nTrue: G.length,
+    nPred: P.length
+  };
+  r.total = 0.5 * r.f1_2 + 0.2 * r.f1_5 + 0.3 * r.acc - 0.03 * Math.max(0, sg - sp) - 0.01 * Math.max(0, sp - sg);
+  return r;
+}
+/* a set list only says where each song starts (chapter times are rounded and sometimes sit on the MC before the song), so compare song starts at ±5 s and ±15 s, and nothing per second */
+function scoreStarts(pred, gt) {
+  const O = gt.filter(b => b.opt).map(b => b.s),
+    G = gt.filter(b => !b.opt).map(b => ({ t: b.s, from: '', to: 'song' })),
+    near = (t, A) => A.reduce((m, x) => Math.min(m, Math.abs(x - t)), 1e9);
+  const P = pred
+    .filter(b => b.type === 'song')
+    .map(b => ({ t: b.s, from: '', to: 'song' }))
+    .filter(
+      p =>
+        !(
+          near(p.t, O) <= 15 &&
+          near(p.t, O) <
+            near(
+              p.t,
+              G.map(g => g.t)
+            )
+        )
+    );
+  const a = matchCuts(G, P, 5),
+    b = matchCuts(G, P, 15),
+    f1 = m => cutF2(m, G, P),
+    sp = P.length,
+    sg = G.length;
+  const r = {
+    songOnly: true,
+    songsPred: sp,
+    songsTrue: sg,
+    f1_2: f1(a),
+    f1_5: f1(b),
+    hits: a.hits.length,
+    hits15: b.hits.length,
+    miss: b.miss,
+    extra: b.extra,
+    mae: a.hits.length ? a.hits.reduce((x, y) => x + y, 0) / a.hits.length : 0,
+    acc: null,
+    accSong: null,
+    nTrue: sg,
+    nPred: sp
+  };
+  r.total = 0.6 * r.f1_2 + 0.4 * r.f1_5 - 0.03 * Math.max(0, sg - sp) - 0.01 * Math.max(0, sp - sg);
+  return r;
 }
 /* ---------- persistence ---------- */
 const QF = ['sp', 'si', 'mu', 'cr', 'ton', 'nov'];
@@ -5747,11 +6411,8 @@ function applyProject(p) {
   S.dur = p.dur;
   S.fps = p.fps || S.fps;
   S.mode = p.mode || '';
-  S.blocks = p.blocks || [];
-  S.parts = p.parts || [];
-  S.pn = p.pn || {};
+  docLoad(p);
   S.projFile = p.file;
-  S.nid = Math.max(1, ...S.blocks.map(b => b.id + 1));
   if (p.cur) {
     const c = { n: p.cur.n, db: Float32Array.from(p.cur.db) };
     if (p.cur.env)
@@ -5762,13 +6423,7 @@ function applyProject(p) {
     for (const f of QF) if (p.cur[f]) c[f] = Float32Array.from(p.cur[f], v => v / 100);
     S.cur = c;
   } else S.cur = null;
-  S.sel = -1;
-  S.selId = null;
-  S.fix = null;
-  S.partsManual = false;
   S.frontier = null;
-  S.undo = [];
-  S.redo = [];
   showMode();
   if (!S.view.span || S.view.span > S.dur) S.view = { t0: 0, span: Math.min(S.dur, 900) };
 }
@@ -5806,10 +6461,6 @@ function showMode() {
   if (diff) sw.textContent = `設定是「${want === 'full' ? '完整' : '快速'}」：重新分析`;
 }
 /* ---------- editing ---------- */
-function snap() {
-  return JSON.stringify({ b: S.blocks, p: S.parts, f: S.fix || null, m: !!S.partsManual, n: S.pn || {} });
-}
-const pk = t => (Math.round(t * 10) / 10).toFixed(1);
 function partName(k) {
   const st = k ? S.parts[k - 1] : 0;
   return (S.pn || {})[pk(st)] || `第 ${k + 1} 段`;
@@ -5818,106 +6469,13 @@ function togglePart(i) {
   const b = S.blocks[i];
   if (!b || i < 1) return;
   const had = S.parts.some(t => Math.abs(t - b.s) < 1);
-  commit(
+  docEdit(
     () => {
-      S.partsManual = true;
       const k = S.parts.findIndex(t => Math.abs(t - b.s) < 1);
-      if (k >= 0) S.parts.splice(k, 1);
-      else S.parts.push(b.s);
+      opParts(k >= 0 ? S.parts.filter((_, j) => j !== k) : [...S.parts, b.s]);
     },
     had ? '已移除這個分段點' : `已在 ${fmt(b.s)} 新增分段點`
   );
-}
-const FIX0 = () => ({ edges: [], noEdges: [], types: [] });
-function rec(kind, v) {
-  if (!S.busy) return;
-  S.userEdited = true;
-  const F = S.fix || (S.fix = FIX0());
-  if (kind === 'edge') {
-    F.edges = F.edges.filter(x => Math.abs(x - v.t) > 1);
-    F.noEdges = F.noEdges.filter(x => Math.abs(x - v.t) > 3);
-    if (v.old != null && Math.abs(v.old - v.t) > 3) {
-      F.edges = F.edges.filter(x => Math.abs(x - v.old) > 1);
-      F.noEdges.push(v.old);
-    }
-    F.edges.push(v.t);
-  } else if (kind === 'noEdge') {
-    F.edges = F.edges.filter(x => Math.abs(x - v) > 1);
-    F.noEdges.push(v);
-  } else if (kind === 'type') {
-    F.types = F.types.filter(x => Math.abs(x.t - v.t) > 1);
-    F.types.push(v);
-  }
-}
-/* re-apply the user's recorded edits to freshly generated blocks */
-function applyFix(B) {
-  const F = S.fix;
-  if (!F) return B;
-  for (const x of F.noEdges) {
-    const i = B.findIndex((b, k) => k && Math.abs(b.s - x) <= 4);
-    if (i > 0) {
-      const a = B[i - 1],
-        b = B[i];
-      a.e = b.e;
-      if (b.type === 'song') a.type = 'song';
-      if (!a.name) a.name = b.name;
-      B.splice(i, 1);
-    }
-  }
-  for (const t of F.edges) {
-    const i = B.findIndex((b, k) => k && Math.abs(b.s - t) <= 4);
-    if (i > 0 && t > B[i - 1].s + 0.5 && t < B[i].e - 0.5) {
-      B[i - 1].e = t;
-      B[i].s = t;
-      B[i].conf = 1;
-      continue;
-    }
-    const j = B.findIndex(b => t > b.s + 0.5 && t < b.e - 0.5);
-    if (j >= 0) {
-      const b = B[j];
-      B.splice(j + 1, 0, { id: S.nid++, type: b.type, s: t, e: b.e, name: '', conf: 1 });
-      b.e = t;
-    }
-  }
-  for (const { t, type } of F.types) {
-    const j = B.findIndex(b => t >= b.s && t < b.e);
-    if (j >= 0) B[j].type = type;
-  }
-  return B;
-}
-function commit(fn, msg) {
-  S.undo.push(snap());
-  if (S.undo.length > 100) S.undo.shift();
-  S.redo = [];
-  fn();
-  after();
-  if (msg) toast(typeof msg === 'function' ? msg() : msg, false, { label: '復原', fn: undo });
-}
-function restore(js) {
-  const o = JSON.parse(js);
-  S.blocks = o.b;
-  S.parts = o.p;
-  S.fix = o.f || null;
-  S.partsManual = o.m;
-  S.pn = o.n || {};
-  after();
-}
-function undo() {
-  if (!S.undo.length) return toast('沒有可以復原的動作');
-  S.redo.push(snap());
-  restore(S.undo.pop());
-}
-function redo() {
-  if (!S.redo.length) return;
-  S.undo.push(snap());
-  restore(S.redo.pop());
-}
-function after() {
-  S.parts = [...new Set(S.parts.map(t => Math.round(t * 10) / 10))]
-    .filter(t => t > 0 && t < S.dur)
-    .sort((a, b) => a - b);
-  save();
-  renderAll();
 }
 function blockAt(t) {
   return S.blocks.findIndex(b => t >= b.s && t < b.e);
@@ -5927,59 +6485,19 @@ function splitAt(t) {
   if (i < 0) return;
   const b = S.blocks[i];
   if (t - b.s < 1 || b.e - t < 1) return toast('離段落邊界太近');
-  commit(
-    () => {
-      const nb = { id: S.nid++, type: b.type, s: Math.round(t * 10) / 10, e: b.e, name: '', conf: 1 };
-      if (b.text) nb.text = { ...b.text, lines: b.text.lines.filter(l => l.s >= nb.s - 0.5) };
-      S.blocks.splice(i + 1, 0, nb);
-      b.e = nb.s;
-      S.selId = nb.id;
-      rec('edge', { t: nb.s });
-    },
-    `已在 ${fmtP(t)} 切開`
-  );
+  docEdit(() => opSplit(i, t), `已在 ${fmtP(t)} 切開`);
 }
 function mergeNext(i) {
   if (i < 0 || i >= S.blocks.length - 1) return;
-  commit(() => {
-    const a = S.blocks[i],
-      b = S.blocks[i + 1];
-    a.e = b.e;
-    if (!a.name) a.name = b.name;
-    rec('noEdge', b.s);
-    if (b.type === 'song') a.type = 'song';
-    if (b.lyric && !a.lyric) a.lyric = b.lyric;
-    if (a.text || b.text) {
-      const A = a.text || { s: b.text.s, e: b.text.s, lines: [] },
-        B = b.text || { s: A.e, e: A.e, lines: [] };
-      a.text = { ...A, s: Math.min(A.s, B.s), e: Math.max(A.e, B.e), lines: [...A.lines, ...B.lines] };
-      if (!a.text.lines.length || !b.text || !A.lines.length) a.text.e = A.e; // only one side was transcribed
-    }
-    S.blocks.splice(i + 1, 1);
-    S.selId = a.id;
-  }, '已合併段落');
-}
-function moveEdge(i, t) {
-  const a = S.blocks[i - 1],
-    b = S.blocks[i];
-  t = Math.round(clamp(t, a.s + 1, b.e - 1) * 10) / 10;
-  const old = b.s;
-  S.parts = S.parts.map(x => (Math.abs(x - old) < 0.6 ? t : x));
-  if (S.pn && S.pn[pk(old)] != null) {
-    S.pn[pk(t)] = S.pn[pk(old)];
-    delete S.pn[pk(old)];
-  }
-  a.e = t;
-  b.s = t;
-  b.conf = 1;
+  docEdit(() => opMerge(i), '已合併段落');
 }
 function setEdge(i, t) {
   if (i < 1 || i >= S.blocks.length) return;
   S.edge = i;
   const old = S.blocks[i].s;
-  commit(
+  docEdit(
     () => {
-      moveEdge(i, t);
+      opEdge(i, t);
       rec('edge', { t: S.blocks[i].s, old });
     },
     () =>
@@ -6001,8 +6519,7 @@ function seek(t) {
   }
 }
 function select(i, go) {
-  S.sel = i;
-  S.selId = i >= 0 && S.blocks[i] ? S.blocks[i].id : null;
+  docSelect(i);
   if (i >= 0) {
     const b = S.blocks[i];
     if (go) seek(b.s);
@@ -6511,7 +7028,7 @@ cv.addEventListener('pointerdown', e => {
     px = e.clientX - r.left,
     py = e.clientY - r.top,
     h = hit(px, py);
-  drag = { h, x0: px, moved: false, snap: snap(), t0: h.k === 'edge' ? S.blocks[h.i].s : 0 };
+  drag = { h, x0: px, moved: false, snap: docSnap(), t0: h.k === 'edge' ? S.blocks[h.i].s : 0 };
   if (h.k === 'edge') {
     S.edge = h.i;
   }
@@ -6554,10 +7071,10 @@ cv.addEventListener('pointermove', e => {
       t = vid.currentTime;
       drag.snapped = true;
     }
-    moveEdge(h.i, t);
+    opEdge(h.i, t);
     draw();
   } else if (h.k === 'part') {
-    S.parts[h.i] = Math.round(clamp(t, 1, S.dur - 1) * 10) / 10;
+    opPartMove(h.i, t);
     draw();
   } else if (h.k === 'ov') {
     if (centered()) seek((px / W) * S.dur);
@@ -6576,21 +7093,15 @@ cv.addEventListener('pointerup', e => {
   const r = cv.getBoundingClientRect(),
     px = e.clientX - r.left;
   if (d.moved && (d.h.k === 'edge' || d.h.k === 'part')) {
-    S.undo.push(d.snap);
-    S.redo = [];
     if (d.h.k === 'part') {
-      S.partsManual = true;
-      after();
-      toast('已移動分段點', false, { label: '復原', fn: undo });
+      docDragEnd(d.snap, true);
+      UI.edited('已移動分段點');
       return;
     }
     const nt = S.blocks[d.h.i].s;
     rec('edge', { t: nt, old: d.t0 });
-    after();
-    toast(`接點移到 ${fmtP(nt)}（${nt - d.t0 >= 0 ? '+' : ''}${(nt - d.t0).toFixed(1)} 秒）`, false, {
-      label: '復原',
-      fn: undo
-    });
+    docDragEnd(d.snap);
+    UI.edited(`接點移到 ${fmtP(nt)}（${nt - d.t0 >= 0 ? '+' : ''}${(nt - d.t0).toFixed(1)} 秒）`);
     return;
   }
   if (!d.moved) {
@@ -6714,20 +7225,14 @@ function gotoUnc(dir) {
   hearEdge(i);
 }
 function confirmEdge() {
-  const b = S.blocks[S.edge];
-  if (!b) return;
-  commit(() => {
-    b.conf = Math.max(b.conf ?? 1, 1);
-    b.rev = true;
-  }, '已確認');
+  if (S.blocks[S.edge]) docEdit(() => opConfirm(S.edge), '已確認');
 }
 /* review junctions in order: each step plays the junction; confirm moves on, merge or split fixes it there */
 function gotoEdge(i, play = true) {
   if (S.blocks.length < 2) return;
   i = clamp(i, 1, S.blocks.length - 1);
   S.edge = i;
-  S.sel = i;
-  S.selId = S.blocks[i].id;
+  docSelect(i);
   setView(S.blocks[i].s - 20, 40);
   renderAll();
   if (play) hearEdge(i);
@@ -6777,7 +7282,7 @@ function splitHere() {
   splitAt(t);
   const k = blockAt(t);
   if (k > 0 && Math.abs(S.blocks[k].s - t) < 0.2) {
-    S.blocks[k].rev = true;
+    docPatch(S.blocks[k].id, { rev: true });
     gotoEdge(k, false);
   }
 }
@@ -6839,10 +7344,7 @@ $('#edgeBar').addEventListener('change', e => {
   }
 });
 function renderAll() {
-  if (S.selId != null) {
-    S.sel = S.blocks.findIndex(b => b.id === S.selId);
-    if (S.sel < 0) S.selId = null;
-  } else if (S.sel >= S.blocks.length) S.sel = -1;
+  docSyncSel();
   draw();
   renderList();
   renderSel();
@@ -6913,23 +7415,14 @@ $('#rows').addEventListener('change', e => {
   const y = e.target.closest('input.pn');
   if (y) {
     const k = +y.dataset.k,
-      st = k ? S.parts[k - 1] : 0,
       v = y.value.trim();
-    commit(() => {
-      S.partsManual = true;
-      S.pn = S.pn || {};
-      if (v && v !== `第 ${k + 1} 段`) S.pn[pk(st)] = v;
-      else delete S.pn[pk(st)];
-    });
+    docEdit(() => opPartName(k, v));
     return;
   }
   const x = e.target.closest('input.nm');
   if (!x) return;
-  const b = S.blocks[+x.dataset.i];
-  if (b)
-    commit(() => {
-      b.name = x.value.trim();
-    });
+  const i = +x.dataset.i;
+  if (S.blocks[i]) docEdit(() => opName(i, x.value));
 });
 $('#rows').addEventListener('keydown', e => {
   if (e.target.closest('input.pn')) {
@@ -6970,10 +7463,7 @@ $('#rows').addEventListener('click', e => {
   const rm = e.target.closest('[data-rmp]');
   if (rm) {
     const k = +rm.dataset.rmp;
-    commit(() => {
-      S.partsManual = true;
-      S.parts.splice(k - 1, 1);
-    }, '已移除分段點');
+    docEdit(() => opParts(S.parts.filter((_, j) => j !== k - 1)), '已移除分段點');
     return;
   }
   if (e.target.closest('input.nm,input.pn')) return;
@@ -7050,15 +7540,8 @@ $('#sel').addEventListener('change', e => {
     b = S.blocks[i];
   if (!b) return;
   const id = e.target.id;
-  if (id === 'sType')
-    commit(() => {
-      b.type = e.target.value;
-      rec('type', { t: (b.s + b.e) / 2, type: b.type });
-    }, `已改為「${TYPES[e.target.value]}」`);
-  else if (id === 'sName')
-    commit(() => {
-      b.name = e.target.value.trim();
-    });
+  if (id === 'sType') setType(i, e.target.value);
+  else if (id === 'sName') docEdit(() => opName(i, e.target.value));
   else if (id === 'sStart' || id === 'sEnd') {
     const t = parseT(e.target.value);
     if (isNaN(t)) return renderSel();
@@ -7070,10 +7553,7 @@ $('#sel').addEventListener('change', e => {
 function setType(i, ty) {
   const b = S.blocks[i];
   if (!b || b.type === ty) return;
-  commit(() => {
-    b.type = ty;
-    rec('type', { t: (b.s + b.e) / 2, type: ty });
-  }, `已改為「${TYPES[ty]}」`);
+  docEdit(() => opType(i, ty), `已改為「${TYPES[ty]}」`);
 }
 $('#sel').addEventListener('click', e => {
   const tb = e.target.closest('[data-type]');
@@ -7117,7 +7597,7 @@ $('#sel').addEventListener('click', e => {
   else if (a === 'next') mergeNext(i);
   else if (a === 'cut') togglePart(i);
   else if (a === 'lyr' || a === 'lyrHere' || a === 'lyrAll')
-    lyricSnippet(i, { lyr: 'mid', lyrHere: 'here', lyrAll: 'all' }[a]);
+    recogniseLyric(i, { lyr: 'mid', lyrHere: 'here', lyrAll: 'all' }[a]);
   else if (a === 'txThis') transcribe([b.id]);
   else if (a === 'txCancel') cancelText();
   else if (a === 'txSeek') {
@@ -7153,10 +7633,7 @@ $('#slApply').onclick = () => {
     .map(s => s.trim())
     .filter(Boolean);
   if (!L.length) return toast('請先貼上歌單');
-  commit(() => {
-    let k = 0;
-    for (const b of S.blocks) if (b.type === 'song' && k < L.length) b.name = L[k++];
-  });
+  docEdit(() => opSongNames(L));
   toast('已套用歌名');
 };
 $('#slSplit').onclick = () => {
@@ -7168,11 +7645,201 @@ $('#slSplit').onclick = () => {
   if (!L.length) return toast('請先貼上歌單');
   if (!S.cur) return toast('需要先分析過影片');
   $('#cSongs').value = L.length;
-  resegment();
-  let k = 0;
-  for (const b of S.blocks) if (b.type === 'song' && k < L.length) b.name = L[k++];
-  after();
+  resegment(L);
   toast(`已依 ${L.length} 首重新切歌並套用歌名`);
+};
+/* ---------- text panel: model card, captions, the 文字 section, line editing, the batch box ---------- */
+/* the model card: GPU check, download or folder; resolves when the model files are in place */
+function modelCard() {
+  const dlg = $('#asrDlg'),
+    lock = v => {
+      for (const id of ['asrDl', 'asrDirIn', 'asrFilesIn']) $('#' + id).disabled = v;
+      for (const id of ['asrDir', 'asrFiles']) $('#' + id).classList.toggle('off', v);
+    };
+  return new Promise(async (res, rej) => {
+    const g = await gpuF16();
+    $('#asrGpu').innerHTML = g.ok
+      ? `<span class="ok">✓</span> GPU：${esc(g.name || '可用')}（支援 f16）`
+      : `<span class="unc"><i>▲</i></span> ${esc(g.why)}。轉錄需要支援 f16 的 GPU，請改用 Chrome 或 Edge。`;
+    lock(!g.ok && !QWCPU);
+    let q = '';
+    try {
+      const e = await navigator.storage.estimate();
+      q = `可用空間：約 ${Math.round((e.quota - e.usage) / 1e9)} GB`;
+    } catch (_) {}
+    $('#asrSpace').textContent = q;
+    $('#asrProg').hidden = true;
+    $('#asrErr').textContent = '';
+    const prog = (b, n) => {
+      $('#asrProg').hidden = false;
+      $('#asrBar').style.width = ((100 * b) / QW.total).toFixed(1) + '%';
+      $('#asrProgT').textContent = `${n}　${Math.round(b / 1e6)} / ${Math.round(QW.total / 1e6)} MB`;
+    };
+    const run = async f => {
+      lock(true);
+      TX.abort = false;
+      try {
+        await f();
+        dlg.close();
+        res();
+      } catch (e) {
+        $('#asrErr').textContent = e.message;
+        lock(false);
+      }
+    };
+    $('#asrDl').onclick = () => run(() => qwDownload(prog));
+    $('#asrDirIn').onchange = $('#asrFilesIn').onchange = e => run(() => qwFromFolder([...e.target.files], prog));
+    $('#asrClose').onclick = () => {
+      TX.abort = true;
+      dlg.close();
+    };
+    dlg.onclose = () => rej(new Error('已取消'));
+    dlg.showModal();
+  });
+}
+const LANG_ZH = {
+    chinese: '中文',
+    japanese: '日文',
+    english: '英文',
+    korean: '韓文',
+    cantonese: '粵語',
+    zh: '中文',
+    ja: '日文',
+    en: '英文',
+    ko: '韓文',
+    yue: '粵語'
+  },
+  langName = l => LANG_ZH[String(l || '').toLowerCase()] || l || '';
+const langChip = b => (b.text?.lang ? ' · ' + esc(langName(b.text.lang)) + (b.text.auto ? '（自動偵測）' : '') : '');
+/* captions on the video: every talk line as a WebVTT track */
+let capSig = '',
+  capUrl = null;
+function capsUpdate() {
+  const L = allLines(),
+    sig = UI.fps() + ':' + L.length + ':' + L.reduce((s, l) => s + l.t.length + l.s, 0);
+  if (sig === capSig) return;
+  capSig = sig;
+  vid.querySelectorAll('track').forEach(t => t.remove());
+  if (capUrl) URL.revokeObjectURL(capUrl);
+  capUrl = null;
+  if (!L.length) return;
+  capUrl = URL.createObjectURL(new Blob([vttText(0, Infinity)], { type: 'text/vtt' }));
+  const tr = document.createElement('track');
+  Object.assign(tr, { kind: 'subtitles', label: 'MC 文字', srclang: 'und', src: capUrl, default: true });
+  vid.appendChild(tr);
+  tr.track.mode = 'showing';
+}
+function lyricStatus(m) {
+  const out = $('#lyrOut');
+  if (!out) return;
+  out.hidden = false;
+  out.textContent = m;
+}
+// which part of the song: the middle 30 s, 30 s from the play head, or all of it
+async function recogniseLyric(i, how) {
+  const b = S.blocks[i];
+  if (!b || !S.src) return toast('請先開啟這支影片');
+  if (S.busy) return toast('分析完成後才能辨識');
+  const a = how === 'all' ? b.s : how === 'here' ? clamp(vid.currentTime, b.s, b.e) : Math.max(b.s, (b.s + b.e) / 2 - 15),
+    z = how === 'all' ? b.e : Math.min(b.e, a + 30);
+  if (z - a < 3) return toast('可辨識的範圍太短');
+  if ((await lyricSnippet(b, a, z)) && S.sel === i) renderSel();
+}
+/* the "文字" section of the selection panel */
+function textSection(i) {
+  const b = S.blocks[i];
+  if (b.type === 'song') {
+    const has = b.lyric && !/^（/.test(b.lyric);
+    return `<section class="txt" aria-label="文字"><div class="row"><h4>文字</h4><span class="chip">歌詞片段</span></div>
+  <div class="row"><button data-a="lyr">辨識中段 30 秒</button><button class="ghost" data-a="lyrHere">從播放位置起 30 秒</button><button class="ghost" data-a="lyrAll">整首</button></div>
+  <div id="lyrOut" class="out"${b.lyric ? '' : ' hidden'}>${esc(b.lyric || '')}</div>
+  ${has ? `<div class="row"><a class="btn ghost" target="_blank" rel="noopener" href="https://www.google.com/search?q=${encodeURIComponent(b.lyric.replace(/\s+/g, ' ').slice(0, 38) + ' 歌詞')}">用這段歌詞搜尋歌名</a></div>` : ''}
+  <p class="note">和 MC 用同一個模型。現場收音的歌詞常只對一半，通常足夠搜尋出歌名。</p></section>`;
+  }
+  if (b.type !== 'talk') return '';
+  const st = textState(b),
+    L = textOf(b),
+    chip = {
+      none: '<span class="chip">尚未轉錄</span>',
+      run: '<span class="chip">轉錄中…</span>',
+      wait: '<span class="chip">排隊中</span>',
+      ok: `<span class="chip ok">已轉錄${langChip(b)}</span>`,
+      flag: `<span class="chip ok">已轉錄${langChip(b)}</span>`,
+      stale: `<span class="chip warn">有 ${Math.round(textGap(b))} 秒還沒轉錄</span>`
+    }[st],
+    btn =
+      st === 'run' || st === 'wait'
+        ? '<button class="ghost" data-a="txCancel">取消</button>'
+        : `<button${st === 'none' ? '' : ' class="ghost"'} data-a="txThis">${st === 'none' ? '轉錄這段' : '重新轉錄'}</button>${L.length ? '<button class="ghost" data-a="txCopy">複製全文</button>' : ''}`;
+  return `<section class="txt" aria-label="文字"><div class="row"><h4>文字</h4>${chip}<span class="sp"></span>${btn}</div>
+  ${
+    L.length
+      ? `<ol class="lines">${L.map(
+          (l, k) =>
+            `<li data-k="${b.text.lines.indexOf(l)}"><button class="lt" data-a="txSeek" data-t="${l.s}" aria-label="跳到 ${fmt(l.s)}">${fmt(l.s)}</button>${l.flag ? '<span class="unc" title="可能漏字或重複"><i>▲</i></span>' : '<span class="fl"></span>'}<span class="lx" contenteditable="plaintext-only" spellcheck="false">${esc(l.t)}</span></li>`
+        ).join('')}</ol><p class="note">點時間跳到那一句；點文字可直接修改，改過的句子會保留。▲ 可能漏字或重複。</p>`
+      : st === 'none'
+        ? `<p class="note">只轉錄這一段（${fmt(b.e - b.s)}）。全部 MC 一次轉錄：「匯出」分頁。</p>`
+        : ''
+  }</section>`;
+}
+// highlight the line being played
+vid.addEventListener('timeupdate', () => {
+  const t = vid.currentTime;
+  $$('#sel .lines li').forEach(li => {
+    const l = S.blocks[S.sel]?.text?.lines[+li.dataset.k];
+    li.classList.toggle('now', !!l && t >= l.s && t < l.e);
+  });
+});
+// edits to a line
+$('#sel').addEventListener('focusout', e => {
+  const x = e.target.closest?.('.lx');
+  if (!x) return;
+  const b = S.blocks[S.sel],
+    l = b?.text?.lines[+x.closest('li').dataset.k];
+  if (!l) return;
+  const v = x.textContent.replace(/\s+/g, ' ').trim();
+  if (v === l.t) return;
+  l.t = v;
+  l.edited = 1;
+  delete l.flag;
+  save();
+  capsUpdate();
+  renderList();
+});
+$('#sel').addEventListener('keydown', e => {
+  if (e.target.closest?.('.lx') && e.key === 'Enter') {
+    e.preventDefault();
+    e.target.blur();
+  }
+});
+/* the batch box in the export tab */
+function renderTextBox() {
+  const T = S.blocks.filter(b => b.type === 'talk'),
+    sec = T.reduce((s, b) => s + b.e - b.s, 0),
+    todo = T.filter(b => ['none', 'stale'].includes(textState(b))),
+    tsec = todo.reduce((s, b) => s + b.e - b.s, 0),
+    run = TX.running;
+  $('#mcInfo').textContent = !T.length
+    ? '沒有判成講話的段落。'
+    : `${T.length} 段講話，共 ${fmt(sec)}。` +
+      (todo.length
+        ? `${T.length - todo.length ? `已完成 ${T.length - todo.length} 段，` : ''}剩 ${todo.length} 段（${fmt(tsec)}）。`
+        : '全部轉錄完成。');
+  $('#mcGo').hidden = run || !todo.length;
+  $('#mcGo').textContent = todo.length === T.length ? `轉錄全部 ${T.length} 段` : `轉錄剩下 ${todo.length} 段`;
+  $('#mcGo').disabled = S.busy;
+  $('#mcCancel').hidden = !run;
+  $('#mcRun').textContent = run ? `轉錄中：第 ${TX.done + 1} / ${TX.total} 段` : S.busy ? '分析完成後才能轉錄。' : '';
+}
+$('#mcGo').onclick = () =>
+  transcribe(S.blocks.filter(b => b.type === 'talk' && ['none', 'stale'].includes(textState(b))).map(b => b.id));
+$('#mcCancel').onclick = cancelText;
+$('#mcLang').value = asrLang();
+$('#mcLang').onchange = e => {
+  try {
+    localStorage.setItem('seg:asrLang', e.target.value);
+  } catch (_) {}
 };
 /* ---------- export ---------- */
 function scopes() {
@@ -7469,102 +8136,6 @@ $('#xDl').onclick = () => {
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 };
 /* ---------- file open / tabs / keys ---------- */
-/* environment check, once per opened file: GPU, the disk the file is on (seek time and sequential speed) and how fast its audio decodes.
-   From these and this computer's own past runs, estimate how long each way of analysing would take. */
-async function envCheck(src, f) {
-  const G = PERF.env.gpu,
-    E = {
-      gpu:
-        navigator.gpu && G && typeof G === 'object'
-          ? { ok: true, f16: !!G.f16, name: [G.vendor, G.arch].filter(Boolean).join(' ') || 'WebGPU' }
-          : { ok: false },
-      codec: src.cfg?.codec || (src.kind === 'mp4' ? '?' : '整檔解碼'),
-      sr: src.sr,
-      ch: src.cfg?.numberOfChannels,
-      MBperSec: +(f.size / 1e6 / src.dur).toFixed(2)
-    };
-  if (src.kind === 'mp4') {
-    const span = Math.max(0, f.size - 4e7),
-      off = () => Math.floor((0.05 + 0.9 * Math.random()) * span),
-      lat = [];
-    for (let k = 0; k < 6; k++) {
-      const t = ms0();
-      await rb(f, off(), 4096);
-      lat.push(ms0() - t);
-    }
-    E.latMs = +pct(lat, 0.5).toFixed(1);
-    const n = Math.min(f.size, 32e6),
-      t = ms0();
-    await rb(f, off(), n);
-    E.seqMBps = Math.round(n / 1e6 / Math.max(0.001, (ms0() - t) / 1000));
-    const r0 = src.st.ms,
-      t1 = ms0(),
-      mid = src.dur / 2,
-      len = Math.min(6, src.dur);
-    await readPCM(src, Math.max(0, mid - len / 2), Math.max(0, mid - len / 2) + len, async () => {});
-    E.decodeX = Math.round(len / Math.max(0.001, (ms0() - t1 - (src.st.ms - r0)) / 1000));
-    E.disk = E.latMs < 2 && E.seqMBps > 250 ? 'ssd' : E.latMs >= 4 || E.seqMBps < 250 ? 'hdd' : '?';
-  } else {
-    E.disk = 'mem';
-    E.seqMBps = 1e6;
-    E.latMs = 0;
-    E.decodeX = 1e6;
-  }
-  return E;
-}
-const MSW = { gpu: { yam: 3, eat: 12 }, cpu: { yam: 20, eat: 90 } }; // ms per window: first guesses, replaced by this computer's own runs
-function msPerWin(m, gpu) {
-  for (let i = PERF.runs.length - 1; i >= 0; i--) {
-    const r = PERF.runs[i],
-      F = r.full;
-    if (
-      F &&
-      F.windows &&
-      F.windows[m] > 20 &&
-      F.inferSec &&
-      r.models &&
-      r.models[m] &&
-      (r.models[m].dev === 'webgpu') === gpu
-    )
-      return ((F.inferSec[m] + (F.inferSec[m + 'Spec'] || 0)) * 1000) / F.windows[m];
-  }
-  return MSW[gpu ? 'gpu' : 'cpu'][m];
-}
-/* self-calibration: how far the last estimates on this browser were off, per mode (actual ÷ estimated, median of the last 5, kept within ×0.5–×3) */
-function estK(mode) {
-  const k = PERF.runs
-    .filter(
-      r =>
-        r.status === 'done' &&
-        r.est &&
-        r.cache !== 'hit' &&
-        !r.recomputeOnly &&
-        (mode === 'full' ? r.full : !r.full && r.probes)
-    )
-    .slice(-5)
-    .map(r => r.totalSec / r.est[mode])
-    .filter(isFinite)
-    .sort((a, b) => a - b);
-  return k.length ? Math.min(3, Math.max(0.5, k[k.length >> 1])) : 1;
-}
-function estimate(E, dur, MB, raw) {
-  const gpu = E.gpu.ok && $('#cDev').value === 'webgpu',
-    read = MB / Math.max(1, E.seqMBps) + dur / Math.max(1, E.decodeX),
-    seek = E.latMs / 1000,
-    gain = E.disk === 'ssd' ? 3 : 1.3;
-  const full = Math.max(read, ((dur / 4) * msPerWin('eat', gpu)) / 1000 + (dur / 4) * 0.006) + 4;
-  // quick: about 13 model samples a minute (~2.5 s of audio each) plus a 0.3-s loudness snippet every 3 s and a 6-s look at ~20 dips
-  const nP = (dur / 60) * 13,
-    nL = dur / LOUD.step,
-    quick =
-      (nP * ((2.5 * E.MBperSec) / Math.max(1, E.seqMBps) + seek) +
-        nL * ((0.3 * E.MBperSec) / Math.max(1, E.seqMBps) + seek) +
-        20 * ((6 * E.MBperSec) / Math.max(1, E.seqMBps) + seek)) /
-        gain +
-      ((nP * msPerWin('yam', gpu)) / 1000) * 2 +
-      3;
-  return raw ? { full, quick } : { full: full * estK('full'), quick: quick * estK('quick') };
-}
 function fmtD(x) {
   return x < 60 ? Math.round(x) + ' 秒' : (x / 60).toFixed(x < 600 ? 1 : 0) + ' 分鐘';
 }
@@ -7676,13 +8247,10 @@ async function openFile(f) {
     toast('已對應到載入的專案檔');
     return;
   }
-  S.blocks = [];
-  S.parts = [];
-  S.pn = {};
+  docReset({ names: true });
   S.cur = null;
   S.P = null;
   S.FM = null;
-  S.sel = -1;
   S.mode = '';
   showMode();
   renderAll();
@@ -7874,10 +8442,7 @@ $('#bReseg').onclick = () => {
 };
 $('#bParts').onclick = () => {
   if (!S.blocks.length) return;
-  commit(() => {
-    S.partsManual = false;
-    S.parts = planParts(S.blocks, cfg());
-  });
+  docEdit(() => opPartsAuto(planParts(S.blocks, cfg())));
   toast('已重排分段點');
 };
 $('#bRerun').onclick = () => {
@@ -8025,141 +8590,6 @@ $('#perfClr').onclick = () => {
   toast('已清除效能紀錄');
 };
 renderPerf();
-const TMAP = {
-  歌: 'song',
-  歌曲: 'song',
-  song: 'song',
-  s: 'song',
-  講話: 'talk',
-  串場: 'talk',
-  mc: 'talk',
-  talk: 'talk',
-  t: 'talk',
-  掌聲: 'crowd',
-  觀眾: 'crowd',
-  歡呼: 'crowd',
-  crowd: 'crowd',
-  c: 'crowd',
-  安靜: 'quiet',
-  quiet: 'quiet',
-  q: 'quiet'
-};
-function parseGT(text) {
-  const out = [];
-  for (let line of text.split(/\r?\n/)) {
-    line = line
-      .replace(/^﻿/, '')
-      .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-      .trim();
-    if (!line) continue;
-    let t,
-      ty,
-      name = '';
-    if (line.includes(',') && !/^\d+(?::\d+){0,2}(?:\.\d+)?\s/.test(line)) {
-      const f = [...line.matchAll(/"((?:[^"]|"")*)"|([^,]+)|(?<=,)(?=,|$)/g)].map(m =>
-        (m[1] ?? m[2] ?? '').replace(/""/g, '"').trim()
-      );
-      ty = TMAP[f[0]] || TMAP[(f[0] || '').toLowerCase()];
-      t = parseT(f[3] || '');
-      name = f[2] || '';
-    } else {
-      const m = line.match(/^(\d+(?::\d+){0,2}(?:\.\d+)?)\s+(\S+)(?:\s+(.*))?$/);
-      if (!m) continue;
-      t = parseT(m[1]);
-      ty = TMAP[m[2]] || TMAP[m[2].toLowerCase()];
-      name = m[3] || '';
-      // an English type word with more text after it may be the start of a title ("Talk to me", "Song for you"):
-      // it is a label only in lower case, and "song …" keeps every word (the type is song either way); MC is always a label
-      if (name && /^[a-z]+$/i.test(m[2]) && !/^mc$/i.test(m[2]) && (ty === 'song' || m[2] !== m[2].toLowerCase())) ty = null;
-      // a YouTube-style set list ("00:04:12 song title / artist"): every line is a song start; intros/SE are not songs
-      if (!ty) {
-        name = (m[2] + ' ' + (m[3] || '')).trim();
-        ty = 'song';
-      }
-    }
-    if (isNaN(t) || !ty) continue;
-    const opt = ty === 'song' && /\b(intro|overture|opening|se)\b|^(intro|se)$/i.test(name);
-    out.push(opt ? { s: t, type: ty, name, opt } : { s: t, type: ty, name });
-  }
-  out.sort((a, b) => a.s - b.s);
-  const o = [];
-  for (const b of out) {
-    const p = o[o.length - 1];
-    if (p && p.type === b.type && b.type !== 'song') continue;
-    o.push(b);
-  }
-  o.forEach((b, i) => (b.e = i < o.length - 1 ? o[i + 1].s : S.dur));
-  return o;
-}
-/* pair true cuts G with predicted cuts P (closest pairs first, each used once, at most tol seconds apart) */
-function matchCuts(G, P, tol) {
-  const pr = [];
-  G.forEach((g, i) =>
-    P.forEach((p, j) => {
-      const d = Math.abs(p.t - g.t);
-      if (d <= tol) pr.push([d, i, j]);
-    })
-  );
-  pr.sort((a, b) => a[0] - b[0]);
-  const ug = new Set(),
-    up = new Set(),
-    hits = [];
-  for (const [d, i, j] of pr) {
-    if (ug.has(i) || up.has(j)) continue;
-    ug.add(i);
-    up.add(j);
-    hits.push(d);
-  }
-  return { hits, miss: G.filter((_, i) => !ug.has(i)), extra: P.filter((_, j) => !up.has(j)) };
-}
-// F2 of a matchCuts result: a missed change costs four times an extra one
-function cutF2(m, G, P) {
-  return 4 * G.length + P.length ? (5 * m.hits.length) / (4 * G.length + P.length) : 1;
-}
-// set-list lines like SE / INTRO are optional: a cut there is neither required nor counted as extra
-function score(pred, gt) {
-  const songOnly = gt.every(b => b.type === 'song');
-  if (songOnly) return scoreStarts(pred, gt);
-  gt = gt.filter(b => !b.opt);
-  const bd = B => B.slice(1).map((b, i) => ({ t: b.s, from: B[i].type, to: b.type })),
-    P = bd(pred),
-    G = bd(gt);
-  const m2 = matchCuts(G, P, 2),
-    m5 = matchCuts(G, P, 5),
-    f1 = m => cutF2(m, G, P);
-  const n = Math.ceil(S.dur),
-    lab = B => {
-      const a = new Array(n).fill('');
-      for (const b of B) for (let s = Math.max(0, Math.floor(b.s)); s < Math.min(n, Math.ceil(b.e)); s++) a[s] = b.type;
-      return a;
-    },
-    A = lab(pred),
-    T = lab(gt);
-  let ok = 0,
-    okS = 0;
-  for (let s = 0; s < n; s++) {
-    if (A[s] === T[s]) ok++;
-    if ((A[s] === 'song') === (T[s] === 'song')) okS++;
-  }
-  const sp = pred.filter(b => b.type === 'song').length,
-    sg = gt.filter(b => b.type === 'song').length;
-  const r = {
-    songsPred: sp,
-    songsTrue: sg,
-    f1_2: f1(m2),
-    f1_5: f1(m5),
-    hits: m2.hits.length,
-    miss: m2.miss,
-    extra: m2.extra,
-    mae: m2.hits.length ? m2.hits.reduce((a, b) => a + b, 0) / m2.hits.length : 0,
-    acc: ok / n,
-    accSong: okS / n,
-    nTrue: G.length,
-    nPred: P.length
-  };
-  r.total = 0.5 * r.f1_2 + 0.2 * r.f1_5 + 0.3 * r.acc - 0.03 * Math.max(0, sg - sp) - 0.01 * Math.max(0, sp - sg);
-  return r;
-}
 const TN = { song: '歌', talk: '講話', crowd: '觀眾', quiet: '安靜' };
 function gtKey() {
   return 'seg:gt:' + S.key;
@@ -8183,49 +8613,6 @@ $('#gtFromBlocks').onclick = () => {
   $('#gtText').dispatchEvent(new Event('input'));
   toast('已把目前段落填入正解，請修正後再評分');
 };
-/* a set list only says where each song starts (chapter times are rounded and sometimes sit on the MC before the song), so compare song starts at ±5 s and ±15 s, and nothing per second */
-function scoreStarts(pred, gt) {
-  const O = gt.filter(b => b.opt).map(b => b.s),
-    G = gt.filter(b => !b.opt).map(b => ({ t: b.s, from: '', to: 'song' })),
-    near = (t, A) => A.reduce((m, x) => Math.min(m, Math.abs(x - t)), 1e9);
-  const P = pred
-    .filter(b => b.type === 'song')
-    .map(b => ({ t: b.s, from: '', to: 'song' }))
-    .filter(
-      p =>
-        !(
-          near(p.t, O) <= 15 &&
-          near(p.t, O) <
-            near(
-              p.t,
-              G.map(g => g.t)
-            )
-        )
-    );
-  const a = matchCuts(G, P, 5),
-    b = matchCuts(G, P, 15),
-    f1 = m => cutF2(m, G, P),
-    sp = P.length,
-    sg = G.length;
-  const r = {
-    songOnly: true,
-    songsPred: sp,
-    songsTrue: sg,
-    f1_2: f1(a),
-    f1_5: f1(b),
-    hits: a.hits.length,
-    hits15: b.hits.length,
-    miss: b.miss,
-    extra: b.extra,
-    mae: a.hits.length ? a.hits.reduce((x, y) => x + y, 0) / a.hits.length : 0,
-    acc: null,
-    accSong: null,
-    nTrue: sg,
-    nPred: sp
-  };
-  r.total = 0.6 * r.f1_2 + 0.4 * r.f1_5 - 0.03 * Math.max(0, sg - sp) - 0.01 * Math.max(0, sp - sg);
-  return r;
-}
 function showScore() {
   const el = $('#scoreOut');
   if (!S.gt || !S.gt.length) {
@@ -8305,16 +8692,9 @@ async function retune(msg) {
   let P = await ensureP();
   if (P && S.FM) P = S.P = fuseP(S.FM);
   if (!P) return toast('沒有儲存的分析結果，請先分析一次');
-  commit(() => {
-    if (!S.cur || S.cur.fromP !== P) {
-      S.cur = buildCurvesP(P, S.dur);
-      S.cur.fromP = P;
-    }
-    const C = cfg(),
-      gen = decide(S.cur, C);
-    carry(S.blocks, gen);
-    S.blocks = gen;
-    if (!S.partsManual) S.parts = planParts(S.blocks, C);
+  docEdit(() => {
+    const C = cfg();
+    docGenerated(decide(useCurves(P), C), { parts: B => planParts(B, C) });
   }, msg);
   if (S.gt) showScore();
   renderPrm();
@@ -8361,10 +8741,7 @@ $('#tuAuto').onclick = async () => {
   if (!S.gt || !S.gt.length) return toast('請先貼上正解');
   const P = await ensureP();
   if (!P) return toast('沒有儲存的分析結果，請先分析一次');
-  if (!S.cur || S.cur.fromP !== P) {
-    S.cur = buildCurvesP(P, S.dur);
-    S.cur.fromP = P;
-  }
+  useCurves(P);
   const C = cfg(),
     old = { ...PRM },
     ev = q => {
@@ -8428,6 +8805,19 @@ $('#tuAuto').onclick = async () => {
     $('#tuAuto').disabled = false;
   }
 };
+// the analysis settings as the page has them now; the core asks for them through UI.cfg()
+function cfg() {
+  return {
+    model: $('#cMode').value === 'full' ? 'eat' : 'yam',
+    dev: $('#cDev').value,
+    hop: $('#cMode').value === 'full' ? 'full' : 'std',
+    fresh: $('#cFresh').checked,
+    songs: parseInt($('#cSongs').value) || 0,
+    tsp: PRM.tsp,
+    pmin: Math.max(1, +$('#cMin').value || 20),
+    pmax: Math.max(2, +$('#cMax').value || 30)
+  };
+}
 const CFG_IDS = ['cMode', 'cDev', 'cMin', 'cMax'];
 /* two modes: quick = YAMNet sampling + a loudness scan; full = EfficientAT over the whole file (retired options: docs/候選模型與參考.md) */
 function applyMode() {

@@ -49,7 +49,18 @@ const UI = {
   steps: (...a) => setSteps(...a),
   notice: (m, long) => toast(m, long),
   done: () => hideProg(),
-  update: () => renderAll()
+  update: () => renderAll(),
+  mode: () => showMode(),
+  // after a user edit: what was done, with an undo button
+  edited: m => toast(m, false, { label: '復原', fn: undo }),
+  save: () => save(),
+  // the settings as they are now
+  cfg: () => cfg(),
+  fps: () => +$('#xFps').value || +S.fps || 30,
+  // the transcription model is not here yet: get it (rejects when the user cancels)
+  model: () => modelCard(),
+  // lyric recognition of the selected song: a status line or the result
+  lyric: m => lyricStatus(m)
 };
 function esc(s) {
   return String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
