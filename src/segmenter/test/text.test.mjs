@@ -137,6 +137,6 @@ test('sound cues for viewers: only when asked, short, never over a spoken line',
 });
 test('WebVTT escapes markup in names', () => {
   show();
-  X.S.blocks[2].text = { s: 292, e: 302, lang: 'en', lines: [{ s: 292, e: 302, t: 'A <b> & C' }] };
+  X.S.blocks[2].text = { s: 292, e: 302, lang: 'en', lines: [{ s: 292, e: 296, t: 'A <b> & C' }] };
   assert.match(X.vttText(0, Infinity), /A &lt;b&gt; &amp; C/);
 });
