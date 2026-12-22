@@ -6,3 +6,5 @@
 /love-story-time-travel      /pages/love-story-time-travel 301
 /test.html                   /pages/log-architecture       301
 /test                        /pages/log-architecture       301
+# Source folders are not pages: send visitors to the repository.
+/src/* https://github.com/sinnoken/cf_page 302

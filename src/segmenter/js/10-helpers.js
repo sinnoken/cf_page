@@ -1,0 +1,88 @@
+/* ---------- helpers ---------- */
+const pad = n => String(n).padStart(2, '0');
+function fmt(t) {
+  t = Math.max(0, Math.round(t));
+  const h = Math.floor(t / 3600),
+    m = Math.floor((t % 3600) / 60),
+    s = t % 60;
+  return h ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
+}
+function parseT(s) {
+  const p = String(s).trim().split(':').map(Number);
+  if (p.some(isNaN)) return NaN;
+  return p.reduce((a, x) => a * 60 + x, 0);
+}
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+let toastT;
+function toast(m, long, act) {
+  const el = $('#toast');
+  el.innerHTML = '';
+  const sp = document.createElement('span');
+  sp.textContent = m;
+  el.appendChild(sp);
+  el.classList.toggle('act', !!act);
+  if (act) {
+    const b = document.createElement('button');
+    b.textContent = act.label;
+    b.onclick = () => {
+      el.classList.remove('on', 'act');
+      act.fn();
+    };
+    el.appendChild(b);
+  }
+  el.classList.add('on');
+  clearTimeout(toastT);
+  toastT = setTimeout(() => el.classList.remove('on', 'act'), act ? 6000 : long ? 7000 : 3200);
+}
+/* the core layers report through UI: the web app shows progress, steps and notices as its progress bar and toasts;
+   a native shell can print them instead (ADR-002) */
+const UI = {
+  started: () => ($('#resume').hidden = true),
+  // bar: a single progress bar instead of the step list (full analysis)
+  progress: (f, t, bar) => {
+    if (bar) {
+      $('#steps').hidden = true;
+      $('#progBarW').hidden = false;
+    }
+    setProg(f, t);
+  },
+  steps: (...a) => setSteps(...a),
+  notice: (m, long) => toast(m, long),
+  done: () => hideProg(),
+  update: () => renderAll()
+};
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+}
+function pct(a, q) {
+  const b = Float32Array.from(a).sort();
+  return b.length ? b[Math.min(b.length - 1, Math.floor(q * b.length))] : 0;
+}
+function setProg(f, txt) {
+  $('#prog').hidden = false;
+  $('#progBar').style.width = (clamp(f) * 100).toFixed(1) + '%';
+  if (txt) $('#progTxt').textContent = txt;
+}
+function hideProg() {
+  $('#prog').hidden = true;
+  $('#progBarW').hidden = false;
+  $('#steps').hidden = true;
+}
+function setSteps(k, f, txt) {
+  $('#prog').hidden = false;
+  $('#progBarW').hidden = true;
+  $('#steps').hidden = false;
+  [...$('#steps').children].forEach(
+    (el, j) => (el.firstChild.style.width = (j < k ? 100 : j === k ? clamp(f) * 100 : 0) + '%')
+  );
+  $('#progTxt').textContent = txt;
+}
+function loadScript(u) {
+  return new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = u;
+    s.onload = res;
+    s.onerror = () => rej(new Error('無法載入程式庫，請確認網路連線'));
+    document.head.appendChild(s);
+  });
+}

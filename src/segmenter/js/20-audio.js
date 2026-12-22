@@ -1,0 +1,498 @@
+/* ---------- audio sources ---------- */
+async function rb(f, p, n) {
+  return new Uint8Array(await f.slice(p, p + n).arrayBuffer());
+}
+function snapFps(f) {
+  const L = [23.976, 24, 25, 29.97, 30, 50, 59.94, 60];
+  let b = L[0];
+  for (const x of L) if (Math.abs(x - f) < Math.abs(b - f)) b = x;
+  return Math.abs(b - f) < 0.6 ? b : Math.round(f * 1000) / 1000;
+}
+/* fragmented MP4: build the sample table (offset, size, time) from every moof's traf/tfhd/tfdt/trun, with the trex defaults from moov */
+function boxes(u, a, b, cb) {
+  const dv = new DataView(u.buffer, u.byteOffset, u.byteLength);
+  while (a + 8 <= b) {
+    let sz = dv.getUint32(a);
+    const ty = String.fromCharCode(u[a + 4], u[a + 5], u[a + 6], u[a + 7]);
+    let h = 8;
+    if (sz === 1) {
+      sz = Number(dv.getBigUint64(a + 8));
+      h = 16;
+    } else if (sz === 0) sz = b - a;
+    if (sz < h || a + sz > b) break;
+    cb(ty, a + h, a + sz, dv);
+    a += sz;
+  }
+}
+function fragSamples(moovB, moofs, tid) {
+  const D = {};
+  const walk = (u, a, b) =>
+    boxes(u, a, b, (ty, s, e, dv) => {
+      if (ty === 'mvex') walk(u, s, e);
+      else if (ty === 'trex' && dv.getUint32(s + 4) === tid)
+        ((D.dur = dv.getUint32(s + 12)), (D.size = dv.getUint32(s + 16)));
+    });
+  walk(moovB, 0, moovB.length);
+  const sm = [];
+  let t = 0;
+  for (const [pos, u] of moofs)
+    boxes(u, 0, u.length, (ty, s, e) => {
+      if (ty !== 'moof') return;
+      boxes(u, s, e, (ty2, s2, e2) => {
+        if (ty2 !== 'traf') return;
+        let ok = false,
+          base = pos,
+          dd = D.dur || 1024,
+          ds = D.size || 0;
+        boxes(u, s2, e2, (t3, a, b, dv) => {
+          const fl = dv.getUint32(a) & 0xffffff;
+          if (t3 === 'tfhd') {
+            let p = a + 4;
+            ok = dv.getUint32(p) === tid;
+            p += 4;
+            if (fl & 1) {
+              base = Number(dv.getBigUint64(p));
+              p += 8;
+            }
+            if (fl & 2) p += 4;
+            if (fl & 8) {
+              dd = dv.getUint32(p);
+              p += 4;
+            }
+            if (fl & 16) {
+              ds = dv.getUint32(p);
+              p += 4;
+            }
+          } else if (t3 === 'tfdt' && ok)
+            t = dv.getUint8(a) === 1 ? Number(dv.getBigUint64(a + 4)) : dv.getUint32(a + 4);
+          else if (t3 === 'trun' && ok) {
+            const n = dv.getUint32(a + 4);
+            let p = a + 8,
+              off = base;
+            if (fl & 1) {
+              off = base + dv.getInt32(p);
+              p += 4;
+            }
+            if (fl & 4) p += 4;
+            for (let i = 0; i < n; i++) {
+              let du = dd,
+                sz = ds,
+                co = 0;
+              if (fl & 0x100) {
+                du = dv.getUint32(p);
+                p += 4;
+              }
+              if (fl & 0x200) {
+                sz = dv.getUint32(p);
+                p += 4;
+              }
+              if (fl & 0x400) p += 4;
+              if (fl & 0x800) {
+                co = dv.getInt32(p);
+                p += 4;
+              }
+              sm.push({ offset: off, size: sz, cts: t + co, duration: du });
+              off += sz;
+              t += du;
+            }
+          }
+        });
+      });
+    });
+  return sm;
+}
+async function openMP4(f) {
+  const h0 = await rb(f, 0, 12);
+  const t0 = String.fromCharCode(...h0.subarray(4, 8));
+  if (!['ftyp', 'moov', 'wide', 'free', 'mdat', 'skip'].includes(t0)) return null;
+  if (!window.MP4Box) await loadScript(MP4_URL);
+  const parts = [],
+    moofs = [];
+  let pos = 0,
+    moov = false,
+    moovB = null;
+  while (pos + 8 <= f.size) {
+    const h = await rb(f, pos, 16),
+      dv = new DataView(h.buffer, h.byteOffset, h.byteLength);
+    let size = dv.getUint32(0);
+    const type = String.fromCharCode(h[4], h[5], h[6], h[7]);
+    if (size === 1) size = Number(dv.getBigUint64(8));
+    else if (size === 0) size = f.size - pos;
+    if (size < 8 || !/^[\x20-\x7e]{4}$/.test(type)) break;
+    if (type === 'moof') moofs.push([pos, await rb(f, pos, size)]); // fragmented MP4 (YouTube/DASH downloads): the sample table is spread over the moof boxes
+    if (type === 'ftyp' || type === 'moov') {
+      const b = await rb(f, pos, size);
+      parts.push(b);
+      if (type === 'moov') {
+        moov = true;
+        moovB = b;
+      }
+    }
+    pos += size;
+  }
+  if (!moov) return null;
+  const tot = parts.reduce((a, p) => a + p.length, 0),
+    ab = new ArrayBuffer(tot),
+    u = new Uint8Array(ab);
+  let o = 0;
+  for (const p of parts) {
+    u.set(p, o);
+    o += p.length;
+  }
+  ab.fileStart = 0;
+  const mp = MP4Box.createFile();
+  let info = null;
+  mp.onReady = i => {
+    info = i;
+  };
+  mp.onError = () => {};
+  mp.appendBuffer(ab);
+  mp.flush();
+  if (!info) throw new Error('無法解析這個 MP4 的結構');
+  const at = info.audioTracks[0];
+  if (!at) throw new Error('這個檔案沒有音軌');
+  const trak = mp.getTrackById(at.id);
+  let sm = trak.samples;
+  if ((!sm || !sm.length) && moofs.length) sm = fragSamples(moovB, moofs, at.id);
+  if (!sm || !sm.length) throw new Error('無法解析這個 MP4 的取樣表');
+  const dsi = d => {
+    if (!d) return null;
+    if (d.tag === 5 && d.data) return d.data;
+    for (const x of d.descs || []) {
+      const r = dsi(x);
+      if (r) return r;
+    }
+    return null;
+  };
+  let desc = null;
+  for (const e of trak.mdia.minf.stbl.stsd.entries) {
+    try {
+      if (e.esds) desc = dsi(e.esds.esd);
+    } catch (_) {}
+  }
+  if (!('AudioDecoder' in window)) throw new Error('這個瀏覽器不支援 WebCodecs，請改用 Chrome 或 Edge');
+  const cfg = await pickCodec(at.codec || 'mp4a', desc, at.audio.sample_rate, at.audio.channel_count);
+  if (!cfg)
+    throw new Error(
+      `瀏覽器無法解碼這支影片的音訊（${at.codec}）。可以只把音軌轉成 AAC、影片不重新編碼，幾分鐘就好：ffmpeg -i 輸入.mp4 -c:v copy -c:a aac -b:a 192k 輸出.mp4`
+    );
+  const vt = info.videoTracks[0];
+  let runs = 0,
+    gap = 0,
+    end = -1;
+  for (const x of sm) {
+    if (x.offset !== end) {
+      runs++;
+      if (end >= 0) gap += Math.max(0, x.offset - end);
+    }
+    end = x.offset + x.size;
+  }
+  const layout = {
+    audioRunSec: +((sm[sm.length - 1].cts + 1024) / trak.mdia.mdhd.timescale / runs).toFixed(3),
+    gapKB: +(gap / Math.max(1, runs - 1) / 1024).toFixed(0),
+    runs
+  };
+  const ts = trak.mdia.mdhd.timescale,
+    last = sm[sm.length - 1],
+    dur = at.duration > 0 && !moofs.length ? at.duration / at.timescale : (last.cts + (last.duration || 1024)) / ts;
+  return {
+    kind: 'mp4',
+    file: f,
+    sm,
+    layout,
+    frag: moofs.length ? moofs.length : undefined,
+    st: { reads: 0, bytes: 0, ms: 0 },
+    ts,
+    cfg,
+    sr: cfg.sampleRate,
+    dur,
+    fps: vt && vt.duration ? vt.nb_samples / (vt.duration / vt.timescale) : null,
+    w: vt ? vt.track_width : null,
+    h: vt ? vt.track_height : null
+  };
+}
+/* try the codec string from the file, then likely equivalents (AAC profile from AudioSpecificConfig, HE-AAC core, MP3 in MP4) */
+async function pickCodec(codec, desc, sr, ch) {
+  const L = [codec],
+    c = codec.toLowerCase();
+  if (/^mp4a(\.40)?/.test(c) && !/^mp4a\.(6b|69|a5|a6)/.test(c)) {
+    if (desc && desc.length >= 2) {
+      let aot = desc[0] >> 3;
+      if (aot === 31) aot = 32 + (((desc[0] & 7) << 3) | (desc[1] >> 5));
+      if (aot) L.push('mp4a.40.' + aot);
+    }
+    L.push('mp4a.40.2', 'mp4a.40.5', 'mp4a.40.29');
+  }
+  if (/^mp4a\.(6b|69)/.test(c) || c === '.mp3' || c === 'mp3') L.push('mp3', 'mp4a.6b', 'mp4a.69');
+  if (c === 'opus') L.push('opus');
+  for (const x of [...new Set(L)])
+    for (const withDesc of desc ? [true, false] : [false]) {
+      const cfg = { codec: x, sampleRate: sr, numberOfChannels: ch };
+      if (withDesc) cfg.description = desc;
+      try {
+        if ((await AudioDecoder.isConfigSupported(cfg)).supported) return cfg;
+      } catch (_) {}
+    }
+  return null;
+}
+async function openDecoded(f) {
+  if (f.size > 1.6e9)
+    throw new Error('這個格式只支援 1.5 GB 以內的檔案。請先轉成 MP4，例如：ffmpeg -i 輸入檔 -c copy 輸出.mp4');
+  const ab = await f.arrayBuffer();
+  const ctx = new OfflineAudioContext(1, SR, SR);
+  let buf;
+  try {
+    buf = await ctx.decodeAudioData(ab);
+  } catch (e) {
+    throw new Error('瀏覽器無法解碼這個檔案的音訊，請先轉成 MP4');
+  }
+  const n = buf.length,
+    m = new Float32Array(n);
+  m.set(buf.getChannelData(0)); // first channel only
+  return { kind: 'pcm', pcm: m, dur: n / SR, fps: null };
+}
+class Rs {
+  constructor(sr) {
+    this.r = sr / SR;
+    this.h = this.r > 1.01 ? Math.floor(Math.round(this.r) / 2) : 0;
+    this.L = 2 * this.h + 1;
+    this.buf = new Float32Array(0);
+    this.p = this.h;
+  }
+  push(x) {
+    const b = new Float32Array(this.buf.length + x.length);
+    b.set(this.buf);
+    b.set(x, this.buf.length);
+    const h = this.h,
+      L = this.L,
+      r = this.r;
+    let p = this.p;
+    const n = Math.max(0, Math.floor((b.length - 1 - h - p) / r) + 1),
+      out = new Float32Array(n);
+    for (let k = 0; k < n; k++) {
+      const i = Math.floor(p);
+      let s = 0;
+      for (let j = i - h; j <= i + h; j++) s += b[j];
+      out[k] = s / L;
+      p += r;
+    }
+    const cut = Math.max(0, Math.floor(p) - h);
+    this.buf = b.slice(cut);
+    this.p = p - cut;
+    return out;
+  }
+}
+/* windowed-sinc resampler for the 32 kHz stream EfficientAT needs (the 16 kHz path keeps its box filter) */
+class Rs2 {
+  constructor(si, so) {
+    this.r = si / so;
+    this.so = so;
+    const fc = 0.5 * Math.min(1, 1 / this.r) * 0.94,
+      K = (this.K = Math.ceil(8 * Math.max(1, this.r))),
+      NP = (this.NP = 256);
+    this.tab = new Float32Array((NP + 1) * 2 * K);
+    for (let q = 0; q <= NP; q++) {
+      const fr = q / NP;
+      let sum = 0;
+      for (let j = 0; j < 2 * K; j++) {
+        const x = j - K + 1 - fr,
+          w = Math.abs(x) >= K ? 0 : 0.5 + 0.5 * Math.cos((Math.PI * x) / K),
+          v = (Math.abs(x) < 1e-9 ? 2 * fc : Math.sin(2 * Math.PI * fc * x) / (Math.PI * x)) * w;
+        this.tab[q * 2 * K + j] = v;
+        sum += v;
+      }
+      for (let j = 0; j < 2 * K; j++) this.tab[q * 2 * K + j] /= sum;
+    }
+    this.buf = new Float32Array(K - 1);
+    this.p = K - 1;
+  }
+  push(x) {
+    const b = new Float32Array(this.buf.length + x.length);
+    b.set(this.buf);
+    b.set(x, this.buf.length);
+    const K = this.K,
+      K2 = 2 * K,
+      NP = this.NP,
+      T = this.tab,
+      r = this.r;
+    let p = this.p;
+    const n = Math.max(0, Math.ceil((b.length - K - p) / r)),
+      out = new Float32Array(n);
+    for (let k = 0; k < n; k++) {
+      const i = Math.floor(p),
+        o = Math.round((p - i) * NP) * K2,
+        a = i - K + 1;
+      let s = 0;
+      for (let j = 0; j < K2; j++) s += b[a + j] * T[o + j];
+      out[k] = s;
+      p += r;
+    }
+    const cut = Math.max(0, Math.floor(p) - K + 1);
+    this.buf = b.slice(cut);
+    this.p = p - cut;
+    return out;
+  }
+}
+function lb(sm, x) {
+  let lo = 0,
+    hi = sm.length;
+  while (lo < hi) {
+    const m = (lo + hi) >> 1;
+    if (sm[m].cts < x) lo = m + 1;
+    else hi = m;
+  }
+  return lo;
+}
+function getDec(src) {
+  const p = src.pool || (src.pool = []);
+  let d = p.pop();
+  if (d && d.state === 'configured') return d;
+  const o = { h: null, err: null };
+  d = new AudioDecoder({
+    output: ad => {
+      if (o.h) o.h(ad);
+      else ad.close();
+    },
+    error: e => {
+      o.err = e;
+    }
+  });
+  d.o = o;
+  d.configure(src.cfg);
+  return d;
+}
+async function readMP4(src, t0, t1, onChunk, opt) {
+  const mg = src.layout && src.layout.audioRunSec < 0.1 ? 2e6 : 65536,
+    sm = src.sm,
+    ts = src.ts,
+    pre = opt && opt.pre != null ? opt.pre : 3;
+  let i = Math.max(0, lb(sm, t0 * ts) - pre);
+  const iEnd = Math.min(sm.length, lb(sm, t1 * ts) + 1);
+  const rs = new Rs(src.sr),
+    rs2 = opt && opt.sr2 ? (opt.sr2 === src.sr ? { so: src.sr, push: x => x } : new Rs2(src.sr, opt.sr2)) : null;
+  let tBase = null,
+    outN = 0,
+    outN2 = 0,
+    err = null,
+    pend = 0;
+  const q = [];
+  const dec = getDec(src);
+  dec.o.err = null;
+  let ok = false;
+  dec.o.h = ad => {
+    try {
+      const n = ad.numberOfFrames,
+        m = new Float32Array(n);
+      ad.copyTo(m, { planeIndex: 0, format: 'f32-planar' }); // first channel only
+      if (tBase === null) tBase = ad.timestamp / 1e6;
+      q.push([rs.push(m), rs2 ? rs2.push(m) : null]);
+    } finally {
+      ad.close();
+    }
+  };
+  try {
+    while (i < iEnd) {
+      abortSig.throwIfAborted();
+      const start = sm[i].offset;
+      let end = start + sm[i].size,
+        j = i + 1;
+      while (j < iEnd) {
+        const s = sm[j];
+        if (s.offset < end || s.offset - end > mg || s.offset + s.size - start > 12e6) break;
+        end = s.offset + s.size;
+        j++;
+      }
+      const tr = ms0(),
+        buf = await rb(src.file, start, end - start);
+      src.st.ms += ms0() - tr;
+      src.st.reads++;
+      src.st.bytes += end - start;
+      for (let k = i; k < j; k++) {
+        const s = sm[k];
+        dec.decode(
+          new EncodedAudioChunk({
+            type: 'key',
+            timestamp: Math.round((s.cts * 1e6) / ts),
+            data: buf.subarray(s.offset - start, s.offset - start + s.size)
+          })
+        );
+      }
+      pend += end - start;
+      if (pend < 6e5 && j < iEnd) {
+        i = j;
+        continue;
+      }
+      pend = 0;
+      await dec.flush();
+      if (dec.o.err) throw dec.o.err;
+      for (const [p, p2] of q.splice(0)) {
+        const t = tBase + outN / SR;
+        outN += p.length;
+        let t2 = 0;
+        if (p2) {
+          t2 = tBase + outN2 / rs2.so;
+          outN2 += p2.length;
+        }
+        if (p.length || (p2 && p2.length)) await onChunk(p, t, p2, t2);
+      }
+      i = j;
+    }
+    ok = true;
+  } finally {
+    dec.o.h = null;
+    if (ok && dec.state === 'configured' && src.pool.length < 12) src.pool.push(dec);
+    else
+      try {
+        dec.close();
+      } catch (_) {}
+  }
+}
+async function readPCM(src, t0, t1, onChunk, opt) {
+  if (src.kind === 'mp4') return readMP4(src, t0, t1, onChunk, opt);
+  const a = Math.max(0, Math.floor(t0 * SR)),
+    b = Math.min(src.pcm.length, Math.ceil(t1 * SR));
+  for (let p = a; p < b; p += SR * 30) {
+    abortSig.throwIfAborted();
+    await onChunk(src.pcm.subarray(p, Math.min(b, p + SR * 30)), p / SR);
+  }
+}
+async function getRange2(t0, t1, sr2) {
+  const n = Math.round((t1 - t0) * SR),
+    a = new Float32Array(n),
+    n2 = sr2 ? Math.round((t1 - t0) * sr2) : 0,
+    b = sr2 ? new Float32Array(n2) : null;
+  let got2 = false;
+  await readPCM(
+    S.src,
+    t0,
+    t1,
+    async (x, t, x2, t2) => {
+      const o = Math.round((t - t0) * SR);
+      for (let k = 0; k < x.length; k++) {
+        const d = o + k;
+        if (d >= 0 && d < n) a[d] = x[k];
+      }
+      if (b && x2) {
+        got2 = true;
+        const o2 = Math.round((t2 - t0) * sr2);
+        for (let k = 0; k < x2.length; k++) {
+          const d = o2 + k;
+          if (d >= 0 && d < n2) b[d] = x2[k];
+        }
+      }
+    },
+    { sr2 }
+  );
+  if (b && !got2)
+    for (let d = 0; d < n2; d++) {
+      const u = (d * SR) / sr2,
+        i = Math.floor(u),
+        f = u - i;
+      b[d] = (a[i] || 0) * (1 - f) + (a[i + 1] || 0) * f;
+    } // no 32 kHz stream (decoded files are kept at 16 kHz): upsample
+  return { a, b };
+}
+// mono 16 kHz audio of [t0, t1)
+async function getRange(t0, t1) {
+  return (await getRange2(t0, t1, 0)).a;
+}

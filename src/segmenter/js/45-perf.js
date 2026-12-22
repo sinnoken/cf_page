@@ -1,0 +1,88 @@
+/* ---------- performance log (local only; user copies it back to Claude) ---------- */
+const VER = '2026-12-16a';
+// the log survives version updates (the time estimates calibrate on it); PERF_FMT changes only when its shape changes
+const PERF_FMT = 1;
+const PERF = (() => {
+  try {
+    const o = JSON.parse(localStorage.getItem('seg:perf') || 'null');
+    if (o && o.fmt === PERF_FMT) return ((o.v = VER), o);
+  } catch (_) {}
+  return { fmt: PERF_FMT, v: VER, runs: [], lyr: [], loads: [], errors: [], env: {} };
+})();
+function perfSave() {
+  for (const k of ['runs', 'lyr', 'loads']) if (PERF[k].length > 15) PERF[k] = PERF[k].slice(-15);
+  if (PERF.errors.length > 30) PERF.errors = PERF.errors.slice(-30);
+  try {
+    localStorage.setItem('seg:perf', JSON.stringify(PERF));
+  } catch (_) {}
+  if (window.renderPerf) renderPerf();
+}
+function perr(m) {
+  PERF.errors.push(new Date().toLocaleString() + ' ' + String(m).slice(0, 300));
+  perfSave();
+}
+addEventListener('error', e => perr('error: ' + (e.message || e.type)));
+addEventListener('unhandledrejection', e => perr('rejection: ' + (e.reason?.message || e.reason)));
+(async () => {
+  const E = PERF.env;
+  E.ua = navigator.userAgent;
+  E.cores = navigator.hardwareConcurrency;
+  E.memGB = navigator.deviceMemory || null;
+  E.isolated = self.crossOriginIsolated;
+  E.webgpu = !!navigator.gpu;
+  E.page = location.protocol;
+  if (navigator.gpu) {
+    try {
+      const ad = await navigator.gpu.requestAdapter();
+      if (ad) {
+        const i = ad.info || {};
+        E.gpu = { vendor: i.vendor, arch: i.architecture, desc: i.description, f16: ad.features.has('shader-f16') };
+      } else E.gpu = 'no adapter';
+    } catch (e) {
+      E.gpu = 'error ' + e.message;
+    }
+  }
+  perfSave();
+})();
+const ms0 = () => performance.now();
+async function tryDevices(dev, fn, what, list) {
+  const L = (
+    list || [
+      ['webgpu', 'fp16'],
+      ['webgpu', 'fp32'],
+      ['wasm', 'q8']
+    ]
+  ).filter(([d]) => d !== 'webgpu' || (dev === 'webgpu' && navigator.gpu));
+  let err;
+  for (const [d, t] of L) {
+    const t0 = ms0();
+    try {
+      const r = await fn(d, t);
+      PERF.loads.push({
+        what,
+        dev: d,
+        dtype: t,
+        ok: true,
+        sec: +((ms0() - t0) / 1000).toFixed(1),
+        at: new Date().toLocaleString()
+      });
+      PERF.last = { dev: d, dtype: t };
+      perfSave();
+      if (dev === 'webgpu' && d !== 'webgpu') UI.notice('這台電腦的 GPU 無法使用，改用 CPU（會慢很多）', true);
+      return r;
+    } catch (e) {
+      err = e;
+      console.warn('model load failed', d, t, e);
+      PERF.loads.push({
+        what,
+        dev: d,
+        dtype: t,
+        ok: false,
+        sec: +((ms0() - t0) / 1000).toFixed(1),
+        err: String(e.message || e).slice(0, 200)
+      });
+      perfSave();
+    }
+  }
+  throw err;
+}
