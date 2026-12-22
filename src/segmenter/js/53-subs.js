@@ -148,6 +148,13 @@ function subCharTimes(l, c, L) {
       cur = k + t.length;
     }
   }
+  // punctuation has no sound: it takes the end of the character before it (an opening bracket, the start of the one
+  // after), so a pause that follows is not counted as speech
+  if (Array.isArray(l.w)) {
+    const p = ch => /[\p{P}\p{S}\s]/u.test(ch);
+    for (let i = 1; i < n; i++) if (st[i] == null && en[i - 1] != null && p(c[i]) && !SUB_OPEN.test(c[i])) st[i] = en[i] = en[i - 1];
+    for (let i = n - 2; i >= 0; i--) if (st[i] == null && st[i + 1] != null && SUB_OPEN.test(c[i])) st[i] = en[i] = st[i + 1];
+  }
   // fill runs without timing proportionally between the neighbouring known times (or the sentence ends)
   for (let i = 0; i < n;) {
     if (st[i] != null) {
@@ -209,7 +216,7 @@ function subLayout(c, a, b, cuts, L, o) {
   return best ? [S(a, best.k), S(best.k, b)] : null;
 }
 function subCues(lines, lang, opts, models) {
-  const o = Object.assign({ fps: 30, maxLines: 2, minDur: 5 / 6, maxDur: 7, chainGap: 0.5, gapFrames: 2 }, opts || {});
+  const o = Object.assign({ fps: 30, maxLines: 2, minDur: 5 / 6, maxDur: 7, chainGap: 0.5, gapFrames: 2, pause: 0.5 }, opts || {});
   const gap = o.gapFrames / o.fps,
     r3 = x => Math.round(x * 1000) / 1000,
     all = [];
@@ -264,7 +271,9 @@ function subCues(lines, lang, opts, models) {
         // the line in use is full-ish and the text so far ends a clause: end the cue here
         const lastW = cur ? subWidth(cur.lines[cur.lines.length - 1], L) : 0,
           fullish = lastW >= 0.7 * lo.maxChars && SUB_CLAUSE.test(c.slice(a, p0).join('')),
-          cand = fullish ? null : mk(a, p1);
+          // with word timing, a pause of half a second or more also ends it
+          pause = Array.isArray(l.w) && st[p0] - en[p0 - 1] >= o.pause,
+          cand = fullish || pause ? null : mk(a, p1);
         if (!cand || cand.e - cand.s > lo.maxDur) {
           cues.push(cur);
           a = p0;

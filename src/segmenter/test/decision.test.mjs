@@ -43,8 +43,9 @@ test('set list: markdown links, commas in titles, SE lines are optional', () => 
   assert.equal(g[1].name, 'Alpha, live / B');
   assert.equal(g[2].e, 1000);
 });
-test('set list: a title that starts with a type word keeps it', { todo: 'parseGT reads the first word as the type (song, talk, …)' }, () => {
+test('set list: a title that starts with a type word keeps it; labels still work', () => {
   X.S.dur = 1000;
-  const g = X.parseGT('0:10 Talk to me\n5:00 Song for you');
-  assert.deepEqual(Array.from(g, b => [b.type, b.name]), [['song', 'Talk to me'], ['song', 'Song for you']]);
+  const types = t => Array.from(X.parseGT(t), b => [b.type, b.name]);
+  assert.deepEqual(types('0:10 Talk to me\n1:00 Song for you\n2:00 Quiet Night'), [['song', 'Talk to me'], ['song', 'Song for you'], ['song', 'Quiet Night']]);
+  assert.deepEqual(types('0:00 歌 甲\n1:00 MC 打招呼\n2:00 song\n3:00 talk\n4:00 Song\n5:00 講話'), [['song', '甲'], ['talk', '打招呼'], ['song', ''], ['talk', ''], ['song', ''], ['talk', '']]);
 });

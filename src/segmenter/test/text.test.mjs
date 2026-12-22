@@ -40,13 +40,13 @@ test('timing: minimum 5/6 s, at most 7 s, short gaps become 2 frames, never over
   assert.ok(cues([{ s: 0, e: 20, t: MC }], 'zh').every(q => q.e - q.s <= 7.001));
 });
 test('word timing (l.w) is used when present; the ▲ flag is carried', () => {
-  const w = [{ s: 0, e: 1, t: '非常感謝大家' }, { s: 1.5, e: 4, t: '今天來到Molly的聖誕季' }, { s: 7, e: 8.5, t: '我們來祝她生日快樂' }, { s: 9, e: 9.6, t: '好嗎' }],
+  const w = [{ s: 0, e: 1, t: '非常感謝大家' }, { s: 1.2, e: 4, t: '今天來到Molly的聖誕季' }, { s: 7, e: 8.5, t: '我們來祝她生日快樂' }, { s: 8.7, e: 9.3, t: '好嗎' }],
     c = cues([{ s: 0, e: 10, t: MC, flag: 1, w }], 'zh');
   assert.equal(c.at(-1).s, 7);
+  assert.equal(c.find(q => /聖誕季/.test(q.text)).e, 4);
   assert.ok(c.every(q => q.flag === 1));
 });
-// known gap, only matters once a forced aligner supplies l.w: punctuation has no time of its own and takes the whole pause
-test('a cue ends when the speech ends, not after the pause that follows', { todo: 'subCharTimes: give punctuation the time of the character before it' }, () => {
+test('a cue ends when the speech ends, not after the pause that follows', () => {
   const c = cues([{ s: 0, e: 10, t: '大家晚安，謝謝大家今天來到這個地方。', w: [{ s: 0, e: 1, t: '大家晚安' }, { s: 6, e: 9, t: '謝謝大家今天來到這個地方' }] }], 'zh', { maxLines: 1 });
   assert.ok(c[0].e <= 1.5, `first cue ends at ${c[0].e}`);
 });
