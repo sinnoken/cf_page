@@ -66,13 +66,14 @@ let capSig = '',
   capUrl = null;
 function capsUpdate() {
   const L = allLines(),
-    sig = UI.fps() + ':' + L.length + ':' + L.reduce((s, l) => s + l.t.length + l.s, 0);
+    snd = UI.soundCues() ? S.blocks.map(b => [b.type[0], b.s, b.e, b.name].join()).join(';') : '',
+    sig = UI.fps() + ':' + L.length + ':' + L.reduce((s, l) => s + l.t.length + l.s, 0) + ':' + snd;
   if (sig === capSig) return;
   capSig = sig;
   vid.querySelectorAll('track').forEach(t => t.remove());
   if (capUrl) URL.revokeObjectURL(capUrl);
   capUrl = null;
-  if (!L.length) return;
+  if (!L.length && !snd) return;
   capUrl = URL.createObjectURL(new Blob([vttText(0, Infinity)], { type: 'text/vtt' }));
   const tr = document.createElement('track');
   Object.assign(tr, { kind: 'subtitles', label: 'MC 文字', srclang: 'und', src: capUrl, default: true });

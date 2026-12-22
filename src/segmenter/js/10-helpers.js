@@ -57,6 +57,8 @@ const UI = {
   // the settings as they are now
   cfg: () => cfg(),
   fps: () => +$('#xFps').value || +S.fps || 30,
+  // viewers' subtitles also name songs and applause
+  soundCues: () => $('#xSound').checked,
   // the transcription model is not here yet: get it (rejects when the user cancels)
   model: () => modelCard(),
   // lyric recognition of the selected song: a status line or the result

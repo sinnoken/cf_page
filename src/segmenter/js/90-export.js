@@ -214,7 +214,7 @@ function renderExp() {
   // only the fields and the note that matter for the chosen format
   // srt/vtt keep the frame rate (2-frame gaps between subtitles) but not the timecode options
   $$('[data-pane=exp] .xtc').forEach(
-    l => (l.hidden = ['yt', 'txt'].includes(f) || (['srt', 'vtt'].includes(f) && !l.contains($('#xFps'))))
+    l => (l.hidden = ['yt', 'txt'].includes(f) || (['srt', 'vtt'].includes(f) && !l.contains($('#xFps'))) || f === 'seg')
   );
   $('#xNote').textContent =
     {
@@ -225,9 +225,11 @@ function renderExp() {
       csv: 'Premiere Pro 不能直接匯入標記，可用這份表格對照。',
       txt: '照演出順序排，每段 MC 標時間，歌曲位置插入歌名（填了歌單才有）。適合拿去摘要或翻譯。',
       srt: '只有 MC 的字幕，時間對齊原影片（不受範圍起點影響）。照 Netflix 字幕規則排版：每行中文 16、日文 13、英文 42 字以內，最多兩行，用上面的影格率補齊字幕間隔。可上傳到 YouTube。',
-      vtt: '只有 MC 的字幕，時間對齊原影片（不受範圍起點影響）。排版規則同 SRT，也是影片上顯示的字幕。'
+      vtt: '只有 MC 的字幕，時間對齊原影片（不受範圍起點影響）。排版規則同 SRT，也是影片上顯示的字幕。',
+      seg: '給剪輯用：每段音樂、講話、觀眾、安靜各一條，從頭顯示到尾，頭尾就是剪接點。Resolve：匯入後拖到另一條字幕軌，對齊時間軸開頭；剪完把這條軌刪掉。時間對齊原影片，所以請先放字幕再剪。'
     }[f] || '';
-  $$('[data-pane=exp] .xtk').forEach(l => (l.hidden = ['txt', 'srt', 'vtt'].includes(f)));
+  $$('[data-pane=exp] .xtk').forEach(l => (l.hidden = ['txt', 'srt', 'vtt', 'seg'].includes(f)));
+  $$('[data-pane=exp] .xsn').forEach(l => (l.hidden = !['srt', 'vtt'].includes(f)));
   const base =
     (S.file?.name || S.projFile?.name || 'concert').replace(/\.[^.]+$/, '') +
     (sc.length > 1 && +sel.value ? `_part${sel.value}` : '');
@@ -258,6 +260,10 @@ function renderExp() {
     ext = f;
     mime = f === 'vtt' ? 'text/vtt' : 'application/x-subrip';
     if (!allLines(s.a, s.b).length) w.push('還沒有 MC 文字：先按上面的「轉錄」');
+  } else if (f === 'seg') {
+    t = segSrt(s.a, s.b);
+    ext = 'srt';
+    mime = 'application/x-subrip';
   } else {
     t = JSON.stringify(project());
     ext = 'json';
@@ -268,11 +274,13 @@ function renderExp() {
   $('#xWarn').textContent = w.join('；');
   expCache = {
     text: t,
-    name: `${base}${f === 'yt' ? '_chapters' : ['txt', 'srt', 'vtt'].includes(f) ? '_mc' : ''}.${ext}`,
+    name: `${base}${f === 'yt' ? '_chapters' : ['txt', 'srt', 'vtt'].includes(f) ? '_mc' : f === 'seg' ? '_segments' : ''}.${ext}`,
     mime
   };
 }
 ['xScope', 'xFmt', 'xFps', 'xDf', 'xTalk', 'x1h'].forEach(id => $('#' + id).addEventListener('change', renderExp));
+// these also change the subtitles on the video
+['xFps', 'xSound'].forEach(id => $('#' + id).addEventListener('change', () => (renderExp(), capsUpdate())));
 $('#xCopy').onclick = async () => {
   try {
     await navigator.clipboard.writeText(expCache.text);

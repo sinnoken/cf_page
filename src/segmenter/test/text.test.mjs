@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { app, SRC } from './load.mjs';
-const X = app(['S', 'subCues', 'subWidth', 'subPhrases', 'subSetModels', 'subLang', 'toLines', 'toTrad', 'srtText', 'txtText', 'qwRepeats', 'qwPower', 'qwMelTables', 'qwArgmax', 'f2h']),
+const X = app(['S', 'UI', 'segSrt', 'vttText', 'subCues', 'subWidth', 'subPhrases', 'subSetModels', 'subLang', 'toLines', 'toTrad', 'srtText', 'txtText', 'qwRepeats', 'qwPower', 'qwMelTables', 'qwArgmax', 'f2h']),
   model = k => JSON.parse(fs.readFileSync(path.join(SRC, `vendor/budoux-${k}.json`), 'utf8')),
   plain = v => JSON.parse(JSON.stringify(v));
 X.subSetModels({ ja: model('ja'), zht: model('zht') });
@@ -102,4 +102,41 @@ test('largest logit: half floats and floats, negatives, infinities, NaN', () => 
   assert.equal(X.qwArgmax(Uint16Array.from([-3, -0.5, -1].map(v => X.f2h(v)))), 1);
   assert.equal(X.qwArgmax(Uint16Array.of(0x7e00, 0x3c00, 0xfc00)), 1); // NaN never wins
   assert.equal(X.qwArgmax(h.subarray(4)), 0); // a view into a larger buffer
+});
+const show = () => {
+  X.S.dur = 600;
+  X.S.blocks = [
+    { id: 1, type: 'quiet', s: 0, e: 12, name: '' },
+    { id: 2, type: 'song', s: 12, e: 292, name: 'Opening' },
+    { id: 3, type: 'talk', s: 292, e: 302, name: '', text: { s: 292, e: 302, lang: 'zh', lines: [{ s: 292, e: 302.5, t: MC }] } },
+    { id: 4, type: 'song', s: 302, e: 500, name: '' },
+    { id: 5, type: 'crowd', s: 500, e: 520, name: '' },
+    { id: 6, type: 'crowd', s: 520, e: 520.5, name: '' }
+  ];
+};
+test('segment track: every segment over its whole length, labelled', () => {
+  show();
+  const c = X.segSrt().trim().split('\n\n').map(x => x.split('\n'));
+  assert.deepEqual(c.map(x => x[2]), ['［安靜］12 秒', '［音樂］第 1 首 Opening', '［講話］', '［音樂］第 2 首', '［觀眾］', '［觀眾］']);
+  assert.equal(c[1][1], '00:00:12,000 --> 00:04:52,000');
+  assert.equal(X.segSrt(12, 292).trim().split('\n\n').length, 1);
+});
+test('sound cues for viewers: only when asked, short, never over a spoken line', () => {
+  show();
+  const plainSrt = X.srtText(0, Infinity);
+  assert.doesNotMatch(plainSrt, /♪|掌聲/);
+  const keep = X.UI.soundCues;
+  X.UI.soundCues = () => true;
+  const parse = s => s.trim().split('\n\n').map(x => { const l = x.split('\n'), t = l[1].split(' --> ').map(v => v.split(/[:,]/).reduce((a, n, i) => (i < 3 ? a * 60 + +n : a + n / 1000), 0)); return { s: t[0], e: t[1], text: l.slice(2).join('') }; }),
+    c = parse(X.srtText(0, Infinity));
+  X.UI.soundCues = keep;
+  assert.deepEqual(c.filter(q => /♪|掌聲/.test(q.text)).map(q => q.text), ['♪ Opening ♪', '♪ 音樂 ♪', '［掌聲］']);
+  assert.equal(c[0].s, 12);
+  assert.ok(c.filter(q => /♪/.test(q.text)).every(q => q.e - q.s <= 4.001));
+  for (let i = 1; i < c.length; i++) assert.ok(c[i].s >= c[i - 1].e, `cue ${i} overlaps`);
+});
+test('WebVTT escapes markup in names', () => {
+  show();
+  X.S.blocks[2].text = { s: 292, e: 302, lang: 'en', lines: [{ s: 292, e: 302, t: 'A <b> & C' }] };
+  assert.match(X.vttText(0, Infinity), /A &lt;b&gt; &amp; C/);
 });

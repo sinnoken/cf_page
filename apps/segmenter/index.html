@@ -1145,8 +1145,8 @@ body.app .work > .prog {
         <section class="mcbox" aria-labelledby="mcH"><h4 id="mcH">MC 文字</h4><p class="sm" id="mcInfo"></p>
           <div class="row"><button id="mcGo">轉錄全部</button><button class="ghost" id="mcCancel" hidden>取消</button><label class="sm">語言 <select id="mcLang"><option value="auto">自動偵測</option><option value="zh">中文（轉台灣繁體）</option><option value="ja">日文</option><option value="en">英文</option><option value="ko">韓文</option><option value="yue">粵語（轉香港繁體）</option></select></label><span class="sm mute" id="mcRun"></span></div>
           <p class="note">用 Qwen3-ASR-0.6B 在你的 GPU 上轉錄判成講話的段落，第一次使用要載入模型（約 0.9 GB）。轉錄時可以照常檢查接點。</p></section>
-        <div class="row"><label class="sm">範圍 <select id="xScope"></select></label><label class="sm">格式 <select id="xFmt"><option value="yt">YouTube 章節</option><option value="edl">EDL（DaVinci Resolve 標記）</option><option value="fcp">FCPXML（Final Cut Pro，實驗性）</option><option value="rsv">Resolve 標記（貼到腳本）</option><option value="csv">CSV 表格</option><option value="txt">MC 逐字稿（TXT）</option><option value="srt">MC 字幕（SRT）</option><option value="vtt">MC 字幕（WebVTT）</option><option value="json">專案檔（JSON）</option></select></label></div>
-        <div class="row sm" style="margin:8px 0"><label class="xtk"><input type="checkbox" id="xTalk" checked>列出講話</label><label class="xtc">影格率 <select id="xFps"><option>23.976</option><option>24</option><option>25</option><option>29.97</option><option>30</option><option>50</option><option>59.94</option><option>60</option></select></label><label class="xtc"><input type="checkbox" id="xDf">Drop-frame</label><label class="xtc"><input type="checkbox" id="x1h" checked>時間碼從 01:00:00:00 起</label></div>
+        <div class="row"><label class="sm">範圍 <select id="xScope"></select></label><label class="sm">格式 <select id="xFmt"><option value="yt">YouTube 章節</option><option value="edl">EDL（DaVinci Resolve 標記）</option><option value="fcp">FCPXML（Final Cut Pro，實驗性）</option><option value="rsv">Resolve 標記（貼到腳本）</option><option value="csv">CSV 表格</option><option value="txt">MC 逐字稿（TXT）</option><option value="srt">MC 字幕（SRT）</option><option value="vtt">MC 字幕（WebVTT）</option><option value="seg">分段標示（SRT，剪輯用）</option><option value="json">專案檔（JSON）</option></select></label></div>
+        <div class="row sm" style="margin:8px 0"><label class="xtk"><input type="checkbox" id="xTalk" checked>列出講話</label><label class="xsn" hidden><input type="checkbox" id="xSound">標出歌曲和掌聲</label><label class="xtc">影格率 <select id="xFps"><option>23.976</option><option>24</option><option>25</option><option>29.97</option><option>30</option><option>50</option><option>59.94</option><option>60</option></select></label><label class="xtc"><input type="checkbox" id="xDf">Drop-frame</label><label class="xtc"><input type="checkbox" id="x1h" checked>時間碼從 01:00:00:00 起</label></div>
         <textarea id="xOut" readonly spellcheck="false"></textarea>
         <div class="row" style="margin-top:8px"><button id="xCopy">複製</button><button class="ghost" id="xDl">下載檔案</button><span id="xWarn" class="warn sm"></span></div>
         <p class="note" id="xNote"></p>
@@ -1700,6 +1700,8 @@ const UI = {
   // the settings as they are now
   cfg: () => cfg(),
   fps: () => +$('#xFps').value || +S.fps || 30,
+  // viewers' subtitles also name songs and applause
+  soundCues: () => $('#xSound').checked,
   // the transcription model is not here yet: get it (rejects when the user cancels)
   model: () => modelCard(),
   // lyric recognition of the selected song: a status line or the result
@@ -2613,7 +2615,7 @@ class Feat {
   }
 }
 /* ---------- performance log (local only; user copies it back to Claude) ---------- */
-const VER = '2026-12-22c';
+const VER = '2026-12-22d';
 // the log survives version updates (the time estimates calibrate on it); PERF_FMT changes only when its shape changes
 const PERF_FMT = 1;
 const PERF = (() => {
@@ -4586,18 +4588,54 @@ function allCues(a = 0, z = Infinity) {
       if (L.length)
         for (const c of subCues(L, b.text.lang || 'auto', { fps })) if (c.s >= a - 0.5 && c.s < z) o.push(c);
     }
+  o.sort((x, y) => x.s - y.s);
+  return UI.soundCues() ? withSounds(o, a, z, fps) : o;
+}
+/* for viewers: 4 s of ♪ title ♪ where a song starts and ［掌聲］ where the audience does, never over a spoken line */
+function withSounds(talk, a, z, fps) {
+  const gap = 2 / fps,
+    o = [...talk];
+  for (const b of S.blocks) {
+    if ((b.type !== 'song' && b.type !== 'crowd') || b.e <= a || b.s >= z) continue;
+    const before = talk.filter(c => c.s < b.s + 0.01 && c.e > b.s - gap).at(-1),
+      s = before ? before.e + gap : b.s,
+      next = talk.find(c => c.s >= s),
+      e = Math.min(s + 4, b.e, next ? next.s - gap : Infinity);
+    if (e - s < 5 / 6) continue; // too short to read
+    const t = b.type === 'crowd' ? '［掌聲］' : `♪ ${b.name || '音樂'} ♪`;
+    o.push(...subCues([{ s, e, t }], 'auto', { fps }));
+  }
   return o.sort((x, y) => x.s - y.s);
+}
+/* for editing: every segment as one subtitle over its whole length, so its ends are the places to cut */
+function segSrt(a = 0, z = Infinity) {
+  let k = 0;
+  const o = [];
+  for (const b of S.blocks) {
+    if (b.type === 'song') k++;
+    if (b.e <= a || b.s >= z) continue;
+    const n = b.name ? ' ' + b.name : '',
+      t = {
+        song: `［音樂］第 ${k} 首${n}`,
+        talk: `［講話］${b.name}`,
+        crowd: `［觀眾］${b.name}`,
+        quiet: `［安靜］${Math.round(b.e - b.s)} 秒${n}`
+      }[b.type];
+    o.push({ s: b.s, e: b.e, text: t });
+  }
+  return srtOf(o);
 }
 function vttText(a, z) {
   return (
     'WEBVTT\n\n' +
     allCues(a, z)
-      .map(c => `${vttTime(c.s)} --> ${vttTime(c.e)}\n${c.text}\n`)
+      .map(c => `${vttTime(c.s)} --> ${vttTime(c.e)}\n${c.text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}\n`)
       .join('\n')
   );
 }
-function srtText(a, z) {
-  return allCues(a, z)
+const srtText = (a, z) => srtOf(allCues(a, z));
+function srtOf(cues) {
+  return cues
     .map((c, i) => `${i + 1}\n${vttTime(c.s).replace('.', ',')} --> ${vttTime(c.e).replace('.', ',')}\n${c.text}\n`)
     .join('\n');
 }
@@ -7760,13 +7798,14 @@ let capSig = '',
   capUrl = null;
 function capsUpdate() {
   const L = allLines(),
-    sig = UI.fps() + ':' + L.length + ':' + L.reduce((s, l) => s + l.t.length + l.s, 0);
+    snd = UI.soundCues() ? S.blocks.map(b => [b.type[0], b.s, b.e, b.name].join()).join(';') : '',
+    sig = UI.fps() + ':' + L.length + ':' + L.reduce((s, l) => s + l.t.length + l.s, 0) + ':' + snd;
   if (sig === capSig) return;
   capSig = sig;
   vid.querySelectorAll('track').forEach(t => t.remove());
   if (capUrl) URL.revokeObjectURL(capUrl);
   capUrl = null;
-  if (!L.length) return;
+  if (!L.length && !snd) return;
   capUrl = URL.createObjectURL(new Blob([vttText(0, Infinity)], { type: 'text/vtt' }));
   const tr = document.createElement('track');
   Object.assign(tr, { kind: 'subtitles', label: 'MC 文字', srclang: 'und', src: capUrl, default: true });
@@ -8101,7 +8140,7 @@ function renderExp() {
   // only the fields and the note that matter for the chosen format
   // srt/vtt keep the frame rate (2-frame gaps between subtitles) but not the timecode options
   $$('[data-pane=exp] .xtc').forEach(
-    l => (l.hidden = ['yt', 'txt'].includes(f) || (['srt', 'vtt'].includes(f) && !l.contains($('#xFps'))))
+    l => (l.hidden = ['yt', 'txt'].includes(f) || (['srt', 'vtt'].includes(f) && !l.contains($('#xFps'))) || f === 'seg')
   );
   $('#xNote').textContent =
     {
@@ -8112,9 +8151,11 @@ function renderExp() {
       csv: 'Premiere Pro 不能直接匯入標記，可用這份表格對照。',
       txt: '照演出順序排，每段 MC 標時間，歌曲位置插入歌名（填了歌單才有）。適合拿去摘要或翻譯。',
       srt: '只有 MC 的字幕，時間對齊原影片（不受範圍起點影響）。照 Netflix 字幕規則排版：每行中文 16、日文 13、英文 42 字以內，最多兩行，用上面的影格率補齊字幕間隔。可上傳到 YouTube。',
-      vtt: '只有 MC 的字幕，時間對齊原影片（不受範圍起點影響）。排版規則同 SRT，也是影片上顯示的字幕。'
+      vtt: '只有 MC 的字幕，時間對齊原影片（不受範圍起點影響）。排版規則同 SRT，也是影片上顯示的字幕。',
+      seg: '給剪輯用：每段音樂、講話、觀眾、安靜各一條，從頭顯示到尾，頭尾就是剪接點。Resolve：匯入後拖到另一條字幕軌，對齊時間軸開頭；剪完把這條軌刪掉。時間對齊原影片，所以請先放字幕再剪。'
     }[f] || '';
-  $$('[data-pane=exp] .xtk').forEach(l => (l.hidden = ['txt', 'srt', 'vtt'].includes(f)));
+  $$('[data-pane=exp] .xtk').forEach(l => (l.hidden = ['txt', 'srt', 'vtt', 'seg'].includes(f)));
+  $$('[data-pane=exp] .xsn').forEach(l => (l.hidden = !['srt', 'vtt'].includes(f)));
   const base =
     (S.file?.name || S.projFile?.name || 'concert').replace(/\.[^.]+$/, '') +
     (sc.length > 1 && +sel.value ? `_part${sel.value}` : '');
@@ -8145,6 +8186,10 @@ function renderExp() {
     ext = f;
     mime = f === 'vtt' ? 'text/vtt' : 'application/x-subrip';
     if (!allLines(s.a, s.b).length) w.push('還沒有 MC 文字：先按上面的「轉錄」');
+  } else if (f === 'seg') {
+    t = segSrt(s.a, s.b);
+    ext = 'srt';
+    mime = 'application/x-subrip';
   } else {
     t = JSON.stringify(project());
     ext = 'json';
@@ -8155,11 +8200,13 @@ function renderExp() {
   $('#xWarn').textContent = w.join('；');
   expCache = {
     text: t,
-    name: `${base}${f === 'yt' ? '_chapters' : ['txt', 'srt', 'vtt'].includes(f) ? '_mc' : ''}.${ext}`,
+    name: `${base}${f === 'yt' ? '_chapters' : ['txt', 'srt', 'vtt'].includes(f) ? '_mc' : f === 'seg' ? '_segments' : ''}.${ext}`,
     mime
   };
 }
 ['xScope', 'xFmt', 'xFps', 'xDf', 'xTalk', 'x1h'].forEach(id => $('#' + id).addEventListener('change', renderExp));
+// these also change the subtitles on the video
+['xFps', 'xSound'].forEach(id => $('#' + id).addEventListener('change', () => (renderExp(), capsUpdate())));
 $('#xCopy').onclick = async () => {
   try {
     await navigator.clipboard.writeText(expCache.text);

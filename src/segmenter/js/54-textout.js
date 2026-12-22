@@ -23,18 +23,54 @@ function allCues(a = 0, z = Infinity) {
       if (L.length)
         for (const c of subCues(L, b.text.lang || 'auto', { fps })) if (c.s >= a - 0.5 && c.s < z) o.push(c);
     }
+  o.sort((x, y) => x.s - y.s);
+  return UI.soundCues() ? withSounds(o, a, z, fps) : o;
+}
+/* for viewers: 4 s of ♪ title ♪ where a song starts and ［掌聲］ where the audience does, never over a spoken line */
+function withSounds(talk, a, z, fps) {
+  const gap = 2 / fps,
+    o = [...talk];
+  for (const b of S.blocks) {
+    if ((b.type !== 'song' && b.type !== 'crowd') || b.e <= a || b.s >= z) continue;
+    const before = talk.filter(c => c.s < b.s + 0.01 && c.e > b.s - gap).at(-1),
+      s = before ? before.e + gap : b.s,
+      next = talk.find(c => c.s >= s),
+      e = Math.min(s + 4, b.e, next ? next.s - gap : Infinity);
+    if (e - s < 5 / 6) continue; // too short to read
+    const t = b.type === 'crowd' ? '［掌聲］' : `♪ ${b.name || '音樂'} ♪`;
+    o.push(...subCues([{ s, e, t }], 'auto', { fps }));
+  }
   return o.sort((x, y) => x.s - y.s);
+}
+/* for editing: every segment as one subtitle over its whole length, so its ends are the places to cut */
+function segSrt(a = 0, z = Infinity) {
+  let k = 0;
+  const o = [];
+  for (const b of S.blocks) {
+    if (b.type === 'song') k++;
+    if (b.e <= a || b.s >= z) continue;
+    const n = b.name ? ' ' + b.name : '',
+      t = {
+        song: `［音樂］第 ${k} 首${n}`,
+        talk: `［講話］${b.name}`,
+        crowd: `［觀眾］${b.name}`,
+        quiet: `［安靜］${Math.round(b.e - b.s)} 秒${n}`
+      }[b.type];
+    o.push({ s: b.s, e: b.e, text: t });
+  }
+  return srtOf(o);
 }
 function vttText(a, z) {
   return (
     'WEBVTT\n\n' +
     allCues(a, z)
-      .map(c => `${vttTime(c.s)} --> ${vttTime(c.e)}\n${c.text}\n`)
+      .map(c => `${vttTime(c.s)} --> ${vttTime(c.e)}\n${c.text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}\n`)
       .join('\n')
   );
 }
-function srtText(a, z) {
-  return allCues(a, z)
+const srtText = (a, z) => srtOf(allCues(a, z));
+function srtOf(cues) {
+  return cues
     .map((c, i) => `${i + 1}\n${vttTime(c.s).replace('.', ',')} --> ${vttTime(c.e).replace('.', ',')}\n${c.text}\n`)
     .join('\n');
 }
