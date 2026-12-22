@@ -5,7 +5,7 @@ sinnoken 的個人網站，用 Cloudflare Pages 部署：推送到 `main` 後，
 ## 結構
 
 - `index.html`：首頁，底片 reel 風格，作品依章節排列。
-- `apps/<名稱>/index.html`：工具（SPA），每個工具一個資料夾，都是單一檔案。
+- `apps/<名稱>/index.html`：工具（SPA），每個工具一個資料夾，大多是單一檔案。`apps/segmenter/` 另有 `models/`：演出分段器原本內建在單一 HTML 裡的模型和 ONNX Runtime，拆成獨立檔案，因為 Cloudflare Pages 每個檔案上限 25 MiB。
 - `pages/<名稱>.html`：一般頁面。
 - `fonts/`：抽字後的字體（思源宋體 900、霞鶩文楷 TC、Big Shoulders），由 `tools/subset_fonts.py` 產生。
 - `tools/`：抽字腳本 `subset_fonts.py`，以及 Cloudflare 的建置腳本 `build.sh`。
