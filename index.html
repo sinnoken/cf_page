@@ -165,6 +165,8 @@ const CHAPTERS = [
    desc:'用 ESP32 和 ESPHome 做的無線同步 SMPTE LTC 時間碼產生器。每台相機和錄音機各掛一顆，用手機熱點對時，網頁上可以直接燒錄韌體。'},
   {kind:'tool', link:'site', title:'540 號旋律試聽', href:'/apps/melody540/', art:'roll', bg:'#0F4C5C', fg:'#F2B544',
    desc:'每秒把 1–540 的號碼編成 3 個五聲音階的音，可以切換同步方式、伴奏和和聲色彩，邊聽邊看鋼琴捲軸。'},
+  {kind:'tool', link:'site', title:'演出分段器', href:'/apps/segmenter/', art:'segs', bg:'#1F2A44', fg:'#F4A259',
+   desc:'把演唱會、講座的錄音或錄影分成歌曲、講話、觀眾和安靜，標出每段時間，匯出 YouTube 章節和剪輯軟體的標記；講話段落還能轉成文字和字幕。全部在瀏覽器裡處理，影音不會上傳。'},
  ]},
  {name:'調色', note:'把 LUT 拆開來看：扣掉轉換、拆成曲線和顏色', items:[
   {kind:'tool', link:'site', title:'LUT 減法器', href:'/apps/lut-subtractor/', art:'minus', bg:'#1C1F24', fg:'#58A6FF',
@@ -272,6 +274,13 @@ const ART = {
     s+=`</g><rect x="70" y="110" width="260" height="34" fill="${c}"/>`;
     for(let i=0;i<6;i++)s+=`<path d="M${88+i*44} 110 l22 0 l-16 34 l-22 0z" fill="#1E1E1E"/>`;
     return s+`<text x="200" y="218" text-anchor="middle" font-size="44" font-weight="700" fill="${c}" font-family="Big Shoulders Display,sans-serif" textLength="220" lengthAdjust="spacingAndGlyphs">01:02:03:24</text>`;
+  },
+  segs(c){ // a show split up: waveform over a bar of songs (solid) and talk (faint)
+    const B=[[22,96,1],[102,140,.4],[146,250,1],[256,286,.4],[292,378,1]];let s='';
+    for(let i=0;i<72;i++){const x=22+i*5,song=B.some(b=>b[2]===1&&x>=b[0]&&x<=b[1]),h=song?30+(i*37)%50:8+(i*13)%14;
+      s+=`<rect x="${x}" y="${128-h}" width="3" height="${h*2}" rx="1.5" fill="${c}" opacity="${song?.9:.45}"/>`;}
+    B.forEach(([a,b,o])=>{s+=`<rect x="${a}" y="222" width="${b-a}" height="22" rx="4" fill="${c}" opacity="${o}"/>`;});
+    return s;
   },
   ltc(c){ // biphase-mark timecode signal: a transition every bit, an extra one for each 1
     const bits=[0,1,1,0,1,0,0,1,1,1,0,1,0,0,1,0];let y=90,x=30,d=`M30 ${y}`;
