@@ -473,8 +473,7 @@ cv.addEventListener('pointerdown', e => {
   if (!S.dur) return;
   touches.set(e.pointerId, e.clientX);
   if (touches.size === 2) {
-    if (drag && drag.moved) restore(drag.snap);
-    drag = null;
+    dropDrag();
     const [a, b] = [...touches.values()];
     const r = cv.getBoundingClientRect();
     pinch = { d: Math.abs(a - b) || 1, span: S.view.span, t: tAt((a + b) / 2 - r.left) };
@@ -484,7 +483,16 @@ cv.addEventListener('pointerdown', e => {
     px = e.clientX - r.left,
     py = e.clientY - r.top,
     h = hit(px, py);
-  drag = { h, x0: px, moved: false, snap: docSnap(), t0: h.k === 'edge' ? S.blocks[h.i].s : 0 };
+  // id, pt: how the junction or part is found again when a running analysis redraws the blocks meanwhile
+  drag = {
+    h,
+    x0: px,
+    moved: false,
+    snap: docSnap(),
+    t0: h.k === 'edge' ? S.blocks[h.i].s : 0,
+    id: h.k === 'edge' ? S.blocks[h.i].id : null,
+    pt: h.k === 'part' ? S.parts[h.i] : null
+  };
   if (h.k === 'edge') {
     S.edge = h.i;
   }
@@ -527,20 +535,32 @@ cv.addEventListener('pointermove', e => {
       t = vid.currentTime;
       drag.snapped = true;
     }
+    h.i = S.blocks.findIndex(b => b.id === drag.id);
+    if (h.i < 1) return dropDrag();
     opEdge(h.i, t);
     draw();
   } else if (h.k === 'part') {
+    h.i = S.parts.findIndex(x => Math.abs(x - drag.pt) < 0.06);
+    if (h.i < 0) return dropDrag();
     opPartMove(h.i, t);
+    drag.pt = S.parts[h.i];
     draw();
   } else if (h.k === 'ov') {
     if (centered()) seek((px / W) * S.dur);
     else setView((px / W) * S.dur - S.view.span / 2, S.view.span);
   }
 });
+// a drag that was not finished (second finger, the system took over the touch): back to where it started
+function dropDrag() {
+  const d = drag;
+  drag = null;
+  if (d?.moved && (d.h.k === 'edge' || d.h.k === 'part')) docRestore(d.snap);
+}
 for (const ev of ['pointerup', 'pointercancel'])
   cv.addEventListener(ev, e => {
     touches.delete(e.pointerId);
     if (touches.size < 2) pinch = null;
+    if (ev === 'pointercancel') dropDrag();
   });
 cv.addEventListener('pointerup', e => {
   if (!drag) return;
@@ -554,7 +574,7 @@ cv.addEventListener('pointerup', e => {
       UI.edited('已移動分段點');
       return;
     }
-    const nt = S.blocks[d.h.i].s;
+    const nt = S.blocks[d.h.i]?.s ?? d.t0;
     rec('edge', { t: nt, old: d.t0 });
     docDragEnd(d.snap);
     UI.edited(`接點移到 ${fmtP(nt)}（${nt - d.t0 >= 0 ? '+' : ''}${(nt - d.t0).toFixed(1)} 秒）`);

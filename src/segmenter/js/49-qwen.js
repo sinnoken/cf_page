@@ -35,7 +35,7 @@ const f2h = (() => {
       const mm = (m | 0x800000) >> (1 - E);
       return s | ((mm + 0x1000) >> 13);
     }
-    return s | (E << 10) | ((m + 0x1000) >> 13);
+    return s | ((E << 10) + ((m + 0x1000) >> 13)); // +: rounding up may carry into the exponent
   };
 })();
 // Whisper-compatible log-mel, 128 bins: periodic Hann 400, hop 160, centred with reflect padding, last frame dropped.

@@ -20,6 +20,8 @@
 
 刻意調整判斷規則而讓第二場的段落改變時，先確認新結果比較好，再更新 `test/fixtures/show2.json.gz` 裡的 `blocks`。
 
+`test/edits.mjs` 在 Chrome 裡模擬使用者的手：打字、輸入法、觸控、接連開檔、取消。介面或開檔流程有改就跑一次（需要 Chrome、ffmpeg、puppeteer-core，用法寫在檔案開頭）。
+
 大改之前，用 `test/trace.mjs` 在 Chrome 裡錄下舊版和新版的整個操作過程（分析、編輯、復原、調參、匯出、重新載入），再比對兩份 JSON。用法寫在檔案開頭。
 
 改程式後要把 `js/45-perf.js` 的 `VER` 一起更新，重新打包，再連同原始碼一起提交。

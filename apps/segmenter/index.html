@@ -1651,8 +1651,9 @@ function fmt(t) {
   return h ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
 }
 function parseT(s) {
-  const p = String(s).trim().split(':').map(Number);
-  if (p.some(isNaN)) return NaN;
+  s = String(s).trim();
+  const p = s.split(':').map(Number);
+  if (!s || p.some(isNaN)) return NaN;
   return p.reduce((a, x) => a * 60 + x, 0);
 }
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -1784,6 +1785,11 @@ function docReset({ names = false, fix = null } = {}) {
 function docLoad(p) {
   docReset({ names: true });
   S.blocks = p.blocks || [];
+  const ids = new Set(); // every block needs an id of its own: edits find it by id
+  for (const b of S.blocks) {
+    if (!Number.isInteger(b.id) || ids.has(b.id)) b.id = 1 + Math.max(0, ...ids, ...S.blocks.map(x => (Number.isInteger(x.id) ? x.id : 0)));
+    ids.add(b.id);
+  }
   S.parts = p.parts || [];
   S.pn = p.pn || {};
   S.nid = Math.max(1, ...S.blocks.map(b => b.id + 1));
@@ -1842,11 +1848,16 @@ function docPatch(id, o) {
   UI.save();
   return b;
 }
-function docLine(b, k, text) {
-  const l = b.text.lines[k];
-  l.t = text;
-  l.edited = 1;
-  delete l.flag;
+// a corrected sentence. l: the line as it was drawn; an undo may have replaced it with a copy meanwhile
+function docLine(l, text) {
+  for (const b of S.blocks) {
+    const L = b.text?.lines || [],
+      x = L.includes(l) ? l : L.find(y => y.s === l.s && y.t === l.t);
+    if (!x) continue;
+    x.t = text;
+    x.edited = 1;
+    delete x.flag;
+  }
   UI.save();
 }
 /* ----- operations, inside docEdit ----- */
@@ -1914,6 +1925,14 @@ function opMerge(i) {
   S.blocks.splice(i + 1, 1);
   docSelect(i);
 }
+// a part's name goes along when its start moves
+function movePartName(old, t) {
+  const a = pk(old),
+    b = pk(t);
+  if (a === b || !S.pn || S.pn[a] == null) return;
+  S.pn[b] = S.pn[a];
+  delete S.pn[a];
+}
 // the junction before block i; also used live while dragging. A part that starts there moves along
 function opEdge(i, t) {
   const a = S.blocks[i - 1],
@@ -1921,10 +1940,7 @@ function opEdge(i, t) {
     old = b.s;
   t = Math.round(clamp(t, a.s + 1, b.e - 1) * 10) / 10;
   S.parts = S.parts.map(x => (Math.abs(x - old) < 0.6 ? t : x));
-  if (S.pn && S.pn[pk(old)] != null) {
-    S.pn[pk(t)] = S.pn[pk(old)];
-    delete S.pn[pk(old)];
-  }
+  movePartName(old, t);
   a.e = t;
   b.s = t;
   b.conf = 1;
@@ -1938,7 +1954,10 @@ function opPartsAuto(list) {
   S.parts = list;
 }
 function opPartMove(k, t) {
-  S.parts[k] = Math.round(clamp(t, 1, S.dur - 1) * 10) / 10;
+  t = Math.round(clamp(t, 1, S.dur - 1) * 10) / 10;
+  if (S.parts.some((x, j) => j !== k && Math.abs(x - t) < 0.05)) return; // never onto another part
+  movePartName(S.parts[k], t);
+  S.parts[k] = t;
 }
 function opPartName(k, name) {
   const st = k ? S.parts[k - 1] : 0;
@@ -2615,7 +2634,7 @@ class Feat {
   }
 }
 /* ---------- performance log (local only; user copies it back to Claude) ---------- */
-const VER = '2026-12-22d';
+const VER = '2026-12-24a';
 // the log survives version updates (the time estimates calibrate on it); PERF_FMT changes only when its shape changes
 const PERF_FMT = 1;
 const PERF = (() => {
@@ -3471,7 +3490,7 @@ const f2h = (() => {
       const mm = (m | 0x800000) >> (1 - E);
       return s | ((mm + 0x1000) >> 13);
     }
-    return s | (E << 10) | ((m + 0x1000) >> 13);
+    return s | ((E << 10) + ((m + 0x1000) >> 13)); // +: rounding up may carry into the exponent
   };
 })();
 // Whisper-compatible log-mel, 128 bins: periodic Hann 400, hop 160, centred with reflect padding, last frame dropped.
@@ -4543,7 +4562,7 @@ function subCues(lines, lang, opts, models) {
   }
   // (b) chaining, (c) rounding and no overlaps
   const out = all.map(q => {
-    const r = { s: q.s, e: q.e, text: q.lines.join('\n') };
+    const r = { s: q.s, e: Math.min(q.e, q.s + q.maxDur), text: q.lines.join('\n') };
     if (q.flag) r.flag = 1;
     r.li = q.li;
     return r;
@@ -4589,7 +4608,18 @@ function allCues(a = 0, z = Infinity) {
         for (const c of subCues(L, b.text.lang || 'auto', { fps })) if (c.s >= a - 0.5 && c.s < z) o.push(c);
     }
   o.sort((x, y) => x.s - y.s);
+  keepApart(o, 2 / fps);
   return UI.soundCues() ? withSounds(o, a, z, fps) : o;
+}
+// 53-subs spaces the subtitles of one block; the last one of a block can still reach into the next block's first
+function keepApart(o, gap) {
+  for (let i = 0; i + 1 < o.length; i++) {
+    const q = o[i],
+      n = o[i + 1];
+    if (q.e <= n.s - gap + 0.002) continue;
+    if (n.s - q.s < 0.2 && n.e > q.s) n.s = (q.s + n.e) / 2; // they start together: half the time each
+    q.e = Math.max(q.s + 0.05, n.s - gap);
+  }
 }
 /* for viewers: 4 s of ♪ title ♪ where a song starts and ［掌聲］ where the audience does, never over a spoken line */
 function withSounds(talk, a, z, fps) {
@@ -5166,6 +5196,7 @@ function rebuild(P, fin, upto) {
    cache and the log. R is the run: its settings, models, probes so far and the counters for the log. */
 async function runAnalysis() {
   if (!S.src || S.busy) return;
+  if (S.src.dur < 3) return UI.notice('這個檔案不到 3 秒，太短了，無法分析', true);
   S.busy = true;
   S.abort = false;
   UI.started();
@@ -5203,6 +5234,7 @@ async function runAnalysis() {
     PERF.runs.push(R.log);
     perfSave();
     S.busy = false;
+    S.frontier = null;
     docEndLive();
     if (R.log.status === 'done') UI.save();
     UI.done();
@@ -5276,7 +5308,7 @@ function startBlank(R) {
   R.io0 = S.src.st ? { ...S.src.st } : null;
   R.key = S.key + '|' + R.mode;
   S.novScale = 1;
-  S.cur = S.P = S.FM = null;
+  S.cur = S.P = S.FM = S.frontier = null;
   S.mode = R.mode;
   docReset({ fix: FIX0() });
   UI.mode();
@@ -6492,6 +6524,7 @@ function project() {
 function applyProject(p) {
   S.dur = p.dur;
   S.fps = p.fps || S.fps;
+  setFps(S.fps);
   S.mode = p.mode || '';
   docLoad(p);
   S.projFile = p.file;
@@ -7099,8 +7132,7 @@ cv.addEventListener('pointerdown', e => {
   if (!S.dur) return;
   touches.set(e.pointerId, e.clientX);
   if (touches.size === 2) {
-    if (drag && drag.moved) restore(drag.snap);
-    drag = null;
+    dropDrag();
     const [a, b] = [...touches.values()];
     const r = cv.getBoundingClientRect();
     pinch = { d: Math.abs(a - b) || 1, span: S.view.span, t: tAt((a + b) / 2 - r.left) };
@@ -7110,7 +7142,16 @@ cv.addEventListener('pointerdown', e => {
     px = e.clientX - r.left,
     py = e.clientY - r.top,
     h = hit(px, py);
-  drag = { h, x0: px, moved: false, snap: docSnap(), t0: h.k === 'edge' ? S.blocks[h.i].s : 0 };
+  // id, pt: how the junction or part is found again when a running analysis redraws the blocks meanwhile
+  drag = {
+    h,
+    x0: px,
+    moved: false,
+    snap: docSnap(),
+    t0: h.k === 'edge' ? S.blocks[h.i].s : 0,
+    id: h.k === 'edge' ? S.blocks[h.i].id : null,
+    pt: h.k === 'part' ? S.parts[h.i] : null
+  };
   if (h.k === 'edge') {
     S.edge = h.i;
   }
@@ -7153,20 +7194,32 @@ cv.addEventListener('pointermove', e => {
       t = vid.currentTime;
       drag.snapped = true;
     }
+    h.i = S.blocks.findIndex(b => b.id === drag.id);
+    if (h.i < 1) return dropDrag();
     opEdge(h.i, t);
     draw();
   } else if (h.k === 'part') {
+    h.i = S.parts.findIndex(x => Math.abs(x - drag.pt) < 0.06);
+    if (h.i < 0) return dropDrag();
     opPartMove(h.i, t);
+    drag.pt = S.parts[h.i];
     draw();
   } else if (h.k === 'ov') {
     if (centered()) seek((px / W) * S.dur);
     else setView((px / W) * S.dur - S.view.span / 2, S.view.span);
   }
 });
+// a drag that was not finished (second finger, the system took over the touch): back to where it started
+function dropDrag() {
+  const d = drag;
+  drag = null;
+  if (d?.moved && (d.h.k === 'edge' || d.h.k === 'part')) docRestore(d.snap);
+}
 for (const ev of ['pointerup', 'pointercancel'])
   cv.addEventListener(ev, e => {
     touches.delete(e.pointerId);
     if (touches.size < 2) pinch = null;
+    if (ev === 'pointercancel') dropDrag();
   });
 cv.addEventListener('pointerup', e => {
   if (!drag) return;
@@ -7180,7 +7233,7 @@ cv.addEventListener('pointerup', e => {
       UI.edited('已移動分段點');
       return;
     }
-    const nt = S.blocks[d.h.i].s;
+    const nt = S.blocks[d.h.i]?.s ?? d.t0;
     rec('edge', { t: nt, old: d.t0 });
     docDragEnd(d.snap);
     UI.edited(`接點移到 ${fmtP(nt)}（${nt - d.t0 >= 0 ? '+' : ''}${(nt - d.t0).toFixed(1)} 秒）`);
@@ -7370,6 +7423,7 @@ function splitHere() {
 }
 function renderEdgeBar() {
   const el = $('#edgeBar');
+  if (renderEdgeBar.typing) return;
   if (!S.blocks.length) {
     el.hidden = true;
     return;
@@ -7418,8 +7472,16 @@ $('#edgeBar').addEventListener('click', e => {
   else if (x === 'undo') undo();
   else if (x === 'redo') redo();
 });
+// while a time is being typed the bar is not redrawn
+$('#edgeBar').addEventListener('input', () => (renderEdgeBar.typing = true));
+$('#edgeBar').addEventListener('focusout', () => {
+  if (!renderEdgeBar.typing) return;
+  renderEdgeBar.typing = false;
+  setTimeout(renderEdgeBar, 0);
+});
 $('#edgeBar').addEventListener('change', e => {
   if (e.target.id === 'eT') {
+    renderEdgeBar.typing = false;
     const t = parseT(e.target.value);
     if (isNaN(t)) return renderEdgeBar();
     setEdge(S.edge, t);
@@ -7436,8 +7498,29 @@ function renderAll() {
   renderTextBox();
   capsUpdate();
 }
+/* the list is not redrawn under the user's hands: while a name field has focus, while one hands its value over (then the next
+   field has no focus yet), or under the pointer during an analysis. listSettle draws what was put off */
+const inName = () => !!document.activeElement?.matches?.('input.nm,input.pn');
+function listSettle() {
+  if (!renderList.pending) return;
+  renderList.pending = false;
+  renderList();
+}
+function fromField(fn) {
+  renderList.hold = true;
+  try {
+    fn();
+  } finally {
+    setTimeout(() => {
+      renderList.hold = false;
+      listSettle();
+    }, 0);
+  }
+}
+const blockOf = el => S.blocks.findIndex(b => b.id === +el.dataset.id),
+  partRow = el => (+el.dataset.t ? S.parts.findIndex(t => Math.abs(t - el.dataset.t) < 0.05) + 1 || -1 : 0);
 function renderList() {
-  if ((S.busy && listHover) || document.activeElement?.matches?.('input.nm,input.pn')) {
+  if ((S.busy && listHover) || renderList.hold || inName()) {
     renderList.pending = true;
     return;
   }
@@ -7446,7 +7529,7 @@ function renderList() {
     k = 0;
   const ps = S.parts;
   const prow = (k, a, e) =>
-    `<tr class="part"><td colspan="4" style="box-shadow:inset 5px 0 0 ${partColor(k)}"><div class="prow"><input class="pn" data-k="${k}" value="${esc(partName(k))}" aria-label="分段名稱"><span class="mute">${fmt(a)}–${fmt(e)}（${fmt(e - a)}）</span>${k ? `<button class="ghost x" data-rmp="${k}" title="移除這個分段點（併入上一段）" aria-label="移除分段點">×</button>` : ''}</div></td></tr>`;
+    `<tr class="part"><td colspan="4" style="box-shadow:inset 5px 0 0 ${partColor(k)}"><div class="prow"><input class="pn" data-t="${a}" value="${esc(partName(k))}" aria-label="分段名稱"><span class="mute">${fmt(a)}–${fmt(e)}（${fmt(e - a)}）</span>${k ? `<button class="ghost x" data-rmp data-t="${a}" title="移除這個分段點（併入上一段）" aria-label="移除分段點">×</button>` : ''}</div></td></tr>`;
   if (ps.length) rows.push(prow(0, 0, ps[0]));
   const CC = colors();
   S.blocks.forEach((b, i) => {
@@ -7471,7 +7554,7 @@ function renderList() {
         }[ts] || '',
       ph = b.type === 'song' ? '歌名' : firstLine(b) || '例如：MC、安可';
     rows.push(
-      `<tr class="b${i === S.sel ? ' sel' : ''}" data-i="${i}"><td><span class="dot" style="background:${bColor(CC, i)}"></span>${b.type === 'song' ? `第 ${k} 首` : TYPES[b.type]}${warn}${tmark}</td><td><input class="nm" data-i="${i}" value="${esc(b.name || '')}" placeholder="${esc(ph)}" aria-label="名稱"></td><td class="n">${fmt(b.s)}</td><td class="n">${fmt(b.e - b.s)}</td></tr>`
+      `<tr class="b${i === S.sel ? ' sel' : ''}" data-i="${i}" data-id="${b.id}"><td><span class="dot" style="background:${bColor(CC, i)}"></span>${b.type === 'song' ? `第 ${k} 首` : TYPES[b.type]}${warn}${tmark}</td><td><input class="nm" data-i="${i}" data-id="${b.id}" value="${esc(b.name || '')}" placeholder="${esc(ph)}" aria-label="名稱"></td><td class="n">${fmt(b.s)}</td><td class="n">${fmt(b.e - b.s)}</td></tr>`
     );
     while (pi < ps.length && ps[pi] < b.e - 0.05) {
       rows.push(
@@ -7496,17 +7579,19 @@ function renderList() {
 $('#rows').addEventListener('change', e => {
   const y = e.target.closest('input.pn');
   if (y) {
-    const k = +y.dataset.k,
+    const k = partRow(y),
       v = y.value.trim();
-    docEdit(() => opPartName(k, v));
+    if (k >= 0 && v !== partName(k)) fromField(() => docEdit(() => opPartName(k, v)));
     return;
   }
   const x = e.target.closest('input.nm');
   if (!x) return;
-  const i = +x.dataset.i;
-  if (S.blocks[i]) docEdit(() => opName(i, x.value));
+  const i = blockOf(x);
+  if (i < 0) return toast('這個段落在分析中變了，名稱沒有套用');
+  if (x.value.trim() !== (S.blocks[i].name || '')) fromField(() => docEdit(() => opName(i, x.value)));
 });
 $('#rows').addEventListener('keydown', e => {
+  if (composing(e)) return e.stopPropagation(); // Enter and arrows belong to the input method
   if (e.target.closest('input.pn')) {
     if (e.key === 'Enter') {
       e.preventDefault();
@@ -7534,32 +7619,27 @@ $('#rows').addEventListener('keydown', e => {
   e.stopPropagation();
 });
 $('#rows').addEventListener('focusout', e => {
-  if (e.target.matches?.('input.nm,input.pn') && renderList.pending) {
-    renderList.pending = false;
-    setTimeout(() => {
-      if (!document.activeElement?.matches?.('input.nm,input.pn')) renderList();
-    }, 0);
-  }
+  if (e.target.matches?.('input.nm,input.pn')) setTimeout(listSettle, 0);
 });
 $('#rows').addEventListener('click', e => {
   const rm = e.target.closest('[data-rmp]');
   if (rm) {
-    const k = +rm.dataset.rmp;
+    const k = partRow(rm);
+    if (k < 1) return;
     docEdit(() => opParts(S.parts.filter((_, j) => j !== k - 1)), '已移除分段點');
     return;
   }
   if (e.target.closest('input.nm,input.pn')) return;
   const tr = e.target.closest('tr.b');
-  if (tr) {
+  if (tr && blockOf(tr) >= 0) {
     S.edge = -1;
-    select(+tr.dataset.i, !e.altKey);
+    select(blockOf(tr), !e.altKey);
   }
 });
 $('#rows').addEventListener('dblclick', e => {
   const tr = e.target.closest('tr.b');
-  if (tr) {
-    const b = S.blocks[+tr.dataset.i];
-    seek(b.s);
+  if (tr && blockOf(tr) >= 0) {
+    seek(S.blocks[blockOf(tr)].s);
     vid.play().catch(() => {});
   }
 });
@@ -7569,10 +7649,7 @@ $('.list').addEventListener('pointerenter', () => {
 });
 $('.list').addEventListener('pointerleave', () => {
   listHover = false;
-  if (renderList.pending) {
-    renderList.pending = false;
-    renderList();
-  }
+  listSettle();
 });
 /* the block under the playhead is marked in the list; while playing with the timeline following, the list follows too (not while the pointer is over the list) */
 function showRow(r) {
@@ -7598,6 +7675,8 @@ function renderSel() {
   const el = $('#sel'),
     i = S.sel,
     b = S.blocks[i];
+  // not under the hands of someone correcting a sentence; 87-text draws it when the field is left
+  if ((renderSel.pending = !!document.activeElement?.closest?.('#sel .lx'))) return;
   if (!b) {
     el.innerHTML = '<p class="mute" style="margin:0">點選段落以編輯。</p>';
     return;
@@ -7799,7 +7878,7 @@ let capSig = '',
 function capsUpdate() {
   const L = allLines(),
     snd = UI.soundCues() ? S.blocks.map(b => [b.type[0], b.s, b.e, b.name].join()).join(';') : '',
-    sig = UI.fps() + ':' + L.length + ':' + L.reduce((s, l) => s + l.t.length + l.s, 0) + ':' + snd;
+    sig = UI.fps() + ':' + snd + ':' + L.map(l => l.s + l.t).join('\n');
   if (sig === capSig) return;
   capSig = sig;
   vid.querySelectorAll('track').forEach(t => t.remove());
@@ -7826,8 +7905,11 @@ async function recogniseLyric(i, how) {
   const a = how === 'all' ? b.s : how === 'here' ? clamp(vid.currentTime, b.s, b.e) : Math.max(b.s, (b.s + b.e) / 2 - 15),
     z = how === 'all' ? b.e : Math.min(b.e, a + 30);
   if (z - a < 3) return toast('可辨識的範圍太短');
-  if ((await lyricSnippet(b, a, z)) && S.sel === i) renderSel();
+  if (!(await lyricSnippet(b, a, z))) return;
+  if (S.sel === i) renderSel();
+  renderExp();
 }
+let selLines = []; // the sentences in the panel, as drawn
 /* the "文字" section of the selection panel */
 function textSection(i) {
   const b = S.blocks[i];
@@ -7841,7 +7923,7 @@ function textSection(i) {
   }
   if (b.type !== 'talk') return '';
   const st = textState(b),
-    L = textOf(b),
+    L = (selLines = textOf(b)),
     chip = {
       none: '<span class="chip">尚未轉錄</span>',
       run: '<span class="chip">轉錄中…</span>',
@@ -7859,7 +7941,7 @@ function textSection(i) {
     L.length
       ? `<ol class="lines">${L.map(
           (l, k) =>
-            `<li data-k="${b.text.lines.indexOf(l)}"><button class="lt" data-a="txSeek" data-t="${l.s}" aria-label="跳到 ${fmt(l.s)}">${fmt(l.s)}</button>${l.flag ? '<span class="unc" title="可能漏字或重複"><i>▲</i></span>' : '<span class="fl"></span>'}<span class="lx" contenteditable="plaintext-only" spellcheck="false">${esc(l.t)}</span></li>`
+            `<li data-k="${k}"><button class="lt" data-a="txSeek" data-t="${l.s}" aria-label="跳到 ${fmt(l.s)}">${fmt(l.s)}</button>${l.flag ? '<span class="unc" title="可能漏字或重複"><i>▲</i></span>' : '<span class="fl"></span>'}<span class="lx" contenteditable="plaintext-only" spellcheck="false">${esc(l.t)}</span></li>`
         ).join('')}</ol><p class="note">點時間跳到那一句；點文字可直接修改，改過的句子會保留。▲ 可能漏字或重複。</p>`
       : st === 'none'
         ? `<p class="note">只轉錄這一段（${fmt(b.e - b.s)}）。全部 MC 一次轉錄：「匯出」分頁。</p>`
@@ -7870,7 +7952,7 @@ function textSection(i) {
 vid.addEventListener('timeupdate', () => {
   const t = vid.currentTime;
   $$('#sel .lines li').forEach(li => {
-    const l = S.blocks[S.sel]?.text?.lines[+li.dataset.k];
+    const l = selLines[+li.dataset.k];
     li.classList.toggle('now', !!l && t >= l.s && t < l.e);
   });
 });
@@ -7878,20 +7960,19 @@ vid.addEventListener('timeupdate', () => {
 $('#sel').addEventListener('focusout', e => {
   const x = e.target.closest?.('.lx');
   if (!x) return;
-  const b = S.blocks[S.sel],
-    l = b?.text?.lines[+x.closest('li').dataset.k];
-  if (!l) return;
-  const v = x.textContent.replace(/\s+/g, ' ').trim();
-  if (v === l.t) return;
-  l.t = v;
-  l.edited = 1;
-  delete l.flag;
-  save();
+  if (renderSel.pending) setTimeout(renderSel, 0);
+  const li = x.closest('li'),
+    l = selLines[+li.dataset.k],
+    v = x.textContent.replace(/\s+/g, ' ').trim();
+  if (!l || v === l.t) return;
+  docLine(l, v);
+  li.querySelector('.unc')?.replaceWith(Object.assign(document.createElement('span'), { className: 'fl' }));
   capsUpdate();
+  renderExp();
   renderList();
 });
 $('#sel').addEventListener('keydown', e => {
-  if (e.target.closest?.('.lx') && e.key === 'Enter') {
+  if (e.target.closest?.('.lx') && e.key === 'Enter' && !composing(e)) {
     e.preventDefault();
     e.target.blur();
   }
@@ -8123,6 +8204,15 @@ function csv(a, b, fps) {
     );
   return '﻿' + r.join('\r\n');
 }
+// the frame rate of this show; a rate that is not in the list is added to it
+function setFps(f) {
+  const el = $('#xFps'),
+    v = String(f);
+  if (![...el.options].some(o => o.value === v)) el.add(new Option(v, v));
+  el.value = v;
+}
+// the timecode fields each format uses; the others need none
+const TCF = { edl: ['xFps', 'xDf', 'x1h'], fcp: ['xFps'], csv: ['xFps'], srt: ['xFps'], vtt: ['xFps'] };
 let expCache = { text: '', name: '', mime: '' };
 function renderExp() {
   const sc = scopes(),
@@ -8132,7 +8222,7 @@ function renderExp() {
   sel.value = old && +old < sc.length ? old : '0';
   const s = sc[+sel.value],
     f = $('#xFmt').value,
-    fps = +$('#xFps').value,
+    fps = +$('#xFps').value || S.fps || 30,
     df = $('#xDf').checked && (fps === 29.97 || fps === 59.94),
     talk = $('#xTalk').checked,
     w = [];
@@ -8140,7 +8230,7 @@ function renderExp() {
   // only the fields and the note that matter for the chosen format
   // srt/vtt keep the frame rate (2-frame gaps between subtitles) but not the timecode options
   $$('[data-pane=exp] .xtc').forEach(
-    l => (l.hidden = ['yt', 'txt'].includes(f) || (['srt', 'vtt'].includes(f) && !l.contains($('#xFps'))) || f === 'seg')
+    l => (l.hidden = !(TCF[f] || []).includes(l.querySelector('input,select').id))
   );
   $('#xNote').textContent =
     {
@@ -8328,7 +8418,7 @@ async function openFile(f) {
   if (src.fps) S.fps = snapFps(src.fps);
   S.vw = src.w || 1920;
   S.vh = src.h || 1080;
-  $('#xFps').value = String(S.fps);
+  setFps(S.fps);
   S.view = { t0: 0, span: Math.min(S.dur, 900) };
   const same = S.projFile && S.projFile.size === f.size && S.blocks.length;
   if (same) {
@@ -8557,8 +8647,12 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button,[role=tab]');
   if (b && e.detail > 0 && !b.closest('#console')) b.blur();
 });
+// an input method is using this key (choosing characters)
+function composing(e) {
+  return e.isComposing || e.keyCode === 229;
+}
 document.addEventListener('keydown', e => {
-  if (e.target.closest('input,textarea,select,#console')) return;
+  if (composing(e) || e.target.isContentEditable || e.target.closest('input,textarea,select,dialog,#console')) return;
   const k = e.key;
   if (
     e.target.closest('button,summary,a,[role=tab],video') &&
@@ -8576,6 +8670,7 @@ document.addEventListener('keydown', e => {
     redo();
     return;
   }
+  if (e.ctrlKey || e.metaKey) return; // the browser's own (Ctrl+S, Ctrl+F…)
   if (!S.blocks.length) return;
   if (k === ' ') {
     e.preventDefault();

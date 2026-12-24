@@ -32,6 +32,47 @@ test('only 15-doc changes the segments', () => {
   assert.deepEqual(find([...ui.filter(f => f !== '97-selftest'), '52-transcribe', '56-run'], /\bb\.(?:s|e|type|name|conf|rev|text|lyric)\s*=(?!=)/g), []);
 });
 
+// the code with the text of strings, templates, regular expressions and comments blanked; ${…} parts stay
+function bare(c) {
+  let o = '', i = 0;
+  const str = q => { for (i++; c[i] !== q; i++) if (c[i] === '\\') i++; i++; o += "''"; };
+  const run = end => {
+    while (i < c.length) {
+      const x = c[i];
+      if (end && x === '}') return;
+      if (x === '{') { o += x; i++; run(true); o += '}'; i++; }
+      else if (x === "'" || x === '"') str(x);
+      else if (x === '`') {
+        for (i++; c[i] !== '`'; ) {
+          if (c[i] === '\\') i += 2;
+          else if (c[i] === '$' && c[i + 1] === '{') { i += 2; o += ';'; run(true); i++; o += ';'; }
+          else i++;
+        }
+        i++; o += "''";
+      } else if (x === '/' && c[i + 1] === '/') while (i < c.length && c[i] !== '\n') i++;
+      else if (x === '/' && c[i + 1] === '*') i = c.indexOf('*/', i) + 2;
+      else if (x === '/' && /(?:^|[(,=:[!&|?{};>]|\breturn)\s*$/.test(o.slice(-20))) {
+        for (let cls = false, k = (i++, 0); cls || c[i] !== '/'; i++, k++) { if (c[i] === '\\') i++; else if (c[i] === '[') cls = true; else if (c[i] === ']') cls = false; }
+        i++; o += "''";
+      } else { o += x; i++; }
+    }
+  };
+  run(false);
+  return o;
+}
+test('every function that is called is defined somewhere (a rename must not leave a caller behind)', () => {
+  const all = bare(order.map(f => fs.readFileSync(path.join(SRC, `js/${f}.js`), 'utf8')).join('\n')),
+    page = new Set('requestAnimationFrame,getComputedStyle,matchMedia,addEventListener,OfflineAudioContext,ResizeObserver,EncodedAudioChunk,AudioDecoder,Option,Worker'.split(',')),
+    keyword = new Set('if,for,while,switch,catch,function,return,typeof,await,async,import'.split(','));
+  const lost = [...new Set([...all.matchAll(/(?<![.\w$])([A-Za-z_$][\w$]*)\(/g)].map(m => m[1]))].filter(n => {
+    if (keyword.has(n) || page.has(n) || n in globalThis) return false;
+    const w = n.replace(/\$/g, '\\$');
+    // a function, a method, or a name that is bound or used somewhere other than in a call
+    return !new RegExp(`function\\*? ${w}\\(|(?<![.\\w$])${w}\\([^()]*\\) \\{|\\bwindow\\.${w} =|(?<![.\\w$])${w}(?![\\w$(])`).test(all);
+  });
+  assert.deepEqual(lost, []);
+});
+
 /* the operations themselves */
 const X = app(['S', 'UI', 'docReset', 'docLoad', 'docEdit', 'docPatch', 'docGenerated', 'docEndLive', 'undo', 'redo', 'opSplit', 'opMerge', 'opEdge', 'opType', 'opName', 'opParts', 'opPartName', 'FIX0']),
   plain = v => JSON.parse(JSON.stringify(v)),

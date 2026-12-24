@@ -3,6 +3,7 @@
    cache and the log. R is the run: its settings, models, probes so far and the counters for the log. */
 async function runAnalysis() {
   if (!S.src || S.busy) return;
+  if (S.src.dur < 3) return UI.notice('這個檔案不到 3 秒，太短了，無法分析', true);
   S.busy = true;
   S.abort = false;
   UI.started();
@@ -40,6 +41,7 @@ async function runAnalysis() {
     PERF.runs.push(R.log);
     perfSave();
     S.busy = false;
+    S.frontier = null;
     docEndLive();
     if (R.log.status === 'done') UI.save();
     UI.done();
@@ -113,7 +115,7 @@ function startBlank(R) {
   R.io0 = S.src.st ? { ...S.src.st } : null;
   R.key = S.key + '|' + R.mode;
   S.novScale = 1;
-  S.cur = S.P = S.FM = null;
+  S.cur = S.P = S.FM = S.frontier = null;
   S.mode = R.mode;
   docReset({ fix: FIX0() });
   UI.mode();

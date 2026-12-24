@@ -35,6 +35,7 @@ function project() {
 function applyProject(p) {
   S.dur = p.dur;
   S.fps = p.fps || S.fps;
+  setFps(S.fps);
   S.mode = p.mode || '';
   docLoad(p);
   S.projFile = p.file;

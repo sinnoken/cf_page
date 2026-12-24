@@ -8,8 +8,9 @@ function fmt(t) {
   return h ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
 }
 function parseT(s) {
-  const p = String(s).trim().split(':').map(Number);
-  if (p.some(isNaN)) return NaN;
+  s = String(s).trim();
+  const p = s.split(':').map(Number);
+  if (!s || p.some(isNaN)) return NaN;
   return p.reduce((a, x) => a * 60 + x, 0);
 }
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));

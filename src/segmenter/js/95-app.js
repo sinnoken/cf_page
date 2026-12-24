@@ -100,7 +100,7 @@ async function openFile(f) {
   if (src.fps) S.fps = snapFps(src.fps);
   S.vw = src.w || 1920;
   S.vh = src.h || 1080;
-  $('#xFps').value = String(S.fps);
+  setFps(S.fps);
   S.view = { t0: 0, span: Math.min(S.dur, 900) };
   const same = S.projFile && S.projFile.size === f.size && S.blocks.length;
   if (same) {
@@ -329,8 +329,12 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button,[role=tab]');
   if (b && e.detail > 0 && !b.closest('#console')) b.blur();
 });
+// an input method is using this key (choosing characters)
+function composing(e) {
+  return e.isComposing || e.keyCode === 229;
+}
 document.addEventListener('keydown', e => {
-  if (e.target.closest('input,textarea,select,#console')) return;
+  if (composing(e) || e.target.isContentEditable || e.target.closest('input,textarea,select,dialog,#console')) return;
   const k = e.key;
   if (
     e.target.closest('button,summary,a,[role=tab],video') &&
@@ -348,6 +352,7 @@ document.addEventListener('keydown', e => {
     redo();
     return;
   }
+  if (e.ctrlKey || e.metaKey) return; // the browser's own (Ctrl+S, Ctrl+F…)
   if (!S.blocks.length) return;
   if (k === ' ') {
     e.preventDefault();

@@ -24,7 +24,18 @@ function allCues(a = 0, z = Infinity) {
         for (const c of subCues(L, b.text.lang || 'auto', { fps })) if (c.s >= a - 0.5 && c.s < z) o.push(c);
     }
   o.sort((x, y) => x.s - y.s);
+  keepApart(o, 2 / fps);
   return UI.soundCues() ? withSounds(o, a, z, fps) : o;
+}
+// 53-subs spaces the subtitles of one block; the last one of a block can still reach into the next block's first
+function keepApart(o, gap) {
+  for (let i = 0; i + 1 < o.length; i++) {
+    const q = o[i],
+      n = o[i + 1];
+    if (q.e <= n.s - gap + 0.002) continue;
+    if (n.s - q.s < 0.2 && n.e > q.s) n.s = (q.s + n.e) / 2; // they start together: half the time each
+    q.e = Math.max(q.s + 0.05, n.s - gap);
+  }
 }
 /* for viewers: 4 s of ♪ title ♪ where a song starts and ［掌聲］ where the audience does, never over a spoken line */
 function withSounds(talk, a, z, fps) {

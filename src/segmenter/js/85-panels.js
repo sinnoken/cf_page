@@ -81,6 +81,7 @@ function splitHere() {
 }
 function renderEdgeBar() {
   const el = $('#edgeBar');
+  if (renderEdgeBar.typing) return;
   if (!S.blocks.length) {
     el.hidden = true;
     return;
@@ -129,8 +130,16 @@ $('#edgeBar').addEventListener('click', e => {
   else if (x === 'undo') undo();
   else if (x === 'redo') redo();
 });
+// while a time is being typed the bar is not redrawn
+$('#edgeBar').addEventListener('input', () => (renderEdgeBar.typing = true));
+$('#edgeBar').addEventListener('focusout', () => {
+  if (!renderEdgeBar.typing) return;
+  renderEdgeBar.typing = false;
+  setTimeout(renderEdgeBar, 0);
+});
 $('#edgeBar').addEventListener('change', e => {
   if (e.target.id === 'eT') {
+    renderEdgeBar.typing = false;
     const t = parseT(e.target.value);
     if (isNaN(t)) return renderEdgeBar();
     setEdge(S.edge, t);
@@ -147,8 +156,29 @@ function renderAll() {
   renderTextBox();
   capsUpdate();
 }
+/* the list is not redrawn under the user's hands: while a name field has focus, while one hands its value over (then the next
+   field has no focus yet), or under the pointer during an analysis. listSettle draws what was put off */
+const inName = () => !!document.activeElement?.matches?.('input.nm,input.pn');
+function listSettle() {
+  if (!renderList.pending) return;
+  renderList.pending = false;
+  renderList();
+}
+function fromField(fn) {
+  renderList.hold = true;
+  try {
+    fn();
+  } finally {
+    setTimeout(() => {
+      renderList.hold = false;
+      listSettle();
+    }, 0);
+  }
+}
+const blockOf = el => S.blocks.findIndex(b => b.id === +el.dataset.id),
+  partRow = el => (+el.dataset.t ? S.parts.findIndex(t => Math.abs(t - el.dataset.t) < 0.05) + 1 || -1 : 0);
 function renderList() {
-  if ((S.busy && listHover) || document.activeElement?.matches?.('input.nm,input.pn')) {
+  if ((S.busy && listHover) || renderList.hold || inName()) {
     renderList.pending = true;
     return;
   }
@@ -157,7 +187,7 @@ function renderList() {
     k = 0;
   const ps = S.parts;
   const prow = (k, a, e) =>
-    `<tr class="part"><td colspan="4" style="box-shadow:inset 5px 0 0 ${partColor(k)}"><div class="prow"><input class="pn" data-k="${k}" value="${esc(partName(k))}" aria-label="分段名稱"><span class="mute">${fmt(a)}–${fmt(e)}（${fmt(e - a)}）</span>${k ? `<button class="ghost x" data-rmp="${k}" title="移除這個分段點（併入上一段）" aria-label="移除分段點">×</button>` : ''}</div></td></tr>`;
+    `<tr class="part"><td colspan="4" style="box-shadow:inset 5px 0 0 ${partColor(k)}"><div class="prow"><input class="pn" data-t="${a}" value="${esc(partName(k))}" aria-label="分段名稱"><span class="mute">${fmt(a)}–${fmt(e)}（${fmt(e - a)}）</span>${k ? `<button class="ghost x" data-rmp data-t="${a}" title="移除這個分段點（併入上一段）" aria-label="移除分段點">×</button>` : ''}</div></td></tr>`;
   if (ps.length) rows.push(prow(0, 0, ps[0]));
   const CC = colors();
   S.blocks.forEach((b, i) => {
@@ -182,7 +212,7 @@ function renderList() {
         }[ts] || '',
       ph = b.type === 'song' ? '歌名' : firstLine(b) || '例如：MC、安可';
     rows.push(
-      `<tr class="b${i === S.sel ? ' sel' : ''}" data-i="${i}"><td><span class="dot" style="background:${bColor(CC, i)}"></span>${b.type === 'song' ? `第 ${k} 首` : TYPES[b.type]}${warn}${tmark}</td><td><input class="nm" data-i="${i}" value="${esc(b.name || '')}" placeholder="${esc(ph)}" aria-label="名稱"></td><td class="n">${fmt(b.s)}</td><td class="n">${fmt(b.e - b.s)}</td></tr>`
+      `<tr class="b${i === S.sel ? ' sel' : ''}" data-i="${i}" data-id="${b.id}"><td><span class="dot" style="background:${bColor(CC, i)}"></span>${b.type === 'song' ? `第 ${k} 首` : TYPES[b.type]}${warn}${tmark}</td><td><input class="nm" data-i="${i}" data-id="${b.id}" value="${esc(b.name || '')}" placeholder="${esc(ph)}" aria-label="名稱"></td><td class="n">${fmt(b.s)}</td><td class="n">${fmt(b.e - b.s)}</td></tr>`
     );
     while (pi < ps.length && ps[pi] < b.e - 0.05) {
       rows.push(
@@ -207,17 +237,19 @@ function renderList() {
 $('#rows').addEventListener('change', e => {
   const y = e.target.closest('input.pn');
   if (y) {
-    const k = +y.dataset.k,
+    const k = partRow(y),
       v = y.value.trim();
-    docEdit(() => opPartName(k, v));
+    if (k >= 0 && v !== partName(k)) fromField(() => docEdit(() => opPartName(k, v)));
     return;
   }
   const x = e.target.closest('input.nm');
   if (!x) return;
-  const i = +x.dataset.i;
-  if (S.blocks[i]) docEdit(() => opName(i, x.value));
+  const i = blockOf(x);
+  if (i < 0) return toast('這個段落在分析中變了，名稱沒有套用');
+  if (x.value.trim() !== (S.blocks[i].name || '')) fromField(() => docEdit(() => opName(i, x.value)));
 });
 $('#rows').addEventListener('keydown', e => {
+  if (composing(e)) return e.stopPropagation(); // Enter and arrows belong to the input method
   if (e.target.closest('input.pn')) {
     if (e.key === 'Enter') {
       e.preventDefault();
@@ -245,32 +277,27 @@ $('#rows').addEventListener('keydown', e => {
   e.stopPropagation();
 });
 $('#rows').addEventListener('focusout', e => {
-  if (e.target.matches?.('input.nm,input.pn') && renderList.pending) {
-    renderList.pending = false;
-    setTimeout(() => {
-      if (!document.activeElement?.matches?.('input.nm,input.pn')) renderList();
-    }, 0);
-  }
+  if (e.target.matches?.('input.nm,input.pn')) setTimeout(listSettle, 0);
 });
 $('#rows').addEventListener('click', e => {
   const rm = e.target.closest('[data-rmp]');
   if (rm) {
-    const k = +rm.dataset.rmp;
+    const k = partRow(rm);
+    if (k < 1) return;
     docEdit(() => opParts(S.parts.filter((_, j) => j !== k - 1)), '已移除分段點');
     return;
   }
   if (e.target.closest('input.nm,input.pn')) return;
   const tr = e.target.closest('tr.b');
-  if (tr) {
+  if (tr && blockOf(tr) >= 0) {
     S.edge = -1;
-    select(+tr.dataset.i, !e.altKey);
+    select(blockOf(tr), !e.altKey);
   }
 });
 $('#rows').addEventListener('dblclick', e => {
   const tr = e.target.closest('tr.b');
-  if (tr) {
-    const b = S.blocks[+tr.dataset.i];
-    seek(b.s);
+  if (tr && blockOf(tr) >= 0) {
+    seek(S.blocks[blockOf(tr)].s);
     vid.play().catch(() => {});
   }
 });
@@ -280,10 +307,7 @@ $('.list').addEventListener('pointerenter', () => {
 });
 $('.list').addEventListener('pointerleave', () => {
   listHover = false;
-  if (renderList.pending) {
-    renderList.pending = false;
-    renderList();
-  }
+  listSettle();
 });
 /* the block under the playhead is marked in the list; while playing with the timeline following, the list follows too (not while the pointer is over the list) */
 function showRow(r) {
@@ -309,6 +333,8 @@ function renderSel() {
   const el = $('#sel'),
     i = S.sel,
     b = S.blocks[i];
+  // not under the hands of someone correcting a sentence; 87-text draws it when the field is left
+  if ((renderSel.pending = !!document.activeElement?.closest?.('#sel .lx'))) return;
   if (!b) {
     el.innerHTML = '<p class="mute" style="margin:0">點選段落以編輯。</p>';
     return;

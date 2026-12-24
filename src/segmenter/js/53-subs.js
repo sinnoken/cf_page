@@ -314,7 +314,7 @@ function subCues(lines, lang, opts, models) {
   }
   // (b) chaining, (c) rounding and no overlaps
   const out = all.map(q => {
-    const r = { s: q.s, e: q.e, text: q.lines.join('\n') };
+    const r = { s: q.s, e: Math.min(q.e, q.s + q.maxDur), text: q.lines.join('\n') };
     if (q.flag) r.flag = 1;
     r.li = q.li;
     return r;

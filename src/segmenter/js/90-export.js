@@ -197,6 +197,15 @@ function csv(a, b, fps) {
     );
   return '﻿' + r.join('\r\n');
 }
+// the frame rate of this show; a rate that is not in the list is added to it
+function setFps(f) {
+  const el = $('#xFps'),
+    v = String(f);
+  if (![...el.options].some(o => o.value === v)) el.add(new Option(v, v));
+  el.value = v;
+}
+// the timecode fields each format uses; the others need none
+const TCF = { edl: ['xFps', 'xDf', 'x1h'], fcp: ['xFps'], csv: ['xFps'], srt: ['xFps'], vtt: ['xFps'] };
 let expCache = { text: '', name: '', mime: '' };
 function renderExp() {
   const sc = scopes(),
@@ -206,7 +215,7 @@ function renderExp() {
   sel.value = old && +old < sc.length ? old : '0';
   const s = sc[+sel.value],
     f = $('#xFmt').value,
-    fps = +$('#xFps').value,
+    fps = +$('#xFps').value || S.fps || 30,
     df = $('#xDf').checked && (fps === 29.97 || fps === 59.94),
     talk = $('#xTalk').checked,
     w = [];
@@ -214,7 +223,7 @@ function renderExp() {
   // only the fields and the note that matter for the chosen format
   // srt/vtt keep the frame rate (2-frame gaps between subtitles) but not the timecode options
   $$('[data-pane=exp] .xtc').forEach(
-    l => (l.hidden = ['yt', 'txt'].includes(f) || (['srt', 'vtt'].includes(f) && !l.contains($('#xFps'))) || f === 'seg')
+    l => (l.hidden = !(TCF[f] || []).includes(l.querySelector('input,select').id))
   );
   $('#xNote').textContent =
     {

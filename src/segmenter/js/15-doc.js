@@ -40,6 +40,11 @@ function docReset({ names = false, fix = null } = {}) {
 function docLoad(p) {
   docReset({ names: true });
   S.blocks = p.blocks || [];
+  const ids = new Set(); // every block needs an id of its own: edits find it by id
+  for (const b of S.blocks) {
+    if (!Number.isInteger(b.id) || ids.has(b.id)) b.id = 1 + Math.max(0, ...ids, ...S.blocks.map(x => (Number.isInteger(x.id) ? x.id : 0)));
+    ids.add(b.id);
+  }
   S.parts = p.parts || [];
   S.pn = p.pn || {};
   S.nid = Math.max(1, ...S.blocks.map(b => b.id + 1));
@@ -98,11 +103,16 @@ function docPatch(id, o) {
   UI.save();
   return b;
 }
-function docLine(b, k, text) {
-  const l = b.text.lines[k];
-  l.t = text;
-  l.edited = 1;
-  delete l.flag;
+// a corrected sentence. l: the line as it was drawn; an undo may have replaced it with a copy meanwhile
+function docLine(l, text) {
+  for (const b of S.blocks) {
+    const L = b.text?.lines || [],
+      x = L.includes(l) ? l : L.find(y => y.s === l.s && y.t === l.t);
+    if (!x) continue;
+    x.t = text;
+    x.edited = 1;
+    delete x.flag;
+  }
   UI.save();
 }
 /* ----- operations, inside docEdit ----- */
@@ -170,6 +180,14 @@ function opMerge(i) {
   S.blocks.splice(i + 1, 1);
   docSelect(i);
 }
+// a part's name goes along when its start moves
+function movePartName(old, t) {
+  const a = pk(old),
+    b = pk(t);
+  if (a === b || !S.pn || S.pn[a] == null) return;
+  S.pn[b] = S.pn[a];
+  delete S.pn[a];
+}
 // the junction before block i; also used live while dragging. A part that starts there moves along
 function opEdge(i, t) {
   const a = S.blocks[i - 1],
@@ -177,10 +195,7 @@ function opEdge(i, t) {
     old = b.s;
   t = Math.round(clamp(t, a.s + 1, b.e - 1) * 10) / 10;
   S.parts = S.parts.map(x => (Math.abs(x - old) < 0.6 ? t : x));
-  if (S.pn && S.pn[pk(old)] != null) {
-    S.pn[pk(t)] = S.pn[pk(old)];
-    delete S.pn[pk(old)];
-  }
+  movePartName(old, t);
   a.e = t;
   b.s = t;
   b.conf = 1;
@@ -194,7 +209,10 @@ function opPartsAuto(list) {
   S.parts = list;
 }
 function opPartMove(k, t) {
-  S.parts[k] = Math.round(clamp(t, 1, S.dur - 1) * 10) / 10;
+  t = Math.round(clamp(t, 1, S.dur - 1) * 10) / 10;
+  if (S.parts.some((x, j) => j !== k && Math.abs(x - t) < 0.05)) return; // never onto another part
+  movePartName(S.parts[k], t);
+  S.parts[k] = t;
 }
 function opPartName(k, name) {
   const st = k ? S.parts[k - 1] : 0;

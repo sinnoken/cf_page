@@ -67,7 +67,7 @@ let capSig = '',
 function capsUpdate() {
   const L = allLines(),
     snd = UI.soundCues() ? S.blocks.map(b => [b.type[0], b.s, b.e, b.name].join()).join(';') : '',
-    sig = UI.fps() + ':' + L.length + ':' + L.reduce((s, l) => s + l.t.length + l.s, 0) + ':' + snd;
+    sig = UI.fps() + ':' + snd + ':' + L.map(l => l.s + l.t).join('\n');
   if (sig === capSig) return;
   capSig = sig;
   vid.querySelectorAll('track').forEach(t => t.remove());
@@ -94,8 +94,11 @@ async function recogniseLyric(i, how) {
   const a = how === 'all' ? b.s : how === 'here' ? clamp(vid.currentTime, b.s, b.e) : Math.max(b.s, (b.s + b.e) / 2 - 15),
     z = how === 'all' ? b.e : Math.min(b.e, a + 30);
   if (z - a < 3) return toast('可辨識的範圍太短');
-  if ((await lyricSnippet(b, a, z)) && S.sel === i) renderSel();
+  if (!(await lyricSnippet(b, a, z))) return;
+  if (S.sel === i) renderSel();
+  renderExp();
 }
+let selLines = []; // the sentences in the panel, as drawn
 /* the "文字" section of the selection panel */
 function textSection(i) {
   const b = S.blocks[i];
@@ -109,7 +112,7 @@ function textSection(i) {
   }
   if (b.type !== 'talk') return '';
   const st = textState(b),
-    L = textOf(b),
+    L = (selLines = textOf(b)),
     chip = {
       none: '<span class="chip">尚未轉錄</span>',
       run: '<span class="chip">轉錄中…</span>',
@@ -127,7 +130,7 @@ function textSection(i) {
     L.length
       ? `<ol class="lines">${L.map(
           (l, k) =>
-            `<li data-k="${b.text.lines.indexOf(l)}"><button class="lt" data-a="txSeek" data-t="${l.s}" aria-label="跳到 ${fmt(l.s)}">${fmt(l.s)}</button>${l.flag ? '<span class="unc" title="可能漏字或重複"><i>▲</i></span>' : '<span class="fl"></span>'}<span class="lx" contenteditable="plaintext-only" spellcheck="false">${esc(l.t)}</span></li>`
+            `<li data-k="${k}"><button class="lt" data-a="txSeek" data-t="${l.s}" aria-label="跳到 ${fmt(l.s)}">${fmt(l.s)}</button>${l.flag ? '<span class="unc" title="可能漏字或重複"><i>▲</i></span>' : '<span class="fl"></span>'}<span class="lx" contenteditable="plaintext-only" spellcheck="false">${esc(l.t)}</span></li>`
         ).join('')}</ol><p class="note">點時間跳到那一句；點文字可直接修改，改過的句子會保留。▲ 可能漏字或重複。</p>`
       : st === 'none'
         ? `<p class="note">只轉錄這一段（${fmt(b.e - b.s)}）。全部 MC 一次轉錄：「匯出」分頁。</p>`
@@ -138,7 +141,7 @@ function textSection(i) {
 vid.addEventListener('timeupdate', () => {
   const t = vid.currentTime;
   $$('#sel .lines li').forEach(li => {
-    const l = S.blocks[S.sel]?.text?.lines[+li.dataset.k];
+    const l = selLines[+li.dataset.k];
     li.classList.toggle('now', !!l && t >= l.s && t < l.e);
   });
 });
@@ -146,20 +149,19 @@ vid.addEventListener('timeupdate', () => {
 $('#sel').addEventListener('focusout', e => {
   const x = e.target.closest?.('.lx');
   if (!x) return;
-  const b = S.blocks[S.sel],
-    l = b?.text?.lines[+x.closest('li').dataset.k];
-  if (!l) return;
-  const v = x.textContent.replace(/\s+/g, ' ').trim();
-  if (v === l.t) return;
-  l.t = v;
-  l.edited = 1;
-  delete l.flag;
-  save();
+  if (renderSel.pending) setTimeout(renderSel, 0);
+  const li = x.closest('li'),
+    l = selLines[+li.dataset.k],
+    v = x.textContent.replace(/\s+/g, ' ').trim();
+  if (!l || v === l.t) return;
+  docLine(l, v);
+  li.querySelector('.unc')?.replaceWith(Object.assign(document.createElement('span'), { className: 'fl' }));
   capsUpdate();
+  renderExp();
   renderList();
 });
 $('#sel').addEventListener('keydown', e => {
-  if (e.target.closest?.('.lx') && e.key === 'Enter') {
+  if (e.target.closest?.('.lx') && e.key === 'Enter' && !composing(e)) {
     e.preventDefault();
     e.target.blur();
   }
