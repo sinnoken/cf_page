@@ -244,7 +244,7 @@ async function lyricSnippet(b, a, z) {
     L.inferSec = +((ms0() - t0) / 1000).toFixed(1);
     L.chars = lyric.length;
     if (S.docNo !== doc) return false;
-    docPatch(b.id, { lyric });
+    docPatch(b.id, { lyric, lyricAt: Date.now() });
     return true;
   } catch (e) {
     L.err = String(e.message).slice(0, 200);

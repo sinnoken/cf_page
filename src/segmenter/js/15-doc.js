@@ -73,6 +73,7 @@ function docBegin() {
     { blocks, parts, partsManual } = S;
   docReset({ fix: FIX0() });
   S.base = blocks;
+  S.era++;
   if (partsManual) {
     S.parts = parts;
     S.partsManual = true;
@@ -83,6 +84,7 @@ function docBegin() {
 function docDone(before) {
   S.fix = null;
   S.base = [];
+  S.era++;
   S.undo = before ? [before] : [];
   S.redo = [];
 }
@@ -91,6 +93,7 @@ function docStopped(before) {
   const edited = S.undo.length > 0;
   S.fix = null;
   S.base = [];
+  S.era++;
   if (!before) return;
   const half = docSnap();
   docRestore(before);
@@ -114,8 +117,11 @@ function docEdit(fn, msg) {
 }
 function docRestore(js) {
   const o = JSON.parse(js),
-    lyric = new Map(S.blocks.map(b => [b.id, b.lyric]));
-  for (const b of o.b) if (lyric.get(b.id)) b.lyric = lyric.get(b.id); // recognised since: not an undo step
+    now = new Map(S.blocks.map(b => [b.id, b]));
+  for (const b of o.b) {
+    const c = now.get(b.id); // a lyric recognised since is not an undo step
+    if (c?.lyricAt > (b.lyricAt || 0)) Object.assign(b, { lyric: c.lyric, lyricAt: c.lyricAt });
+  }
   S.blocks = o.b;
   S.parts = o.p;
   S.fix = o.f || null;
@@ -173,18 +179,23 @@ function rangeAdd(R, r) {
   }
   return [...o, r].sort((a, b) => a.s - b.s);
 }
-// a–z was transcribed: sentences the user corrected stay, the others in that stretch are replaced
+// a–z was transcribed: sentences the user corrected stay, the others in that stretch are replaced; a new sentence is left out
+// when corrected ones already cover most of it
 function docText(a, z, { lines, ...how }) {
   const keep = S.text.lines.filter(l => l.edited || midOf(l) < a || midOf(l) >= z),
     mine = keep.filter(l => l.edited);
   S.text = {
     ranges: rangeAdd(S.text.ranges, { s: a, e: z, ...how }),
-    lines: [...keep, ...lines.filter(l => !mine.some(m => twice(m, l)))].sort(byMid)
+    lines: [
+      ...keep,
+      ...lines.filter(l => mine.reduce((s, m) => s + Math.max(0, common(m, l)), 0) <= 0.5 * (l.e - l.s))
+    ].sort(byMid)
   };
   UI.save();
 }
 function docLine(l, text) {
-  if (!S.text.lines.includes(l)) return; // of a show that is no longer open
+  // the block was transcribed again while the sentence was being corrected: the user's version replaces the new one
+  if (!S.text.lines.includes(l)) S.text.lines = [...S.text.lines.filter(x => x.edited || !twice(x, l)), l].sort(byMid);
   l.t = text;
   l.edited = 1;
   delete l.flag;
@@ -312,7 +323,7 @@ function opMerge(i) {
   if (!a.name) a.name = b.name;
   rec('noEdge', b.s);
   if (b.type === 'song') a.type = 'song';
-  if (b.lyric && !a.lyric) a.lyric = b.lyric;
+  if (b.lyric && !a.lyric) a.lyric = b.lyric; // without its lyricAt: undoing the merge takes it away again
   S.blocks.splice(i + 1, 1);
   docSelect(i);
 }
@@ -365,30 +376,28 @@ function docDragEnd(snap, part) {
 }
 /* ----- carrying things over to newly generated blocks ----- */
 // each new block takes over the old one it overlaps most: its id, name, lyric and, if the cut is where it was, the check mark.
+// The longest overlaps choose first: when two songs were one block for a while, its name belongs to the longer one.
 // sources: first the blocks on screen, then for those that found nothing the blocks from before the analysis
 function carry(gen, ...sources) {
   const used = new Set(),
     left = new Set(gen);
-  for (const old of sources)
-    for (const t of left) {
-      let best = null,
-        bo = 0;
+  for (const old of sources) {
+    const pairs = [];
+    for (const t of left)
       for (const o of old) {
-        if (used.has(o.id) || o.type !== t.type) continue;
         const ov = common(o, t);
-        if (ov > bo && ov > 0.5 * Math.min(o.e - o.s, t.e - t.s)) {
-          bo = ov;
-          best = o;
-        }
+        if (o.type === t.type && ov > 0.5 * Math.min(o.e - o.s, t.e - t.s)) pairs.push({ ov, o, t });
       }
-      if (!best) continue;
+    for (const { o, t } of pairs.sort((a, b) => b.ov - a.ov)) {
+      if (!left.has(t) || used.has(o.id)) continue;
       left.delete(t);
-      used.add(best.id);
-      t.id = best.id;
-      if (best.name) t.name = best.name;
-      if (best.lyric) t.lyric = best.lyric;
-      if (best.rev && Math.abs(best.s - t.s) < 0.1) Object.assign(t, { rev: true, conf: best.conf });
+      used.add(o.id);
+      t.id = o.id;
+      if (o.name) t.name = o.name;
+      if (o.lyric) Object.assign(t, { lyric: o.lyric, lyricAt: o.lyricAt });
+      if (o.rev && Math.abs(o.s - t.s) < 0.1) Object.assign(t, { rev: true, conf: o.conf });
     }
+  }
 }
 // re-apply the user's recorded edits to freshly generated blocks
 function applyFix(B) {

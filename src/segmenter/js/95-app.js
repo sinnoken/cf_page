@@ -49,7 +49,7 @@ async function startAuto() {
     if ($('#cMode').value !== 'full' && S.key) {
       const c = await idb.get(S.key + '|F:eat');
       if (S.docNo !== doc) return; // another file was opened meanwhile
-      if (c && c.FM) {
+      if (c && c.FM && cacheFits(c, S.src)) {
         $('#cMode').value = 'full';
         applyMode();
         toast('這支影片做過完整分析，直接用那份結果重算');
@@ -113,10 +113,21 @@ async function openFile(f) {
 // two recordings of the same show: the video and its extracted audio differ in size but not in length
 // (how long the sound is: where it starts can differ too)
 const sameLength = (a, b) => Math.abs(a.dur - (a.shift || 0) - (b.dur - (b.shift || 0))) < 2;
+/* does a project belong to this file? Yes when the size is the same. When only the length is, it may be its extracted sound, or
+   the next part of a recording that the camera cut into equal pieces: the user has to say */
+function belongs(p, name, f, src) {
+  if (name?.size === f.size) return true;
+  if (!sameLength(p, src)) return false;
+  const has = loadSaved(f.name + '|' + f.size)?.blocks?.length;
+  return confirm(
+    `專案檔${name?.name ? `「${name.name}」` : ''}和影片「${f.name}」長度相同，但不是同一個檔案。它們是同一場嗎？\n\n` +
+      `按「確定」：把專案的段落套用到這支影片${has ? '，取代它已有的結果' : ''}。\n按「取消」：當作不同場。`
+  );
+}
 function showFile(f, src, envi) {
   cancelText();
   // a project was loaded first and this is its video
-  const mine = S.projWait && S.blocks.length && (S.projFile?.size === f.size || sameLength(S, src)),
+  const mine = S.projWait && S.blocks.length && belongs(S, S.projFile, f, src),
     was = mine ? project() : null,
     n = Math.ceil(src.dur * 10);
   S.fragTold = 0;
@@ -181,7 +192,11 @@ function showFile(f, src, envi) {
     renderAll();
     if (sv.moved) toast('已載入' + movedNote(sv), true);
   };
-  $('#bFresh').onclick = () => startAuto();
+  // the last result is loaded first: the new analysis then keeps its names and transcript, and can be undone or cancelled
+  $('#bFresh').onclick = () => {
+    if (sv) $('#bResume').onclick();
+    startAuto();
+  };
   renderEnv();
 }
 function closeVideo() {
@@ -205,7 +220,7 @@ async function openProject(f) {
   try {
     let p = readProject(JSON.parse(await f.text()));
     if (S.busy || S.opening) return toast('正在處理影片，請稍候再載入專案檔');
-    const fits = !!S.src && ((!!p.file && p.file.size === S.file.size) || sameLength(p, S.src)),
+    const fits = !!S.src && belongs(p, p.file, S.file, S.src),
       closed = !!S.src && !fits;
     if (closed) closeVideo(); // another show's: it must not be saved under this video
     if (fits) p = rebase(p, S.src);
@@ -378,7 +393,8 @@ $('#bParts').onclick = () => {
 };
 $('#bRerun').onclick = () => {
   if (!S.src || S.opening) return toast('請先開啟影片');
-  if (TX.running || TX.lyric) return toast('正在轉錄，請先取消或等它完成');
+  if (TX.running) return toast('正在轉錄，請先取消或等它完成');
+  if (TX.lyric) return toast('正在辨識歌詞，請等它完成');
   runAnalysis();
 };
 /* keyboard: typing fields, the console and keyboard-focused controls keep their own keys; single-letter shortcuts can be switched off (speech input) */

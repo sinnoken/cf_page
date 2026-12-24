@@ -1604,6 +1604,7 @@ const S = {
   redo: [],
   busy: false, // an analysis is running
   opening: false, // a file is being read; the show on screen is still the one before
+  era: 0, // changes when an analysis begins or ends: a drag that began before that must not go back to where it began
   docNo: 0, // changes with every other show: a result that comes in late can tell it is not wanted any more
   nid: 1
 };
@@ -1820,6 +1821,7 @@ function docBegin() {
     { blocks, parts, partsManual } = S;
   docReset({ fix: FIX0() });
   S.base = blocks;
+  S.era++;
   if (partsManual) {
     S.parts = parts;
     S.partsManual = true;
@@ -1830,6 +1832,7 @@ function docBegin() {
 function docDone(before) {
   S.fix = null;
   S.base = [];
+  S.era++;
   S.undo = before ? [before] : [];
   S.redo = [];
 }
@@ -1838,6 +1841,7 @@ function docStopped(before) {
   const edited = S.undo.length > 0;
   S.fix = null;
   S.base = [];
+  S.era++;
   if (!before) return;
   const half = docSnap();
   docRestore(before);
@@ -1861,8 +1865,11 @@ function docEdit(fn, msg) {
 }
 function docRestore(js) {
   const o = JSON.parse(js),
-    lyric = new Map(S.blocks.map(b => [b.id, b.lyric]));
-  for (const b of o.b) if (lyric.get(b.id)) b.lyric = lyric.get(b.id); // recognised since: not an undo step
+    now = new Map(S.blocks.map(b => [b.id, b]));
+  for (const b of o.b) {
+    const c = now.get(b.id); // a lyric recognised since is not an undo step
+    if (c?.lyricAt > (b.lyricAt || 0)) Object.assign(b, { lyric: c.lyric, lyricAt: c.lyricAt });
+  }
   S.blocks = o.b;
   S.parts = o.p;
   S.fix = o.f || null;
@@ -1920,18 +1927,23 @@ function rangeAdd(R, r) {
   }
   return [...o, r].sort((a, b) => a.s - b.s);
 }
-// a–z was transcribed: sentences the user corrected stay, the others in that stretch are replaced
+// a–z was transcribed: sentences the user corrected stay, the others in that stretch are replaced; a new sentence is left out
+// when corrected ones already cover most of it
 function docText(a, z, { lines, ...how }) {
   const keep = S.text.lines.filter(l => l.edited || midOf(l) < a || midOf(l) >= z),
     mine = keep.filter(l => l.edited);
   S.text = {
     ranges: rangeAdd(S.text.ranges, { s: a, e: z, ...how }),
-    lines: [...keep, ...lines.filter(l => !mine.some(m => twice(m, l)))].sort(byMid)
+    lines: [
+      ...keep,
+      ...lines.filter(l => mine.reduce((s, m) => s + Math.max(0, common(m, l)), 0) <= 0.5 * (l.e - l.s))
+    ].sort(byMid)
   };
   UI.save();
 }
 function docLine(l, text) {
-  if (!S.text.lines.includes(l)) return; // of a show that is no longer open
+  // the block was transcribed again while the sentence was being corrected: the user's version replaces the new one
+  if (!S.text.lines.includes(l)) S.text.lines = [...S.text.lines.filter(x => x.edited || !twice(x, l)), l].sort(byMid);
   l.t = text;
   l.edited = 1;
   delete l.flag;
@@ -2059,7 +2071,7 @@ function opMerge(i) {
   if (!a.name) a.name = b.name;
   rec('noEdge', b.s);
   if (b.type === 'song') a.type = 'song';
-  if (b.lyric && !a.lyric) a.lyric = b.lyric;
+  if (b.lyric && !a.lyric) a.lyric = b.lyric; // without its lyricAt: undoing the merge takes it away again
   S.blocks.splice(i + 1, 1);
   docSelect(i);
 }
@@ -2112,30 +2124,28 @@ function docDragEnd(snap, part) {
 }
 /* ----- carrying things over to newly generated blocks ----- */
 // each new block takes over the old one it overlaps most: its id, name, lyric and, if the cut is where it was, the check mark.
+// The longest overlaps choose first: when two songs were one block for a while, its name belongs to the longer one.
 // sources: first the blocks on screen, then for those that found nothing the blocks from before the analysis
 function carry(gen, ...sources) {
   const used = new Set(),
     left = new Set(gen);
-  for (const old of sources)
-    for (const t of left) {
-      let best = null,
-        bo = 0;
+  for (const old of sources) {
+    const pairs = [];
+    for (const t of left)
       for (const o of old) {
-        if (used.has(o.id) || o.type !== t.type) continue;
         const ov = common(o, t);
-        if (ov > bo && ov > 0.5 * Math.min(o.e - o.s, t.e - t.s)) {
-          bo = ov;
-          best = o;
-        }
+        if (o.type === t.type && ov > 0.5 * Math.min(o.e - o.s, t.e - t.s)) pairs.push({ ov, o, t });
       }
-      if (!best) continue;
+    for (const { o, t } of pairs.sort((a, b) => b.ov - a.ov)) {
+      if (!left.has(t) || used.has(o.id)) continue;
       left.delete(t);
-      used.add(best.id);
-      t.id = best.id;
-      if (best.name) t.name = best.name;
-      if (best.lyric) t.lyric = best.lyric;
-      if (best.rev && Math.abs(best.s - t.s) < 0.1) Object.assign(t, { rev: true, conf: best.conf });
+      used.add(o.id);
+      t.id = o.id;
+      if (o.name) t.name = o.name;
+      if (o.lyric) Object.assign(t, { lyric: o.lyric, lyricAt: o.lyricAt });
+      if (o.rev && Math.abs(o.s - t.s) < 0.1) Object.assign(t, { rev: true, conf: o.conf });
     }
+  }
 }
 // re-apply the user's recorded edits to freshly generated blocks
 function applyFix(B) {
@@ -2806,7 +2816,7 @@ class Feat {
   }
 }
 /* ---------- performance log (local only; user copies it back to Claude) ---------- */
-const VER = '2026-12-24d';
+const VER = '2026-12-25a';
 // the log survives version updates (the time estimates calibrate on it); PERF_FMT changes only when its shape changes
 const PERF_FMT = 1;
 const PERF = (() => {
@@ -4439,7 +4449,7 @@ async function lyricSnippet(b, a, z) {
     L.inferSec = +((ms0() - t0) / 1000).toFixed(1);
     L.chars = lyric.length;
     if (S.docNo !== doc) return false;
-    docPatch(b.id, { lyric });
+    docPatch(b.id, { lyric, lyricAt: Date.now() });
     return true;
   } catch (e) {
     L.err = String(e.message).slice(0, 200);
@@ -4836,7 +4846,7 @@ function withSounds(talk, a, z, fps) {
     if ((b.type !== 'song' && b.type !== 'crowd') || b.e <= a || b.s >= z) continue;
     const before = talk.filter(c => c.s < b.s + 0.01 && c.e > b.s - gap).at(-1),
       s = before ? before.e + gap : b.s,
-      next = talk.find(c => c.s >= s),
+      next = talk.find(c => c.s >= s - 0.002),
       e = Math.min(s + 4, b.e, next ? next.s - gap : Infinity);
     if (e - s < 5 / 6) continue; // too short to read
     const t = b.type === 'crowd' ? '［掌聲］' : `♪ ${b.name || '音樂'} ♪`;
@@ -7469,8 +7479,11 @@ cv.addEventListener('pointerdown', e => {
     snap: docSnap(),
     t0: h.k === 'edge' ? S.blocks[h.i].s : 0,
     id: h.k === 'edge' ? S.blocks[h.i].id : null,
-    pt: h.k === 'part' ? S.parts[h.i] : null
+    pt: h.k === 'part' ? S.parts[h.i] : null,
+    conf: h.k === 'edge' ? S.blocks[h.i].conf : null,
+    era: S.era
   };
+  drag.p0 = drag.pt;
   if (h.k === 'edge') {
     S.edge = h.i;
   }
@@ -7532,7 +7545,30 @@ cv.addEventListener('pointermove', e => {
 function dropDrag() {
   const d = drag;
   drag = null;
-  if (d?.moved && (d.h.k === 'edge' || d.h.k === 'part')) docRestore(d.snap);
+  if (!d?.moved || (d.h.k !== 'edge' && d.h.k !== 'part')) return;
+  const snap = dragFrom(d);
+  if (snap) docRestore(snap);
+}
+// the state before a drag. When an analysis ended meanwhile its result replaced that: then the result, with only this put back
+function dragFrom(d) {
+  if (d.era === S.era) return d.snap;
+  if (d.h.k === 'part') {
+    const k = S.parts.findIndex(x => Math.abs(x - d.pt) < 0.06);
+    if (k < 0) return null;
+    const t = S.parts[k];
+    opPartMove(k, d.p0);
+    const snap = docSnap();
+    opPartMove(k, t);
+    return snap;
+  }
+  const i = S.blocks.findIndex(b => b.id === d.id);
+  if (i < 1) return null;
+  const t = S.blocks[i].s;
+  opEdge(i, d.t0);
+  S.blocks.at(i).conf = d.conf;
+  const snap = docSnap();
+  opEdge(i, t);
+  return snap;
 }
 for (const ev of ['pointerup', 'pointercancel'])
   cv.addEventListener(ev, e => {
@@ -7547,6 +7583,8 @@ cv.addEventListener('pointerup', e => {
   const r = cv.getBoundingClientRect(),
     px = e.clientX - r.left;
   if (d.moved && (d.h.k === 'edge' || d.h.k === 'part')) {
+    d.snap = dragFrom(d);
+    if (!d.snap) return renderAll();
     if (d.h.k === 'part') {
       docDragEnd(d.snap, true);
       UI.edited('已移動分段點');
@@ -7742,7 +7780,7 @@ function splitHere() {
 }
 function renderEdgeBar() {
   const el = $('#edgeBar');
-  if (renderEdgeBar.typing) return;
+  if (renderEdgeBar.typing || whilePressed()) return;
   if (!S.blocks.length) {
     el.hidden = true;
     return;
@@ -7759,7 +7797,7 @@ function renderEdgeBar() {
       b = S.blocks[i],
       u = b.type === 'song' && a.type === 'song' && b.conf < 0.6;
     el.classList.toggle('on', !b.rev);
-    el.innerHTML = `<div class="row"><b>接點 ${i}／${n}</b><span class="lbl">${esc(labelOf(i - 1))} → ${esc(labelOf(i))}</span><input id="eT" value="${fmtP(b.s)}" inputmode="decimal" aria-label="接點時間">${b.rev ? '<span class="sm">✓</span>' : u ? '<span class="unc sm"><i>▲</i></span>' : ''}${prog}
+    el.innerHTML = `<div class="row"><b>接點 ${i}／${n}</b><span class="lbl">${esc(labelOf(i - 1))} → ${esc(labelOf(i))}</span><input id="eT" data-id="${b.id}" value="${fmtP(b.s)}" inputmode="decimal" aria-label="接點時間">${b.rev ? '<span class="sm">✓</span>' : u ? '<span class="unc sm"><i>▲</i></span>' : ''}${prog}
       <span class="grp"><button class="ghost" data-x="up" title="上一個接點（↑）" aria-label="上一個接點">↑</button><button class="ghost" data-x="down" title="下一個接點（↓）" aria-label="下一個接點">↓</button><button class="ghost" data-x="hear" title="從接點前 3 秒播放">試聽 <kbd>P</kbd></button><button data-x="ok">確認 <kbd>Enter</kbd></button></span>
       <span class="grp"><button class="ghost" data-x="mb" title="這段併進前一段">前合併 <kbd>Q</kbd></button><button class="ghost" data-x="mf"${i < n ? '' : ' disabled'} title="下一段併進這段">後合併 <kbd>E</kbd></button><button class="ghost" data-x="split" title="在播放位置切開">切開 <kbd>S</kbd></button></span>
       <span class="grp nud"><button class="ghost" data-n="-1">−1</button><button class="ghost" data-n="-0.1">−.1</button><button class="ghost" data-n="0.1">+.1</button><button class="ghost" data-n="1">+1</button><button class="ghost" data-x="toPlay" title="接點移到播放位置">對齊播放 <kbd>I</kbd></button></span>
@@ -7803,10 +7841,32 @@ $('#edgeBar').addEventListener('change', e => {
     renderEdgeBar.typing = false;
     const t = parseT(e.target.value);
     if (isNaN(t)) return renderEdgeBar();
-    setEdge(S.edge, t);
+    const i = blockOf(e.target); // a running analysis may have changed the numbering since it was drawn
+    if (i < 1) {
+      renderEdgeBar();
+      return toast('這個接點在分析中變了，時間沒有套用');
+    }
+    setEdge(i, t);
   }
 });
+/* between pressing the mouse on a list, the bar or the panel and letting go nothing there is redrawn: the click would find its
+   button gone (leaving a name field redraws the list at that very moment) */
+let pressed = false;
+function whilePressed() {
+  if (pressed) renderAll.pending = true;
+  return pressed;
+}
+function letGo() {
+  if (!pressed) return;
+  pressed = false;
+  setTimeout(() => renderAll.pending && renderAll(), 0); // after the click
+}
+document.addEventListener('pointerdown', e => (pressed = !!e.target.closest?.('#rows,#edgeBar,#sel')), true);
+for (const ev of ['pointerup', 'pointercancel', 'dragend']) document.addEventListener(ev, letGo, true);
+document.addEventListener('pointermove', e => e.buttons || letGo(), true);
+window.addEventListener('blur', letGo);
 function renderAll() {
+  renderAll.pending = false;
   docSyncSel();
   draw();
   renderList();
@@ -7839,6 +7899,7 @@ function fromField(fn) {
 const blockOf = el => S.blocks.findIndex(b => b.id === +el.dataset.id),
   partRow = el => (+el.dataset.t ? S.parts.findIndex(t => Math.abs(t - el.dataset.t) < 0.05) + 1 || -1 : 0);
 function renderList() {
+  if (whilePressed()) return;
   if ((S.busy && listHover) || renderList.hold || inName()) {
     renderList.pending = true;
     return;
@@ -7994,6 +8055,7 @@ function renderSel() {
   const el = $('#sel'),
     i = S.sel,
     b = S.blocks[i];
+  if (whilePressed()) return;
   // not under the hands of someone correcting a sentence; 87-text draws it when the field is left
   if ((renderSel.pending = !!document.activeElement?.closest?.('#sel .lx'))) return;
   if (!b) {
@@ -8236,7 +8298,8 @@ async function recogniseLyric(i, how) {
   if (S.sel === i) renderSel();
   renderExp();
 }
-let selLines = []; // the sentences in the panel, as drawn
+let selLines = [], // the sentences in the panel, as drawn
+  selDoc = 0; // and the show they are of
 /* the "文字" section of the selection panel */
 function textSection(i) {
   const b = S.blocks[i];
@@ -8250,7 +8313,7 @@ function textSection(i) {
   }
   if (b.type !== 'talk') return '';
   const st = textState(b),
-    L = (selLines = textOf(b)),
+    L = textOf(b),
     chip = {
       none: '<span class="chip">尚未轉錄</span>',
       run: '<span class="chip">轉錄中…</span>',
@@ -8263,6 +8326,8 @@ function textSection(i) {
       st === 'run' || st === 'wait'
         ? '<button class="ghost" data-a="txCancel">取消</button>'
         : `<button${st === 'none' ? '' : ' class="ghost"'} data-a="txThis">${st === 'none' ? '轉錄這段' : '重新轉錄'}</button>${L.length ? '<button class="ghost" data-a="txCopy">複製全文</button>' : ''}`;
+  selLines = L;
+  selDoc = S.docNo;
   return `<section class="txt" aria-label="文字"><div class="row"><h4>文字</h4>${chip}<span class="sp"></span>${btn}</div>
   ${
     L.length
@@ -8295,7 +8360,7 @@ $('#sel').addEventListener('focusout', e => {
   const li = x.closest('li'),
     l = selLines[+li.dataset.k],
     v = x.textContent.replace(/\s+/g, ' ').trim();
-  if (!l || v === l.t) return;
+  if (!l || v === l.t || selDoc !== S.docNo) return;
   docLine(l, v);
   li.querySelector('.unc')?.replaceWith(Object.assign(document.createElement('span'), { className: 'fl' }));
   capsUpdate();
@@ -8698,7 +8763,7 @@ async function startAuto() {
     if ($('#cMode').value !== 'full' && S.key) {
       const c = await idb.get(S.key + '|F:eat');
       if (S.docNo !== doc) return; // another file was opened meanwhile
-      if (c && c.FM) {
+      if (c && c.FM && cacheFits(c, S.src)) {
         $('#cMode').value = 'full';
         applyMode();
         toast('這支影片做過完整分析，直接用那份結果重算');
@@ -8762,10 +8827,21 @@ async function openFile(f) {
 // two recordings of the same show: the video and its extracted audio differ in size but not in length
 // (how long the sound is: where it starts can differ too)
 const sameLength = (a, b) => Math.abs(a.dur - (a.shift || 0) - (b.dur - (b.shift || 0))) < 2;
+/* does a project belong to this file? Yes when the size is the same. When only the length is, it may be its extracted sound, or
+   the next part of a recording that the camera cut into equal pieces: the user has to say */
+function belongs(p, name, f, src) {
+  if (name?.size === f.size) return true;
+  if (!sameLength(p, src)) return false;
+  const has = loadSaved(f.name + '|' + f.size)?.blocks?.length;
+  return confirm(
+    `專案檔${name?.name ? `「${name.name}」` : ''}和影片「${f.name}」長度相同，但不是同一個檔案。它們是同一場嗎？\n\n` +
+      `按「確定」：把專案的段落套用到這支影片${has ? '，取代它已有的結果' : ''}。\n按「取消」：當作不同場。`
+  );
+}
 function showFile(f, src, envi) {
   cancelText();
   // a project was loaded first and this is its video
-  const mine = S.projWait && S.blocks.length && (S.projFile?.size === f.size || sameLength(S, src)),
+  const mine = S.projWait && S.blocks.length && belongs(S, S.projFile, f, src),
     was = mine ? project() : null,
     n = Math.ceil(src.dur * 10);
   S.fragTold = 0;
@@ -8830,7 +8906,11 @@ function showFile(f, src, envi) {
     renderAll();
     if (sv.moved) toast('已載入' + movedNote(sv), true);
   };
-  $('#bFresh').onclick = () => startAuto();
+  // the last result is loaded first: the new analysis then keeps its names and transcript, and can be undone or cancelled
+  $('#bFresh').onclick = () => {
+    if (sv) $('#bResume').onclick();
+    startAuto();
+  };
   renderEnv();
 }
 function closeVideo() {
@@ -8854,7 +8934,7 @@ async function openProject(f) {
   try {
     let p = readProject(JSON.parse(await f.text()));
     if (S.busy || S.opening) return toast('正在處理影片，請稍候再載入專案檔');
-    const fits = !!S.src && ((!!p.file && p.file.size === S.file.size) || sameLength(p, S.src)),
+    const fits = !!S.src && belongs(p, p.file, S.file, S.src),
       closed = !!S.src && !fits;
     if (closed) closeVideo(); // another show's: it must not be saved under this video
     if (fits) p = rebase(p, S.src);
@@ -9027,7 +9107,8 @@ $('#bParts').onclick = () => {
 };
 $('#bRerun').onclick = () => {
   if (!S.src || S.opening) return toast('請先開啟影片');
-  if (TX.running || TX.lyric) return toast('正在轉錄，請先取消或等它完成');
+  if (TX.running) return toast('正在轉錄，請先取消或等它完成');
+  if (TX.lyric) return toast('正在辨識歌詞，請等它完成');
   runAnalysis();
 };
 /* keyboard: typing fields, the console and keyboard-focused controls keep their own keys; single-letter shortcuts can be switched off (speech input) */

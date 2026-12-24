@@ -1,5 +1,5 @@
 /* ---------- performance log (local only; user copies it back to Claude) ---------- */
-const VER = '2026-12-24d';
+const VER = '2026-12-25a';
 // the log survives version updates (the time estimates calibrate on it); PERF_FMT changes only when its shape changes
 const PERF_FMT = 1;
 const PERF = (() => {

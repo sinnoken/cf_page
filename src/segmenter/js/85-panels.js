@@ -81,7 +81,7 @@ function splitHere() {
 }
 function renderEdgeBar() {
   const el = $('#edgeBar');
-  if (renderEdgeBar.typing) return;
+  if (renderEdgeBar.typing || whilePressed()) return;
   if (!S.blocks.length) {
     el.hidden = true;
     return;
@@ -98,7 +98,7 @@ function renderEdgeBar() {
       b = S.blocks[i],
       u = b.type === 'song' && a.type === 'song' && b.conf < 0.6;
     el.classList.toggle('on', !b.rev);
-    el.innerHTML = `<div class="row"><b>接點 ${i}／${n}</b><span class="lbl">${esc(labelOf(i - 1))} → ${esc(labelOf(i))}</span><input id="eT" value="${fmtP(b.s)}" inputmode="decimal" aria-label="接點時間">${b.rev ? '<span class="sm">✓</span>' : u ? '<span class="unc sm"><i>▲</i></span>' : ''}${prog}
+    el.innerHTML = `<div class="row"><b>接點 ${i}／${n}</b><span class="lbl">${esc(labelOf(i - 1))} → ${esc(labelOf(i))}</span><input id="eT" data-id="${b.id}" value="${fmtP(b.s)}" inputmode="decimal" aria-label="接點時間">${b.rev ? '<span class="sm">✓</span>' : u ? '<span class="unc sm"><i>▲</i></span>' : ''}${prog}
       <span class="grp"><button class="ghost" data-x="up" title="上一個接點（↑）" aria-label="上一個接點">↑</button><button class="ghost" data-x="down" title="下一個接點（↓）" aria-label="下一個接點">↓</button><button class="ghost" data-x="hear" title="從接點前 3 秒播放">試聽 <kbd>P</kbd></button><button data-x="ok">確認 <kbd>Enter</kbd></button></span>
       <span class="grp"><button class="ghost" data-x="mb" title="這段併進前一段">前合併 <kbd>Q</kbd></button><button class="ghost" data-x="mf"${i < n ? '' : ' disabled'} title="下一段併進這段">後合併 <kbd>E</kbd></button><button class="ghost" data-x="split" title="在播放位置切開">切開 <kbd>S</kbd></button></span>
       <span class="grp nud"><button class="ghost" data-n="-1">−1</button><button class="ghost" data-n="-0.1">−.1</button><button class="ghost" data-n="0.1">+.1</button><button class="ghost" data-n="1">+1</button><button class="ghost" data-x="toPlay" title="接點移到播放位置">對齊播放 <kbd>I</kbd></button></span>
@@ -142,10 +142,32 @@ $('#edgeBar').addEventListener('change', e => {
     renderEdgeBar.typing = false;
     const t = parseT(e.target.value);
     if (isNaN(t)) return renderEdgeBar();
-    setEdge(S.edge, t);
+    const i = blockOf(e.target); // a running analysis may have changed the numbering since it was drawn
+    if (i < 1) {
+      renderEdgeBar();
+      return toast('這個接點在分析中變了，時間沒有套用');
+    }
+    setEdge(i, t);
   }
 });
+/* between pressing the mouse on a list, the bar or the panel and letting go nothing there is redrawn: the click would find its
+   button gone (leaving a name field redraws the list at that very moment) */
+let pressed = false;
+function whilePressed() {
+  if (pressed) renderAll.pending = true;
+  return pressed;
+}
+function letGo() {
+  if (!pressed) return;
+  pressed = false;
+  setTimeout(() => renderAll.pending && renderAll(), 0); // after the click
+}
+document.addEventListener('pointerdown', e => (pressed = !!e.target.closest?.('#rows,#edgeBar,#sel')), true);
+for (const ev of ['pointerup', 'pointercancel', 'dragend']) document.addEventListener(ev, letGo, true);
+document.addEventListener('pointermove', e => e.buttons || letGo(), true);
+window.addEventListener('blur', letGo);
 function renderAll() {
+  renderAll.pending = false;
   docSyncSel();
   draw();
   renderList();
@@ -178,6 +200,7 @@ function fromField(fn) {
 const blockOf = el => S.blocks.findIndex(b => b.id === +el.dataset.id),
   partRow = el => (+el.dataset.t ? S.parts.findIndex(t => Math.abs(t - el.dataset.t) < 0.05) + 1 || -1 : 0);
 function renderList() {
+  if (whilePressed()) return;
   if ((S.busy && listHover) || renderList.hold || inName()) {
     renderList.pending = true;
     return;
@@ -333,6 +356,7 @@ function renderSel() {
   const el = $('#sel'),
     i = S.sel,
     b = S.blocks[i];
+  if (whilePressed()) return;
   // not under the hands of someone correcting a sentence; 87-text draws it when the field is left
   if ((renderSel.pending = !!document.activeElement?.closest?.('#sel .lx'))) return;
   if (!b) {

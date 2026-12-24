@@ -18,6 +18,7 @@ const start = () => {
   X.docLoad({ v: 2, blocks: [B(1, 'song', 0, 100, { name: '甲' }), B(2, 'talk', 100, 160), B(3, 'song', 160, 200)], parts: [], pn: {} });
   put(100, 160, L(100, 110, '一'), L(115, 125, '二'), L(128, 140, '三'), L(145, 158, '四'));
 };
+const gen = (...a) => a.map(([type, s, e]) => ({ id: X.S.nid++, type, s, e, name: '', conf: 0.5 }));
 test('split and merge neither double nor lose a sentence', () => {
   start(); X.docEdit(() => X.opSplit(1, 130));
   assert.deepEqual(shown(), ['', '一 二', '三 四', '']); // 三 has its middle at 134
@@ -28,7 +29,7 @@ test('split and merge neither double nor lose a sentence', () => {
 });
 test('undo and redo leave transcripts, corrections and lyrics alone', () => {
   start(); X.docEdit(() => X.opName(0, '乙')); X.docEdit(() => X.opSplit(1, 130));
-  put(130, 160, L(131, 150, '新三四')); X.docLine(X.S.text.lines[0], '一改'); X.docPatch(1, { lyric: 'la' });
+  put(130, 160, L(131, 150, '新三四')); X.docLine(X.S.text.lines[0], '一改'); X.docPatch(1, { lyric: 'la', lyricAt: 1 });
   X.undo(); X.undo();
   assert.deepEqual(shown(), ['', '一改 二 新三四', '']); assert.equal(X.S.blocks[0].name, '甲'); assert.equal(X.S.blocks[0].lyric, 'la');
   X.redo(); X.redo(); assert.deepEqual(shown(), ['', '一改 二', '新三四', '']);
@@ -39,8 +40,23 @@ test('a second transcription keeps the corrected sentences and does not write th
   assert.deepEqual(all(), ['壹', '二改', '參']);
   assert.deepEqual(states(), ['none', 'ok', 'none']);
 });
-test('a sentence that is no longer in the show is not brought back', () => {
-  start(); const l = X.S.text.lines[0]; put(100, 160, L(100, 110, '新')); X.docLine(l, 'x'); assert.deepEqual(all(), ['新']);
+test('a sentence corrected while its block is transcribed again: the correction wins over the new version', () => {
+  start(); const l = X.S.text.lines[0]; put(100, 160, L(100, 111, '新一'), L(115, 126, '新二')); X.docLine(l, '一改');
+  assert.deepEqual(all(), ['一改', '新二']);
+});
+test('a long new sentence is not lost because of a short corrected one inside it', () => {
+  start(); X.S.text.lines[1].edited = 1; put(100, 160, L(100, 140, '很長的一句'), L(117, 124, '重複')); assert.deepEqual(all().sort(), ['很長的一句', '二'].sort());
+  const c = X.allCues(); assert.ok(c.length >= 2 && c.every((q, i) => q.e > q.s && (!i || q.s >= c[i - 1].e)), JSON.stringify(c));
+});
+test('undoing a merge takes the lyric back that came with it; one recognised later stays', () => {
+  X.S.dur = 200; X.docLoad({ v: 2, blocks: [B(1, 'song', 0, 100, { name: 'A' }), B(2, 'song', 100, 200, { name: 'B', lyric: 'b', lyricAt: 5 })] });
+  X.docEdit(() => X.opMerge(0)); assert.equal(X.S.blocks[0].lyric, 'b'); X.undo(); assert.deepEqual(plain(X.S.blocks.map(b => b.lyric || '')), ['', 'b']);
+  X.docEdit(() => X.opName(0, 'C')); X.docPatch(1, { lyric: 'a', lyricAt: 9 }); X.undo(); assert.deepEqual(plain(X.S.blocks.map(b => b.lyric || '')), ['a', 'b']);
+});
+test('two songs that were one block for a while get their own names back', () => {
+  X.S.dur = 200; X.docLoad({ v: 2, blocks: [B(1, 'song', 0, 90, { name: 'A', lyric: 'a' }), B(2, 'song', 90, 200, { name: 'B' })] }); X.docBegin(); X.S.busy = true;
+  X.docGenerated(gen(['song', 0, 200]), { parts: () => [] }); X.docGenerated(gen(['song', 0, 90], ['song', 90, 200]), { parts: () => [] }); X.S.busy = false; X.docDone(null);
+  assert.deepEqual(plain(X.S.blocks.map(b => [b.name, b.lyric || ''])), [['A', 'a'], ['B', '']]);
 });
 test('state of a block: whole, partly, not at all', () => {
   start(); X.docEdit(() => X.opEdge(2, 170)); assert.equal(states()[1], 'stale');
@@ -57,7 +73,6 @@ test('saving and loading gives the same show; the file still reads as the old fo
   assert.deepEqual(after.b, before.b); assert.deepEqual(after.t.lines, before.t.lines); assert.equal(cov(after.t), cov(before.t));
 });
 /* ----- a new analysis, a new cut ----- */
-const gen = (...a) => a.map(([type, s, e]) => ({ id: X.S.nid++, type, s, e, name: '', conf: 0.5 }));
 const ids = () => assert.equal(new Set(plain(X.S.blocks.map(b => b.id))).size, X.S.blocks.length);
 test('analysing again keeps names, lyrics, check marks and the transcript; one undo goes back', () => {
   start(); X.docPatch(1, { lyric: 'la' }); X.docEdit(() => X.opConfirm(2)); X.docEdit(() => X.opName(2, '丙')); const old = plain(X.S.blocks);

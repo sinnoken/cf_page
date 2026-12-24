@@ -42,6 +42,8 @@ const URL_ = `http://localhost:${srv.address().port}/apps/segmenter/?hooks`,
   p = await b.newPage(), errs = [];
 await p.setViewport({ width: 1500, height: 1100 });
 p.on('pageerror', e => errs.push(e.message));
+let answer = true, asked = [];
+p.on('dialog', d => { asked.push(d.message()); return answer ? d.accept() : d.dismiss(); });
 const ev = (f, ...a) => p.evaluate(f, ...a),
   wait = ms => new Promise(r => setTimeout(r, ms)),
   until = (f, ...a) => p.waitForFunction(f, { timeout: 120000, polling: 50 }, ...a),
@@ -179,10 +181,13 @@ await check("another show's project closes the video and is not saved under it",
   assert.deepEqual(await summary('a.m4a'), a);
   assert.deepEqual(await ev(() => [__S.key, __S.src, __S.P, document.querySelector('#vid').getAttribute('src')]), ['', null, null, null]);
 });
-await check('a project of the same show by length is laid onto the open video; opened first, it waits for the video', async () => {
-  await fresh(); await open('a.m4a'); const dur = await ev(() => __S.dur);
-  const o = { dur, parts: [], blocks: [{ id: 1, type: 'song', s: 0, e: dur, name: '專案的歌', conf: 1 }], file: { name: 'full.mp4', size: 5 } };
-  await load(o); assert.deepEqual(await ev(() => [__S.file.name, __S.blocks[0].name]), ['a.m4a', '專案的歌']); assert.match((await summary('a.m4a')).join(), /專案的歌/);
+await check('a project of the same length but another file: the user says whether it is the same show', async () => {
+  await fresh(); await open('a.m4a'); await name('A的歌'); await wait(50); const dur = await ev(() => __S.dur), a = await summary('a.m4a');
+  const o = { dur, parts: [], blocks: [{ id: 1, type: 'song', s: 0, e: dur, name: '專案的歌', conf: 1 }], file: { name: 'part2.mp4', size: 5 } };
+  answer = false; asked = []; await load(o); await name('改'); await wait(50);
+  assert.equal(asked.length, 1); assert.match(asked[0], /取代它已有的結果/); assert.deepEqual(await summary('a.m4a'), a); assert.equal(await ev(() => __S.src), null);
+  await pick('a.m4a'); await until(() => __S.file?.name === 'a.m4a' && !document.querySelector('#resume').hidden); assert.equal(asked.length, 2); assert.deepEqual(await summary('a.m4a'), a);
+  answer = true; await click('#bResume'); await wait(100); await load(o); assert.match((await summary('a.m4a')).join(), /專案的歌/);
   await fresh(); await load(o); await pick('a.m4a'); await until(() => __S.file?.name === 'a.m4a'); await wait(200);
   assert.deepEqual(await ev(() => [__S.blocks[0].name, __S.busy]), ['專案的歌', false]); assert.match((await summary('a.m4a')).join(), /專案的歌/);
 });
@@ -256,6 +261,34 @@ await check('a decoder that puts out twice the stated rate (HE-AAC) keeps time',
 await check('a download that stopped is analysed as far as it goes', async () => {
   await fresh(); await pick('cut.m4a'); await until(() => /不完整/.test(document.querySelector('#toast').textContent)); await idle();
   const d = await ev(() => __S.dur); assert.ok(d > 25 && d < 45, 'length ' + d);
+});
+/* ----- found in the last review ----- */
+await check("analysing again from the box that offers the last result keeps that result's names; cancelling it too", async () => {
+  await fresh(); await open('a.m4a'); await name('A的歌'); await wait(50);
+  for (const stop of [true, false]) {
+    await p.goto(URL_); await setv('#cMode', 'quick'); await pick('a.m4a'); await until(() => !document.querySelector('#resume').hidden);
+    await ev(() => { document.querySelector('#cFresh').checked = true; }); await click('#bFresh'); await until(() => __S.busy);
+    if (stop) { await until(() => __S.base.length > 0); await click('#bCancel'); }
+    await until(() => !__S.busy); await wait(100); assert.match((await blocks()).join(), /A的歌/); assert.match((await summary('a.m4a')).join(), /A的歌/); assert.equal(await ev(() => __S.undo.length), stop ? 0 : 1);
+  }
+});
+await check('type a name, then click a button in another row or in the bar: the click arrives', async () => {
+  await fresh(); await load(); await (await p.$('#rows input.nm')).click({ count: 3 }); await p.keyboard.type('新名'); await (await p.$('#rows tr.b[data-i="2"] td')).click(); await wait(100);
+  assert.deepEqual(await ev(() => [__S.blocks[0].name, __S.sel]), ['新名', 2]);
+  await (await p.$('#rows input.nm')).click({ count: 3 }); await p.keyboard.type('又改'); await (await p.$('#edgeBar [data-x="undo"]')).click(); await wait(100);
+  assert.deepEqual(await blocks().then(b => b[0]), 'song0-100:新名'); assert.equal(await ev(() => document.querySelector('#rows input.nm').value), '新名');
+});
+await check('a junction held while the analysis ends: undo and a cancelled touch go back to its result', async () => {
+  for (const cancel of [false, true]) {
+    await load(); const { x, y } = await onEdge(100);
+    const r = await p.evaluate(`(() => { const f = ${pointer}, x = ${x}, y = ${y}; f('pointerdown', 1, x, y); f('pointermove', 1, x + 30, y); __S.era++; __S.blocks.push({ id: 9, type: 'crowd', s: 300, e: 310, name: '', conf: 1 }); f('${cancel ? 'pointercancel' : 'pointerup'}', 1, x + 30, y); const o = [__S.blocks.length, __S.blocks[0].e]; if (${!cancel}) document.querySelector('#edgeBar [data-x="undo"]').click(); o.push(__S.blocks.length, __S.blocks[0].e); return o; })()`);
+    assert.equal(r[0], 4); assert.deepEqual(r.slice(2), [4, 100]); assert.equal(r[1] === 100, cancel);
+  }
+});
+await check('a junction time typed while the numbering changes goes to the junction it was typed for', async () => {
+  await load(); await click('#rows tr.b[data-i="2"]'); await wait(50); await ev(() => { __S.edge = 2; __T.renderAll(); });
+  await (await p.$('#eT')).click({ count: 3 }); await p.keyboard.type('3:25'); await ev(() => { const b = __S.blocks[0]; __S.blocks.splice(0, 1, { ...b, id: 8, e: 50 }, { ...b, id: 9, s: 50 }); }); await p.keyboard.press('Enter'); await wait(100);
+  assert.deepEqual(await ev(() => __S.blocks.map(b => b.s)), [0, 50, 100, 205]);
 });
 /* more */
 await b.close();

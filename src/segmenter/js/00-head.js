@@ -43,6 +43,7 @@ const S = {
   redo: [],
   busy: false, // an analysis is running
   opening: false, // a file is being read; the show on screen is still the one before
+  era: 0, // changes when an analysis begins or ends: a drag that began before that must not go back to where it began
   docNo: 0, // changes with every other show: a result that comes in late can tell it is not wanted any more
   nid: 1
 };

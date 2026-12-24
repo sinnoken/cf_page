@@ -45,7 +45,7 @@ function withSounds(talk, a, z, fps) {
     if ((b.type !== 'song' && b.type !== 'crowd') || b.e <= a || b.s >= z) continue;
     const before = talk.filter(c => c.s < b.s + 0.01 && c.e > b.s - gap).at(-1),
       s = before ? before.e + gap : b.s,
-      next = talk.find(c => c.s >= s),
+      next = talk.find(c => c.s >= s - 0.002),
       e = Math.min(s + 4, b.e, next ? next.s - gap : Infinity);
     if (e - s < 5 / 6) continue; // too short to read
     const t = b.type === 'crowd' ? '［掌聲］' : `♪ ${b.name || '音樂'} ♪`;

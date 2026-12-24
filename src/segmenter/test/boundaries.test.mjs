@@ -62,7 +62,7 @@ function bare(c) {
 }
 test('every function that is called is defined somewhere (a rename must not leave a caller behind)', () => {
   const all = bare(order.map(f => fs.readFileSync(path.join(SRC, `js/${f}.js`), 'utf8')).join('\n')),
-    page = new Set('requestAnimationFrame,getComputedStyle,matchMedia,addEventListener,OfflineAudioContext,ResizeObserver,EncodedAudioChunk,AudioDecoder,Option,Worker'.split(',')),
+    page = new Set('requestAnimationFrame,getComputedStyle,matchMedia,addEventListener,OfflineAudioContext,ResizeObserver,EncodedAudioChunk,AudioDecoder,Option,Worker,confirm'.split(',')),
     keyword = new Set('if,for,while,switch,catch,function,return,typeof,await,async,import'.split(','));
   const lost = [...new Set([...all.matchAll(/(?<![.\w$])([A-Za-z_$][\w$]*)\(/g)].map(m => m[1]))].filter(n => {
     if (keyword.has(n) || page.has(n) || n in globalThis) return false;

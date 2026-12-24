@@ -492,8 +492,11 @@ cv.addEventListener('pointerdown', e => {
     snap: docSnap(),
     t0: h.k === 'edge' ? S.blocks[h.i].s : 0,
     id: h.k === 'edge' ? S.blocks[h.i].id : null,
-    pt: h.k === 'part' ? S.parts[h.i] : null
+    pt: h.k === 'part' ? S.parts[h.i] : null,
+    conf: h.k === 'edge' ? S.blocks[h.i].conf : null,
+    era: S.era
   };
+  drag.p0 = drag.pt;
   if (h.k === 'edge') {
     S.edge = h.i;
   }
@@ -555,7 +558,30 @@ cv.addEventListener('pointermove', e => {
 function dropDrag() {
   const d = drag;
   drag = null;
-  if (d?.moved && (d.h.k === 'edge' || d.h.k === 'part')) docRestore(d.snap);
+  if (!d?.moved || (d.h.k !== 'edge' && d.h.k !== 'part')) return;
+  const snap = dragFrom(d);
+  if (snap) docRestore(snap);
+}
+// the state before a drag. When an analysis ended meanwhile its result replaced that: then the result, with only this put back
+function dragFrom(d) {
+  if (d.era === S.era) return d.snap;
+  if (d.h.k === 'part') {
+    const k = S.parts.findIndex(x => Math.abs(x - d.pt) < 0.06);
+    if (k < 0) return null;
+    const t = S.parts[k];
+    opPartMove(k, d.p0);
+    const snap = docSnap();
+    opPartMove(k, t);
+    return snap;
+  }
+  const i = S.blocks.findIndex(b => b.id === d.id);
+  if (i < 1) return null;
+  const t = S.blocks[i].s;
+  opEdge(i, d.t0);
+  S.blocks.at(i).conf = d.conf;
+  const snap = docSnap();
+  opEdge(i, t);
+  return snap;
 }
 for (const ev of ['pointerup', 'pointercancel'])
   cv.addEventListener(ev, e => {
@@ -570,6 +596,8 @@ cv.addEventListener('pointerup', e => {
   const r = cv.getBoundingClientRect(),
     px = e.clientX - r.left;
   if (d.moved && (d.h.k === 'edge' || d.h.k === 'part')) {
+    d.snap = dragFrom(d);
+    if (!d.snap) return renderAll();
     if (d.h.k === 'part') {
       docDragEnd(d.snap, true);
       UI.edited('已移動分段點');

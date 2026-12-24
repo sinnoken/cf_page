@@ -107,7 +107,8 @@ async function recogniseLyric(i, how) {
   if (S.sel === i) renderSel();
   renderExp();
 }
-let selLines = []; // the sentences in the panel, as drawn
+let selLines = [], // the sentences in the panel, as drawn
+  selDoc = 0; // and the show they are of
 /* the "文字" section of the selection panel */
 function textSection(i) {
   const b = S.blocks[i];
@@ -121,7 +122,7 @@ function textSection(i) {
   }
   if (b.type !== 'talk') return '';
   const st = textState(b),
-    L = (selLines = textOf(b)),
+    L = textOf(b),
     chip = {
       none: '<span class="chip">尚未轉錄</span>',
       run: '<span class="chip">轉錄中…</span>',
@@ -134,6 +135,8 @@ function textSection(i) {
       st === 'run' || st === 'wait'
         ? '<button class="ghost" data-a="txCancel">取消</button>'
         : `<button${st === 'none' ? '' : ' class="ghost"'} data-a="txThis">${st === 'none' ? '轉錄這段' : '重新轉錄'}</button>${L.length ? '<button class="ghost" data-a="txCopy">複製全文</button>' : ''}`;
+  selLines = L;
+  selDoc = S.docNo;
   return `<section class="txt" aria-label="文字"><div class="row"><h4>文字</h4>${chip}<span class="sp"></span>${btn}</div>
   ${
     L.length
@@ -166,7 +169,7 @@ $('#sel').addEventListener('focusout', e => {
   const li = x.closest('li'),
     l = selLines[+li.dataset.k],
     v = x.textContent.replace(/\s+/g, ' ').trim();
-  if (!l || v === l.t) return;
+  if (!l || v === l.t || selDoc !== S.docNo) return;
   docLine(l, v);
   li.querySelector('.unc')?.replaceWith(Object.assign(document.createElement('span'), { className: 'fl' }));
   capsUpdate();
