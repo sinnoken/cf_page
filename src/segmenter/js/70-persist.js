@@ -23,6 +23,8 @@ function project() {
     app: '演出分段器',
     file: S.file ? { name: S.file.name, size: S.file.size } : S.projFile || null,
     dur: S.dur,
+    // seconds between the start of the sound and 0:00 (left out when none): the times above and below count from 0:00
+    shift: S.shift || undefined,
     fps: S.fps,
     mode: S.mode,
     blocks: blocksOut(),
@@ -60,16 +62,47 @@ function readProject(p) {
     ...p,
     blocks,
     dur: num(p.dur) && p.dur > 0 ? p.dur : blocks.at(-1).e,
+    shift: num(p.shift) ? p.shift : 0,
     fps: num(p.fps) && p.fps > 0 ? p.fps : 0,
     parts: (Array.isArray(p.parts) ? p.parts : []).filter(num),
     pn: Object.fromEntries(Object.entries(p.pn || {}).filter(([, v]) => typeof v === 'string')),
     cur: num(c?.n) && Array.isArray(c.db) && QF.every(f => !c[f] || Array.isArray(c[f])) ? c : null
   };
 }
+/* the same show on the time base of the open file: a video whose sound starts late, or the sound taken out of it, count
+   differently. Every time moves along; the curves (whole seconds) cannot and have to be analysed again */
+function rebase(p, src) {
+  const d = (src.shift || 0) - (p.shift || 0);
+  if (Math.abs(d) < 0.02) return p;
+  const r = t => Math.round((t + d) * 1000) / 1000,
+    r1 = t => Math.round((t + d) * 10) / 10, // cuts and parts are kept to a tenth
+    mv = x => ({ ...x, s: r(x.s), e: r(x.e) }),
+    blocks = p.blocks
+      .map(b => {
+        const o = { ...b, s: r1(b.s), e: r1(b.e) };
+        if (b.text) o.text = { ...mv(b.text), lines: b.text.lines.map(l => ({ ...mv(l), ...(l.w ? { w: l.w.map(mv) } : {}) })), r: b.text.r.map(mv) };
+        return o;
+      })
+      .filter(b => b.e > 0);
+  blocks[0].s = 0;
+  blocks.at(-1).e = src.dur;
+  return {
+    ...p,
+    blocks,
+    dur: src.dur,
+    shift: src.shift,
+    parts: p.parts.map(r1),
+    pn: Object.fromEntries(Object.entries(p.pn).map(([k, v]) => [+k ? pk(r(+k)) : k, v])),
+    cur: null,
+    moved: d
+  };
+}
+const movedNote = p => (p.moved ? `。這支影片的聲音從 ${(S.shift || 0).toFixed(1)} 秒開始，時間已對齊畫面；要調參數或重算請先重新分析` : '');
 // p: from readProject
 function applyProject(p) {
   cancelText();
   S.dur = p.dur;
+  S.shift = p.shift || 0;
   S.fps = p.fps || S.fps;
   setFps(S.fps);
   S.mode = p.mode || '';

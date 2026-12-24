@@ -99,7 +99,7 @@ async function selfTest() {
     const ok =
       typeof AudioDecoder !== 'undefined' &&
       (await AudioDecoder.isConfigSupported({ codec: 'mp4a.40.2', sampleRate: 48000, numberOfChannels: 2 })).supported;
-    add('AAC 解碼（WebCodecs）', !!ok, ok ? '可用' : '不可用：MP4／MOV 會改用整檔解碼，大檔案無法分析');
+    add('AAC 解碼（WebCodecs）', !!ok, ok ? '可用' : '不可用：這個瀏覽器不能分析 MP4／MOV，請改用新版 Chrome 或 Edge');
   } catch (e) {
     add('AAC 解碼（WebCodecs）', false, e.message);
   }

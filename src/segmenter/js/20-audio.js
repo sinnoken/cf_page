@@ -193,8 +193,16 @@ async function openMP4(f) {
     runs
   };
   const ts = trak.mdia.mdhd.timescale,
-    last = sm[sm.length - 1],
-    dur = at.duration > 0 && !moofs.length ? at.duration / at.timescale : (last.cts + (last.duration || 1024)) / ts;
+    whole = sm.filter(x => x.offset + x.size <= f.size),
+    cut = whole.length < sm.length; // the table promises more than the file holds: a download that stopped
+  if (!whole.length) throw new Error('這個檔案不完整，沒有可以讀的聲音');
+  sm = whole;
+  const last = sm[sm.length - 1],
+    shift = editShift(trak, mp.moov.mvhd.timescale, ts),
+    dur =
+      (at.duration > 0 && !moofs.length && !cut ? at.duration / at.timescale : (last.cts + (last.duration || 1024)) / ts) + shift;
+  if (shift) for (const x of sm) x.cts += shift * ts;
+  if (cut) UI.notice(`這個檔案不完整（可能沒有下載完），只能分析到 ${fmt(dur)}`, true);
   return {
     kind: 'mp4',
     file: f,
@@ -206,10 +214,24 @@ async function openMP4(f) {
     cfg,
     sr: cfg.sampleRate,
     dur,
+    shift,
     fps: vt && vt.duration ? vt.nb_samples / (vt.duration / vt.timescale) : null,
     w: vt ? vt.track_width : null,
     h: vt ? vt.track_height : null
   };
+}
+/* Where the player puts the start of the sound, in seconds: the empty edits before it, less what the first real edit skips
+   (measured in Chrome: it plays by these). Under 0.1 s it is the encoder's own delay, about 20 ms, and left as it always was. */
+function editShift(trak, movieTs, ts) {
+  let t = 0;
+  for (const e of trak.edts?.elst?.entries || []) {
+    if (e.media_time >= 0) {
+      t -= e.media_time / ts;
+      break;
+    }
+    t += e.segment_duration / movieTs;
+  }
+  return Math.abs(t) < 0.1 ? 0 : Math.round(t * 1000) / 1000;
 }
 /* try the codec string from the file, then likely equivalents (AAC profile from AudioSpecificConfig, HE-AAC core, MP3 in MP4) */
 async function pickCodec(codec, desc, sr, ch) {
@@ -369,8 +391,14 @@ async function readMP4(src, t0, t1, onChunk, opt) {
     pre = opt && opt.pre != null ? opt.pre : 3;
   let i = Math.max(0, lb(sm, t0 * ts) - pre);
   const iEnd = Math.min(sm.length, lb(sm, t1 * ts) + 1);
-  const rs = new Rs(src.sr),
-    rs2 = opt && opt.sr2 ? (opt.sr2 === src.sr ? { so: src.sr, push: x => x } : new Rs2(src.sr, opt.sr2)) : null;
+  // made when the first sound comes out: HE-AAC decodes to twice the rate its container states
+  let rs = null,
+    rs2 = null;
+  const resamplers = sr => {
+    src.outSr = sr;
+    rs = new Rs(sr);
+    if (opt?.sr2) rs2 = opt.sr2 === sr ? { so: sr, push: x => x } : new Rs2(sr, opt.sr2);
+  };
   let tBase = null,
     outN = 0,
     outN2 = 0,
@@ -385,6 +413,7 @@ async function readMP4(src, t0, t1, onChunk, opt) {
       const n = ad.numberOfFrames,
         m = new Float32Array(n);
       ad.copyTo(m, { planeIndex: 0, format: 'f32-planar' }); // first channel only
+      if (!rs) resamplers(ad.sampleRate);
       if (tBase === null) tBase = ad.timestamp / 1e6;
       q.push([rs.push(m), rs2 ? rs2.push(m) : null]);
     } finally {

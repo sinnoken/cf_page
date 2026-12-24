@@ -20,6 +20,17 @@ ff('-i', rec, '-t', '1.5', '-vn', '-c:a', 'aac', T('tiny.m4a'));
 ff('-i', rec, '-vn', '-ar', '44100', '-ac', '2', T('slow.wav'));
 ff('-f', 'lavfi', '-i', 'testsrc=s=64x36:r=15:d=60', '-i', T('a.m4a'), '-c:v', 'libx264', '-preset', 'ultrafast', '-c:a', 'copy', '-shortest', T('v15.mp4'));
 fs.writeFileSync(T('note.mp4'), 'not a video');
+// a tone of half a second every ten, from 0:00 of the sound; in late.mp4 the sound starts 2 s after the picture
+ff('-f', 'lavfi', '-i', "aevalsrc='0.6*sin(2*PI*1000*t)*lt(mod(t,10),0.5)':s=48000:d=60", '-c:a', 'aac', T('tone.m4a'));
+ff('-f', 'lavfi', '-i', 'testsrc=s=64x36:r=25:d=62', '-itsoffset', '2', '-i', T('tone.m4a'), '-map', '0:v', '-map', '1:a', '-c:v', 'libx264', '-preset', 'ultrafast', '-c:a', 'copy', T('late.mp4'));
+ff('-i', rec, '-t', '60', '-vn', '-c:a', 'aac', '-movflags', '+faststart', T('fs.m4a'));
+{
+  // like HE-AAC: the container states half the rate the decoder puts out
+  const u = fs.readFileSync(T('tone.m4a')), i = u.indexOf('mp4a', u.indexOf('stsd'));
+  u.writeUInt32BE(24000 * 65536, i + 28); fs.writeFileSync(T('half.m4a'), u);
+  // a download that stopped
+  const c = fs.readFileSync(T('fs.m4a')); fs.writeFileSync(T('cut.m4a'), c.subarray(0, Math.round(c.length * 0.6)));
+}
 
 const srv = http.createServer((q, r) => {
   let p = path.join(ROOT, decodeURIComponent(q.url.split('?')[0]));
@@ -222,6 +233,29 @@ await check('undo after an edit made during a full analysis does not bring back 
 await check('cutting again: names that fit stay, one undo brings the old cut back', async () => {
   const n = await blocks(); await click('#bReseg'); await wait(100); assert.match((await blocks()).join(), /分析中改的名/);
   await click('#edgeBar [data-x="undo"]'); await wait(50); assert.deepEqual(await blocks(), n);
+});
+/* ----- where the sound starts, how fast it runs ----- */
+const tones = () => ev(async () => { const on = []; let last = -9; await __T.readPCM(__S.src, 0, 62, (x, t) => { for (let k = 0; k < x.length; k++) if (Math.abs(x[k]) > 0.1) { if (t + k / 16000 - last > 2) on.push(Math.round((t + k / 16000) * 10) / 10); last = t + k / 16000; } }); return on.slice(0, 4); });
+await check('sound that starts 2 s after the picture is read where the player plays it', async () => {
+  for (const m of ['quick', 'full']) { await fresh(m); await open('late.mp4'); assert.deepEqual(await tones(), [2, 12, 22, 32]); assert.equal(await ev(() => Math.round(__S.blocks.at(-1).e)), 62); }
+});
+await check('a show saved before that was known moves along, and its stored analysis is not used', async () => {
+  await fresh(); await open('late.mp4'); await name('歌'); await wait(50); const k = await ev(() => 'seg:' + __S.key);
+  // as an older version left it: times counted from the start of the sound
+  await ev(async k => { const p = JSON.parse(localStorage.getItem(k)), t = x => Math.round(x * 100) / 100; delete p.shift; p.v = 1; p.dur = 60.02; p.blocks = [{ id: 1, type: 'song', s: 0, e: 20, name: '歌', conf: 1 }, { id: 2, type: 'talk', s: 20, e: 60.02, name: '', conf: 1, text: { s: 20, e: 60.02, lang: 'zh', lines: [{ s: 30, e: 33, t: '嗶' }] } }]; p.parts = [20]; localStorage.setItem(k, JSON.stringify(p));
+    const db = await new Promise(r => { const q = indexedDB.open('seg-probes', 1); q.onsuccess = () => r(q.result); }), st = db.transaction('p', 'readwrite').objectStore('p'), key = k.slice(4) + '|yam';
+    await new Promise(r => { const q = st.get(key); q.onsuccess = () => { const c = q.result; delete c.shift; c.dur = 61.5; st.put(c, key).onsuccess = r; }; }); }, k);
+  await p.goto(URL_); await setv('#cMode', 'quick'); await setv('#cDev', 'wasm'); await pick('late.mp4'); await until(() => !document.querySelector('#resume').hidden); await click('#bResume'); await wait(150);
+  assert.match(await toastText(), /2\.0 秒開始，時間已對齊/);
+  assert.deepEqual(await ev(() => [__S.blocks.map(b => Math.round(b.s)), __S.parts, Math.round(__S.text.lines[0].s), Math.round(__S.dur)]), [[0, 22], [22], 32, 62]);
+  await rerun(); assert.equal(await ev(() => __T.perf().runs.at(-1).cache), 'none'); await rerun(); assert.equal(await ev(() => __T.perf().runs.at(-1).cache), 'hit');
+});
+await check('a decoder that puts out twice the stated rate (HE-AAC) keeps time', async () => {
+  await fresh('full'); await open('half.m4a'); assert.deepEqual(await ev(() => [__S.src.sr, __S.src.outSr]), [24000, 48000]); assert.deepEqual(await tones(), [0, 10, 20, 30]);
+});
+await check('a download that stopped is analysed as far as it goes', async () => {
+  await fresh(); await pick('cut.m4a'); await until(() => /不完整/.test(document.querySelector('#toast').textContent)); await idle();
+  const d = await ev(() => __S.dur); assert.ok(d > 25 && d < 45, 'length ' + d);
 });
 /* more */
 await b.close();

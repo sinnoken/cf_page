@@ -89,6 +89,12 @@ const idb = (() => {
     del: k => tx('readwrite', st => st.delete(k))
   };
 })();
+// a stored analysis fits the open file: same length, and read on the same time base and at the rate it really has
+// (analyses from before 2026-12-24d did not know about either)
+const cacheFits = (c, src) =>
+  Math.abs(c.dur - src.dur) < 1 &&
+  Math.abs((c.shift || 0) - (src.shift || 0)) < 0.02 &&
+  (!src.outSr || src.outSr === src.sr || c.outSr === src.outSr);
 async function ensureP() {
   if (S.P) return S.P;
   if (!S.key || !S.mode) return null;
@@ -96,6 +102,7 @@ async function ensureP() {
   try {
     const c = await idb.get(S.key + '|' + S.mode);
     if (S.docNo !== doc || S.busy) return null; // another show was opened meanwhile
+    if (c && S.src && !cacheFits(c, S.src)) return null;
     if (c && c.FM) {
       S.FM = c.FM;
       S.novScale = 1;

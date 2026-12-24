@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { app } from './load.mjs';
-const X = app(['S', 'UI', 'docReset', 'docLoad', 'docEdit', 'docPatch', 'docText', 'docLine', 'docBegin', 'docGenerated', 'docDone', 'docStopped', 'undo', 'redo', 'opSplit', 'opMerge', 'opEdge', 'opType', 'opName', 'opParts', 'opConfirm', 'textOf', 'textState', 'allCues', 'srtText', 'project', 'readProject', 'applyProject', 'resegment', 'blocksOut', 'setDecide: f => (decide = f)', 'setPlan: f => (planParts = f)']),
+const X = app(['S', 'UI', 'docReset', 'docLoad', 'docEdit', 'docPatch', 'docText', 'docLine', 'docBegin', 'docGenerated', 'docDone', 'docStopped', 'undo', 'redo', 'opSplit', 'opMerge', 'opEdge', 'opType', 'opName', 'opParts', 'opConfirm', 'textOf', 'textState', 'allCues', 'srtText', 'project', 'readProject', 'applyProject', 'resegment', 'blocksOut', 'rebase', 'editShift', 'setDecide: f => (decide = f)', 'setPlan: f => (planParts = f)']),
   plain = v => JSON.parse(JSON.stringify(v));
 let clock = 0;
 Object.assign(X.UI, { save() {}, update() {}, edited() {}, notice() {}, fps: () => 30, soundCues: () => false, cfg: () => ({}) });
@@ -121,4 +121,19 @@ test('old file: the edge moved, the neighbour transcribed again: the hidden old 
 test('old file: a sentence shown although its middle is just outside its block stays visible', () => {
   v1(B(1, 'song', 0, 101), B(2, 'talk', 101, 160, { text: T(100, 160, [L(99.6, 102.2, '一'), ...four().slice(1)]) }));
   assert.deepEqual(shown(), ['', '一 二 三 四']);
+});
+/* ----- files whose sound does not start at 0:00 ----- */
+test('where the sound starts: empty edits before it, less what the first real edit skips; the encoder delay is ignored', () => {
+  const t = (...e) => X.editShift({ edts: { elst: { entries: e.map(([segment_duration, media_time]) => ({ segment_duration, media_time })) } } }, 1000, 48000);
+  assert.deepEqual([t([1978, -1], [60000, 0]), t([500, -1], [500, -1], [9, 960]), t([60000, 1024]), t([60000, 96000]), X.editShift({}, 1000, 48000)], [1.978, 0.98, 0, -2, 0]);
+});
+test('a show moves to the time base of the open file, everything with it', () => {
+  start(); X.docEdit(() => X.opParts([100])); X.S.pn = { '100.0': '下半場' };
+  const p = X.rebase(X.readProject(plain(X.project())), { dur: 202, shift: 2 });
+  X.applyProject(p);
+  assert.deepEqual(plain(X.S.blocks.map(b => [b.s, b.e])), [[0, 102], [102, 162], [162, 202]]);
+  assert.deepEqual([plain(X.S.parts), plain(X.S.pn), X.S.shift, X.S.cur], [[102], { '102.0': '下半場' }, 2, null]);
+  assert.deepEqual(shown(), ['', '一 二 三 四', '']); assert.equal(X.S.text.lines[0].s, 102); assert.deepEqual(states(), ['none', 'ok', 'none']);
+  assert.equal(plain(X.project()).shift, 2);
+  const same = X.readProject(plain(X.project())); assert.equal(X.rebase(same, { dur: 202, shift: 2 }), same);
 });

@@ -19,7 +19,8 @@ async function runAnalysis() {
     rebuild(res.P, true);
     S.P = res.P;
     try {
-      await idb.set(R.key, { ...res.store, dur: R.dur, mode: R.mode, env: S.env, at: Date.now() });
+      const { shift, outSr } = R.src;
+      await idb.set(R.key, { ...res.store, dur: R.dur, mode: R.mode, env: S.env, at: Date.now(), shift, outSr });
     } catch (e) {
       perr('cache write: ' + e.message);
     }
@@ -150,7 +151,7 @@ async function fromCache(R) {
     perr('cache read: ' + e.message);
   }
   R.sig.throwIfAborted();
-  if (!c || !(c.P || c.FM) || Math.abs(c.dur - R.dur) >= 1) return false;
+  if (!c || !(c.P || c.FM) || !cacheFits(c, R.src)) return false;
   if (c.FM) S.FM = c.FM;
   const P = c.FM ? fuseP(c.FM) : c.P;
   if (c.env && c.env.length === S.env.length) S.env.set(c.env);

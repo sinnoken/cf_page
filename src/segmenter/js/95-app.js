@@ -111,11 +111,13 @@ async function openFile(f) {
   showFile(f, src, envi);
 }
 // two recordings of the same show: the video and its extracted audio differ in size but not in length
-const sameLength = (a, b) => Math.abs(a - b) < 2;
+// (how long the sound is: where it starts can differ too)
+const sameLength = (a, b) => Math.abs(a.dur - (a.shift || 0) - (b.dur - (b.shift || 0))) < 2;
 function showFile(f, src, envi) {
   cancelText();
   // a project was loaded first and this is its video
-  const mine = S.projWait && S.blocks.length && (S.projFile?.size === f.size || sameLength(S.dur, src.dur)),
+  const mine = S.projWait && S.blocks.length && (S.projFile?.size === f.size || sameLength(S, src)),
+    was = mine ? project() : null,
     n = Math.ceil(src.dur * 10);
   S.fragTold = 0;
   S.file = f;
@@ -130,6 +132,7 @@ function showFile(f, src, envi) {
   vid.src = URL.createObjectURL(f);
   $('#fname').textContent = f.name;
   S.dur = src.dur;
+  S.shift = src.shift || 0;
   if (!mine || S.env?.length !== n) S.env = new Float32Array(n).fill(NaN);
   if (src.fps) S.fps = snapFps(src.fps);
   S.vw = src.w || 1920;
@@ -142,10 +145,12 @@ function showFile(f, src, envi) {
   openEnd();
   loadGT();
   if (mine) {
+    const p = rebase(was, src);
+    if (p.moved) applyProject(readProject(p));
     save();
     renderEnv();
     renderAll();
-    toast('已對應到載入的專案檔');
+    toast('已對應到載入的專案檔' + movedNote(p), !!p.moved);
     return;
   }
   docReset({ names: true });
@@ -160,7 +165,7 @@ function showFile(f, src, envi) {
   let sv = null,
     why = '';
   try {
-    sv = readProject(raw);
+    sv = rebase(readProject(raw), src);
   } catch (e) {
     why = e.message;
   }
@@ -174,6 +179,7 @@ function showFile(f, src, envi) {
     keepV1(S.key, raw);
     applyProject(sv);
     renderAll();
+    if (sv.moved) toast('已載入' + movedNote(sv), true);
   };
   $('#bFresh').onclick = () => startAuto();
   renderEnv();
@@ -197,11 +203,12 @@ async function openProject(f) {
   if (S.busy) return toast('分析進行中，請先取消');
   if (S.opening) return toast('正在開啟影片，請稍候再載入專案檔');
   try {
-    const p = readProject(JSON.parse(await f.text()));
+    let p = readProject(JSON.parse(await f.text()));
     if (S.busy || S.opening) return toast('正在處理影片，請稍候再載入專案檔');
-    const fits = !!S.src && ((!!p.file && p.file.size === S.file.size) || sameLength(p.dur, S.src.dur)),
+    const fits = !!S.src && ((!!p.file && p.file.size === S.file.size) || sameLength(p, S.src)),
       closed = !!S.src && !fits;
     if (closed) closeVideo(); // another show's: it must not be saved under this video
+    if (fits) p = rebase(p, S.src);
     applyProject(p);
     showWork(true);
     if (fits) {
@@ -213,7 +220,7 @@ async function openProject(f) {
       $('#fname').textContent = (p.file?.name || '專案') + '（尚未開啟影片，開啟同一支影片即可預覽與辨識歌詞）';
     }
     renderAll();
-    toast(closed ? '已載入專案檔。它和剛才的影片不是同一場，影片已關閉' : '已載入專案檔', closed);
+    toast(closed ? '已載入專案檔。它和剛才的影片不是同一場，影片已關閉' : '已載入專案檔' + movedNote(p), closed || !!p.moved);
   } catch (err) {
     toast('無法載入專案檔：' + err.message, true);
   }

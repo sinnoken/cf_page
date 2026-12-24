@@ -27,6 +27,7 @@ const S = {
   src: null,
   key: '',
   dur: 0,
+  shift: 0, // where its sound starts, in seconds (0 for nearly every file)
   fps: 29.97,
   vw: 1920,
   vh: 1080,

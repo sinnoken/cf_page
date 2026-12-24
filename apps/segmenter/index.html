@@ -1588,6 +1588,7 @@ const S = {
   src: null,
   key: '',
   dur: 0,
+  shift: 0, // where its sound starts, in seconds (0 for nearly every file)
   fps: 29.97,
   vw: 1920,
   vh: 1080,
@@ -2367,8 +2368,16 @@ async function openMP4(f) {
     runs
   };
   const ts = trak.mdia.mdhd.timescale,
-    last = sm[sm.length - 1],
-    dur = at.duration > 0 && !moofs.length ? at.duration / at.timescale : (last.cts + (last.duration || 1024)) / ts;
+    whole = sm.filter(x => x.offset + x.size <= f.size),
+    cut = whole.length < sm.length; // the table promises more than the file holds: a download that stopped
+  if (!whole.length) throw new Error('這個檔案不完整，沒有可以讀的聲音');
+  sm = whole;
+  const last = sm[sm.length - 1],
+    shift = editShift(trak, mp.moov.mvhd.timescale, ts),
+    dur =
+      (at.duration > 0 && !moofs.length && !cut ? at.duration / at.timescale : (last.cts + (last.duration || 1024)) / ts) + shift;
+  if (shift) for (const x of sm) x.cts += shift * ts;
+  if (cut) UI.notice(`這個檔案不完整（可能沒有下載完），只能分析到 ${fmt(dur)}`, true);
   return {
     kind: 'mp4',
     file: f,
@@ -2380,10 +2389,24 @@ async function openMP4(f) {
     cfg,
     sr: cfg.sampleRate,
     dur,
+    shift,
     fps: vt && vt.duration ? vt.nb_samples / (vt.duration / vt.timescale) : null,
     w: vt ? vt.track_width : null,
     h: vt ? vt.track_height : null
   };
+}
+/* Where the player puts the start of the sound, in seconds: the empty edits before it, less what the first real edit skips
+   (measured in Chrome: it plays by these). Under 0.1 s it is the encoder's own delay, about 20 ms, and left as it always was. */
+function editShift(trak, movieTs, ts) {
+  let t = 0;
+  for (const e of trak.edts?.elst?.entries || []) {
+    if (e.media_time >= 0) {
+      t -= e.media_time / ts;
+      break;
+    }
+    t += e.segment_duration / movieTs;
+  }
+  return Math.abs(t) < 0.1 ? 0 : Math.round(t * 1000) / 1000;
 }
 /* try the codec string from the file, then likely equivalents (AAC profile from AudioSpecificConfig, HE-AAC core, MP3 in MP4) */
 async function pickCodec(codec, desc, sr, ch) {
@@ -2543,8 +2566,14 @@ async function readMP4(src, t0, t1, onChunk, opt) {
     pre = opt && opt.pre != null ? opt.pre : 3;
   let i = Math.max(0, lb(sm, t0 * ts) - pre);
   const iEnd = Math.min(sm.length, lb(sm, t1 * ts) + 1);
-  const rs = new Rs(src.sr),
-    rs2 = opt && opt.sr2 ? (opt.sr2 === src.sr ? { so: src.sr, push: x => x } : new Rs2(src.sr, opt.sr2)) : null;
+  // made when the first sound comes out: HE-AAC decodes to twice the rate its container states
+  let rs = null,
+    rs2 = null;
+  const resamplers = sr => {
+    src.outSr = sr;
+    rs = new Rs(sr);
+    if (opt?.sr2) rs2 = opt.sr2 === sr ? { so: sr, push: x => x } : new Rs2(sr, opt.sr2);
+  };
   let tBase = null,
     outN = 0,
     outN2 = 0,
@@ -2559,6 +2588,7 @@ async function readMP4(src, t0, t1, onChunk, opt) {
       const n = ad.numberOfFrames,
         m = new Float32Array(n);
       ad.copyTo(m, { planeIndex: 0, format: 'f32-planar' }); // first channel only
+      if (!rs) resamplers(ad.sampleRate);
       if (tBase === null) tBase = ad.timestamp / 1e6;
       q.push([rs.push(m), rs2 ? rs2.push(m) : null]);
     } finally {
@@ -2776,7 +2806,7 @@ class Feat {
   }
 }
 /* ---------- performance log (local only; user copies it back to Claude) ---------- */
-const VER = '2026-12-24c';
+const VER = '2026-12-24d';
 // the log survives version updates (the time estimates calibrate on it); PERF_FMT changes only when its shape changes
 const PERF_FMT = 1;
 const PERF = (() => {
@@ -4955,6 +4985,12 @@ const idb = (() => {
     del: k => tx('readwrite', st => st.delete(k))
   };
 })();
+// a stored analysis fits the open file: same length, and read on the same time base and at the rate it really has
+// (analyses from before 2026-12-24d did not know about either)
+const cacheFits = (c, src) =>
+  Math.abs(c.dur - src.dur) < 1 &&
+  Math.abs((c.shift || 0) - (src.shift || 0)) < 0.02 &&
+  (!src.outSr || src.outSr === src.sr || c.outSr === src.outSr);
 async function ensureP() {
   if (S.P) return S.P;
   if (!S.key || !S.mode) return null;
@@ -4962,6 +4998,7 @@ async function ensureP() {
   try {
     const c = await idb.get(S.key + '|' + S.mode);
     if (S.docNo !== doc || S.busy) return null; // another show was opened meanwhile
+    if (c && S.src && !cacheFits(c, S.src)) return null;
     if (c && c.FM) {
       S.FM = c.FM;
       S.novScale = 1;
@@ -5396,7 +5433,8 @@ async function runAnalysis() {
     rebuild(res.P, true);
     S.P = res.P;
     try {
-      await idb.set(R.key, { ...res.store, dur: R.dur, mode: R.mode, env: S.env, at: Date.now() });
+      const { shift, outSr } = R.src;
+      await idb.set(R.key, { ...res.store, dur: R.dur, mode: R.mode, env: S.env, at: Date.now(), shift, outSr });
     } catch (e) {
       perr('cache write: ' + e.message);
     }
@@ -5527,7 +5565,7 @@ async function fromCache(R) {
     perr('cache read: ' + e.message);
   }
   R.sig.throwIfAborted();
-  if (!c || !(c.P || c.FM) || Math.abs(c.dur - R.dur) >= 1) return false;
+  if (!c || !(c.P || c.FM) || !cacheFits(c, R.src)) return false;
   if (c.FM) S.FM = c.FM;
   const P = c.FM ? fuseP(c.FM) : c.P;
   if (c.env && c.env.length === S.env.length) S.env.set(c.env);
@@ -6715,6 +6753,8 @@ function project() {
     app: '演出分段器',
     file: S.file ? { name: S.file.name, size: S.file.size } : S.projFile || null,
     dur: S.dur,
+    // seconds between the start of the sound and 0:00 (left out when none): the times above and below count from 0:00
+    shift: S.shift || undefined,
     fps: S.fps,
     mode: S.mode,
     blocks: blocksOut(),
@@ -6752,16 +6792,47 @@ function readProject(p) {
     ...p,
     blocks,
     dur: num(p.dur) && p.dur > 0 ? p.dur : blocks.at(-1).e,
+    shift: num(p.shift) ? p.shift : 0,
     fps: num(p.fps) && p.fps > 0 ? p.fps : 0,
     parts: (Array.isArray(p.parts) ? p.parts : []).filter(num),
     pn: Object.fromEntries(Object.entries(p.pn || {}).filter(([, v]) => typeof v === 'string')),
     cur: num(c?.n) && Array.isArray(c.db) && QF.every(f => !c[f] || Array.isArray(c[f])) ? c : null
   };
 }
+/* the same show on the time base of the open file: a video whose sound starts late, or the sound taken out of it, count
+   differently. Every time moves along; the curves (whole seconds) cannot and have to be analysed again */
+function rebase(p, src) {
+  const d = (src.shift || 0) - (p.shift || 0);
+  if (Math.abs(d) < 0.02) return p;
+  const r = t => Math.round((t + d) * 1000) / 1000,
+    r1 = t => Math.round((t + d) * 10) / 10, // cuts and parts are kept to a tenth
+    mv = x => ({ ...x, s: r(x.s), e: r(x.e) }),
+    blocks = p.blocks
+      .map(b => {
+        const o = { ...b, s: r1(b.s), e: r1(b.e) };
+        if (b.text) o.text = { ...mv(b.text), lines: b.text.lines.map(l => ({ ...mv(l), ...(l.w ? { w: l.w.map(mv) } : {}) })), r: b.text.r.map(mv) };
+        return o;
+      })
+      .filter(b => b.e > 0);
+  blocks[0].s = 0;
+  blocks.at(-1).e = src.dur;
+  return {
+    ...p,
+    blocks,
+    dur: src.dur,
+    shift: src.shift,
+    parts: p.parts.map(r1),
+    pn: Object.fromEntries(Object.entries(p.pn).map(([k, v]) => [+k ? pk(r(+k)) : k, v])),
+    cur: null,
+    moved: d
+  };
+}
+const movedNote = p => (p.moved ? `。這支影片的聲音從 ${(S.shift || 0).toFixed(1)} 秒開始，時間已對齊畫面；要調參數或重算請先重新分析` : '');
 // p: from readProject
 function applyProject(p) {
   cancelText();
   S.dur = p.dur;
+  S.shift = p.shift || 0;
   S.fps = p.fps || S.fps;
   setFps(S.fps);
   S.mode = p.mode || '';
@@ -8689,11 +8760,13 @@ async function openFile(f) {
   showFile(f, src, envi);
 }
 // two recordings of the same show: the video and its extracted audio differ in size but not in length
-const sameLength = (a, b) => Math.abs(a - b) < 2;
+// (how long the sound is: where it starts can differ too)
+const sameLength = (a, b) => Math.abs(a.dur - (a.shift || 0) - (b.dur - (b.shift || 0))) < 2;
 function showFile(f, src, envi) {
   cancelText();
   // a project was loaded first and this is its video
-  const mine = S.projWait && S.blocks.length && (S.projFile?.size === f.size || sameLength(S.dur, src.dur)),
+  const mine = S.projWait && S.blocks.length && (S.projFile?.size === f.size || sameLength(S, src)),
+    was = mine ? project() : null,
     n = Math.ceil(src.dur * 10);
   S.fragTold = 0;
   S.file = f;
@@ -8708,6 +8781,7 @@ function showFile(f, src, envi) {
   vid.src = URL.createObjectURL(f);
   $('#fname').textContent = f.name;
   S.dur = src.dur;
+  S.shift = src.shift || 0;
   if (!mine || S.env?.length !== n) S.env = new Float32Array(n).fill(NaN);
   if (src.fps) S.fps = snapFps(src.fps);
   S.vw = src.w || 1920;
@@ -8720,10 +8794,12 @@ function showFile(f, src, envi) {
   openEnd();
   loadGT();
   if (mine) {
+    const p = rebase(was, src);
+    if (p.moved) applyProject(readProject(p));
     save();
     renderEnv();
     renderAll();
-    toast('已對應到載入的專案檔');
+    toast('已對應到載入的專案檔' + movedNote(p), !!p.moved);
     return;
   }
   docReset({ names: true });
@@ -8738,7 +8814,7 @@ function showFile(f, src, envi) {
   let sv = null,
     why = '';
   try {
-    sv = readProject(raw);
+    sv = rebase(readProject(raw), src);
   } catch (e) {
     why = e.message;
   }
@@ -8752,6 +8828,7 @@ function showFile(f, src, envi) {
     keepV1(S.key, raw);
     applyProject(sv);
     renderAll();
+    if (sv.moved) toast('已載入' + movedNote(sv), true);
   };
   $('#bFresh').onclick = () => startAuto();
   renderEnv();
@@ -8775,11 +8852,12 @@ async function openProject(f) {
   if (S.busy) return toast('分析進行中，請先取消');
   if (S.opening) return toast('正在開啟影片，請稍候再載入專案檔');
   try {
-    const p = readProject(JSON.parse(await f.text()));
+    let p = readProject(JSON.parse(await f.text()));
     if (S.busy || S.opening) return toast('正在處理影片，請稍候再載入專案檔');
-    const fits = !!S.src && ((!!p.file && p.file.size === S.file.size) || sameLength(p.dur, S.src.dur)),
+    const fits = !!S.src && ((!!p.file && p.file.size === S.file.size) || sameLength(p, S.src)),
       closed = !!S.src && !fits;
     if (closed) closeVideo(); // another show's: it must not be saved under this video
+    if (fits) p = rebase(p, S.src);
     applyProject(p);
     showWork(true);
     if (fits) {
@@ -8791,7 +8869,7 @@ async function openProject(f) {
       $('#fname').textContent = (p.file?.name || '專案') + '（尚未開啟影片，開啟同一支影片即可預覽與辨識歌詞）';
     }
     renderAll();
-    toast(closed ? '已載入專案檔。它和剛才的影片不是同一場，影片已關閉' : '已載入專案檔', closed);
+    toast(closed ? '已載入專案檔。它和剛才的影片不是同一場，影片已關閉' : '已載入專案檔' + movedNote(p), closed || !!p.moved);
   } catch (err) {
     toast('無法載入專案檔：' + err.message, true);
   }
@@ -9465,7 +9543,7 @@ async function selfTest() {
     const ok =
       typeof AudioDecoder !== 'undefined' &&
       (await AudioDecoder.isConfigSupported({ codec: 'mp4a.40.2', sampleRate: 48000, numberOfChannels: 2 })).supported;
-    add('AAC 解碼（WebCodecs）', !!ok, ok ? '可用' : '不可用：MP4／MOV 會改用整檔解碼，大檔案無法分析');
+    add('AAC 解碼（WebCodecs）', !!ok, ok ? '可用' : '不可用：這個瀏覽器不能分析 MP4／MOV，請改用新版 Chrome 或 Edge');
   } catch (e) {
     add('AAC 解碼（WebCodecs）', false, e.message);
   }
