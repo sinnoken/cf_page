@@ -222,7 +222,7 @@ function renderList() {
     }
   });
   if (S.busy && S.blocks.length)
-    rows.unshift(`<tr class="part"><td colspan="4">分析中，可以先編輯；改過的段落會保留。</td></tr>`);
+    rows.unshift(`<tr class="part"><td colspan="4">分析中，可以先編輯；分析完成後會保留改過的段落。</td></tr>`);
   $('#rows').innerHTML = rows.join('');
   const n = S.blocks.filter(b => b.type === 'song').length,
     t = S.blocks.filter(b => b.type === 'talk').length;
@@ -464,6 +464,5 @@ $('#slSplit').onclick = () => {
   if (!L.length) return toast('請先貼上歌單');
   if (!S.cur) return toast('需要先分析過影片');
   $('#cSongs').value = L.length;
-  resegment(L);
-  toast(`已依 ${L.length} 首重新切歌並套用歌名`);
+  resegment(`已依 ${L.length} 首重新切歌並套用歌名`, L);
 };

@@ -21,9 +21,11 @@ for (const mode of modes.split(',')) {
   const state = () => p.evaluate(() => {
     const S = __S, r = x => (typeof x === 'number' ? +x.toFixed(3) : x);
     const saved = JSON.parse(localStorage.getItem('seg:' + S.key) || 'null');
-    const B = l => l.map(b => ({ type: b.type, s: r(b.s), e: r(b.e), name: b.name, conf: r(b.conf), rev: !!b.rev, text: b.text ? { s: r(b.text.s), e: r(b.text.e), l: b.text.lines } : undefined, lyric: b.lyric }));
-    return { blocks: B(S.blocks), ids: new Set(S.blocks.map(b => b.id)).size === S.blocks.length, parts: S.parts.map(r), pn: S.pn, manual: !!S.partsManual, sel: S.sel, selOk: S.selId == null ? null : S.blocks[S.sel]?.id === S.selId, edge: S.edge, undo: S.undo.length, redo: S.redo.length, mode: S.mode, fix: S.fix || null,
-      savedSame: saved ? JSON.stringify(B(saved.blocks)) === JSON.stringify(B(S.blocks)) && JSON.stringify(saved.parts) === JSON.stringify(S.parts) : null,
+    // the sentences a block shows: S.text by time, or (versions up to 2026-12-24b) the block's own copy
+    const lines = (b, T) => (T ? T.filter(l => (l.s + l.e) / 2 >= b.s && (l.s + l.e) / 2 < b.e) : (b.text?.lines || []).filter(l => l.e > b.s - 1 && l.s < b.e + 1)).map(l => [r(l.s), r(l.e), l.t, l.flag, l.edited].join()),
+      B = (l, T) => l.map(b => ({ type: b.type, s: r(b.s), e: r(b.e), name: b.name, conf: r(b.conf), rev: !!b.rev, text: lines(b, T).join('|') || undefined, lyric: b.lyric }));
+    return { blocks: B(S.blocks, S.text?.lines), ids: new Set(S.blocks.map(b => b.id)).size === S.blocks.length, parts: S.parts.map(r), pn: S.pn, manual: !!S.partsManual, sel: S.sel, selOk: S.selId == null ? null : S.blocks[S.sel]?.id === S.selId, edge: S.edge, undo: S.undo.length, redo: S.redo.length, mode: S.mode, fix: S.fix || null,
+      savedSame: saved ? JSON.stringify(B(saved.blocks)) === JSON.stringify(B(S.blocks, S.text?.lines)) && JSON.stringify(saved.parts) === JSON.stringify(S.parts) : null,
       toast: document.querySelector('.toast')?.firstChild?.textContent || document.querySelector('#toast')?.textContent || '', rows: document.querySelectorAll('#rows tr.b').length, edgeBar: document.querySelector('#edgeBar').textContent.replace(/\s+/g, ' ').slice(0, 90) };
   });
   const step = async (name, fn) => { await fn(); await wait(120); T.push({ step: name, ...(await state()) }); };
@@ -68,7 +70,7 @@ for (const mode of modes.split(',')) {
     await step('undo to start', async () => { for (let i = 0; i < 30; i++) await click('#edgeBar [data-x="undo"]').catch(() => {}); });
     await step('text on a talk block', async () => {
       await click('#rows tr.b[data-i="1"]'); await click('#sel [data-type="talk"]');
-      await p.evaluate(() => { const b = __S.blocks[1], m = (b.s + b.e) / 2; b.text = { s: b.s, e: b.e, lang: 'zh', lines: [{ s: b.s, e: m, t: '大家晚安。' }, { s: m, e: b.e, t: '謝謝大家今天來到這裡，我們下一首歌。', flag: 1 }] }; __T.renderAll(); });
+      await p.evaluate(() => { const b = __S.blocks[1], m = (b.s + b.e) / 2; L = [{ s: b.s, e: m, t: '大家晚安。' }, { s: m, e: b.e, t: '謝謝大家今天來到這裡，我們下一首歌。', flag: 1 }]; if (__S.text) __S.text = { ranges: [{ s: b.s, e: b.e, lang: 'zh' }], lines: L }; else b.text = { s: b.s, e: b.e, lang: 'zh', lines: L }; __T.renderAll(); });
     });
     await step('edit a line', () => p.evaluate(() => { const x = document.querySelectorAll('#sel .lx')[1]; x.textContent = '謝謝大家，下一首。'; x.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); }));
     T.at(-1).srt = await p.evaluate(() => __T.srtText(0, Infinity) + __T.txtText(0, Infinity));

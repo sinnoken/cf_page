@@ -21,7 +21,7 @@ function allCues(a = 0, z = Infinity) {
     if (b.type === 'talk') {
       const L = textOf(b);
       if (L.length)
-        for (const c of subCues(L, b.text.lang || 'auto', { fps })) if (c.s >= a - 0.5 && c.s < z) o.push(c);
+        for (const c of subCues(L, textHow(b).lang || 'auto', { fps })) if (c.s >= a - 0.5 && c.s < z) o.push(c);
     }
   o.sort((x, y) => x.s - y.s);
   keepApart(o, 2 / fps);

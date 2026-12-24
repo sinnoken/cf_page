@@ -72,8 +72,9 @@ test('SRT and transcript use the original times and the song names', () => {
   X.S.dur = 600;
   X.S.blocks = [
     { id: 1, type: 'song', s: 0, e: 292, name: 'Opening' },
-    { id: 2, type: 'talk', s: 292, e: 302, name: '', text: { s: 292, e: 302, lang: 'zh', lines: [{ s: 292, e: 302, t: MC }] } }
+    { id: 2, type: 'talk', s: 292, e: 302, name: '' }
   ];
+  X.S.text = { ranges: [{ s: 292, e: 302, lang: 'zh' }], lines: [{ s: 292, e: 302, t: MC }] };
   assert.match(X.srtText(0, Infinity), /^1\n00:04:52,000 --> /);
   const t = X.txtText(0, Infinity);
   assert.match(t, /—— 第 1 首：Opening ——/);
@@ -108,11 +109,12 @@ const show = () => {
   X.S.blocks = [
     { id: 1, type: 'quiet', s: 0, e: 12, name: '' },
     { id: 2, type: 'song', s: 12, e: 292, name: 'Opening' },
-    { id: 3, type: 'talk', s: 292, e: 302, name: '', text: { s: 292, e: 302, lang: 'zh', lines: [{ s: 292, e: 302.5, t: MC }] } },
+    { id: 3, type: 'talk', s: 292, e: 302, name: '' },
     { id: 4, type: 'song', s: 302, e: 500, name: '' },
     { id: 5, type: 'crowd', s: 500, e: 520, name: '' },
     { id: 6, type: 'crowd', s: 520, e: 520.5, name: '' }
   ];
+  X.S.text = { ranges: [{ s: 292, e: 302, lang: 'zh' }], lines: [{ s: 292, e: 301.8, t: MC }] };
 };
 test('segment track: every segment over its whole length, labelled', () => {
   show();
@@ -137,6 +139,6 @@ test('sound cues for viewers: only when asked, short, never over a spoken line',
 });
 test('WebVTT escapes markup in names', () => {
   show();
-  X.S.blocks[2].text = { s: 292, e: 302, lang: 'en', lines: [{ s: 292, e: 296, t: 'A <b> & C' }] };
+  X.S.text = { ranges: [{ s: 292, e: 302, lang: 'en' }], lines: [{ s: 292, e: 296, t: 'A <b> & C' }] };
   assert.match(X.vttText(0, Infinity), /A &lt;b&gt; &amp; C/);
 });

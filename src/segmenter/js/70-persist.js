@@ -19,13 +19,13 @@ function project() {
       : null;
   if (c) for (const f of QF) cur[f] = Array.from(c[f], v => Math.round(v * 100));
   return {
-    v: 1,
+    v: 2,
     app: '演出分段器',
     file: S.file ? { name: S.file.name, size: S.file.size } : S.projFile || null,
     dur: S.dur,
     fps: S.fps,
     mode: S.mode,
-    blocks: S.blocks,
+    blocks: blocksOut(),
     parts: S.parts,
     pn: S.pn || {},
     cur,
@@ -46,7 +46,8 @@ function readProject(p) {
           ...o.text,
           s: num(o.text.s) ? o.text.s : b.s,
           e: num(o.text.e) ? o.text.e : b.e,
-          lines: (Array.isArray(o.text.lines) ? o.text.lines : []).filter(l => num(l?.s) && num(l.e) && typeof l.t === 'string')
+          lines: (Array.isArray(o.text.lines) ? o.text.lines : []).filter(l => num(l?.s) && num(l.e) && typeof l.t === 'string'),
+          r: (Array.isArray(o.text.r) ? o.text.r : []).filter(r => num(r?.s) && num(r.e) && r.e > r.s)
         };
       return o;
     })
@@ -100,6 +101,13 @@ function save() {
       toast('無法儲存編輯（瀏覽器儲存空間不足或被停用），請用「匯出專案檔」', true);
     }
   }
+}
+// the transcript as an older version stored it, kept once beside the show before it is saved in the new form
+function keepV1(k, p) {
+  const T = p.v >= 2 ? [] : p.blocks.filter(b => b.text).map(({ s, e, text }) => ({ s, e, text }));
+  try {
+    if (T.length && !localStorage.getItem('segv1:' + k)) localStorage.setItem('segv1:' + k, JSON.stringify(T));
+  } catch (_) {} // no room: the show itself matters more
 }
 function loadSaved(k) {
   try {

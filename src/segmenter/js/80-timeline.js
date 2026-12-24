@@ -174,7 +174,7 @@ function paint() {
       w = x1 - x0;
     g.fillStyle = bColor(C, i);
     g.fillRect(x0, by, Math.max(1, w), bh);
-    if (b.type === 'talk' && b.text?.lines?.length) {
+    if (b.type === 'talk' && textOf(b).length) {
       g.fillStyle = C.ink;
       g.fillRect(x0, by, Math.max(1, w), 3);
     } // transcribed

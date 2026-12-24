@@ -1,9 +1,11 @@
 /* ---------- the show's segments: the only place that changes them ----------
-   S.blocks, S.parts (part starts), S.pn (part names), S.fix, S.partsManual, S.undo, S.redo and S.nid are
+   S.blocks, S.text, S.parts (part starts), S.pn (part names), S.fix, S.base, S.partsManual, S.undo, S.redo and S.nid are
    assigned here and nowhere else (test/boundaries.test.mjs checks). Everybody else reads S and calls:
      docEdit(fn, msg)      one user edit: undo step, fn(), then save and redraw. The ops below are for use inside fn
      docGenerated(blocks…) new blocks from the analysis or the rules (no undo step)
-     docPatch(id, o, how)  facts about one block that are not an undo step (transcript, lyric, checked)
+     docBegin … docDone / docStopped   around an analysis: one undo step back to the show before it
+     docPatch(id, o)       facts about one block that are not an undo step (lyric, checked)
+     docText, docLine      a transcribed range, a corrected sentence: not undo steps, and no undo touches them
      docReset / docLoad    another file, a saved project */
 function docChanged() {
   S.parts = [...new Set(S.parts.map(t => Math.round(t * 10) / 10))]
@@ -29,9 +31,11 @@ function docSyncSel() {
 /* ----- whole documents ----- */
 function docReset({ names = false, fix = null } = {}) {
   S.blocks = [];
+  S.base = [];
   S.parts = [];
   if (names) {
     S.pn = {};
+    S.text = { ranges: [], lines: [] };
     S.docNo++;
   }
   S.fix = fix;
@@ -48,21 +52,50 @@ function docLoad(p) {
     if (!Number.isInteger(b.id) || ids.has(b.id)) b.id = 1 + Math.max(0, ...ids, ...S.blocks.map(x => (Number.isInteger(x.id) ? x.id : 0)));
     ids.add(b.id);
   }
+  S.text = p.v >= 2 ? textIn(S.blocks) : textV1(S.blocks);
+  for (const b of S.blocks) delete b.text;
   S.parts = p.parts || [];
   S.pn = p.pn || {};
   S.nid = Math.max(1, ...S.blocks.map(b => b.id + 1));
 }
-// blocks made by the rules; names, transcripts and ids carry over from the old ones where they overlap (keep), and the
+// blocks made by the rules; names, lyrics and ids carry over from the old ones where they overlap, and the
 // edits made while the analysis was running are applied again (refix)
-function docGenerated(gen, { keep = true, refix = false, parts } = {}) {
+function docGenerated(gen, { refix = false, parts } = {}) {
   if (refix) gen = applyFix(gen);
-  if (keep) carry(S.blocks, gen); // after the edits: a retyped or split block then finds its old self
+  carry(gen, S.blocks, S.base); // after the edits: a retyped or split block then finds its old self
   S.blocks = gen;
   if (!S.partsManual) S.parts = parts(S.blocks);
 }
-// the analysis is over: later edits need no replaying
-function docEndLive() {
+/* an analysis starts from nothing on screen. What the user made before stays in S.base (carry takes names from it) and in the
+   snapshot this returns; part points set by hand stay */
+function docBegin() {
+  const before = S.blocks.length ? docSnap() : null,
+    { blocks, parts, partsManual } = S;
+  docReset({ fix: FIX0() });
+  S.base = blocks;
+  if (partsManual) {
+    S.parts = parts;
+    S.partsManual = true;
+  }
+  return before;
+}
+// done: the steps made on half-finished blocks are in the result already (applyFix); undo goes back to the show before
+function docDone(before) {
   S.fix = null;
+  S.base = [];
+  S.undo = before ? [before] : [];
+  S.redo = [];
+}
+// cancelled or failed: back to the show before, if there was one; what was edited meanwhile is a redo away
+function docStopped(before) {
+  const edited = S.undo.length > 0;
+  S.fix = null;
+  S.base = [];
+  if (!before) return;
+  const half = docSnap();
+  docRestore(before);
+  S.undo = [];
+  S.redo = edited ? [half] : [];
 }
 /* ----- undo ----- */
 function docSnap() {
@@ -80,7 +113,9 @@ function docEdit(fn, msg) {
   if (msg) UI.edited(typeof msg === 'function' ? msg() : msg);
 }
 function docRestore(js) {
-  const o = JSON.parse(js);
+  const o = JSON.parse(js),
+    lyric = new Map(S.blocks.map(b => [b.id, b.lyric]));
+  for (const b of o.b) if (lyric.get(b.id)) b.lyric = lyric.get(b.id); // recognised since: not an undo step
   S.blocks = o.b;
   S.parts = o.p;
   S.fix = o.f || null;
@@ -106,17 +141,122 @@ function docPatch(id, o) {
   UI.save();
   return b;
 }
-// a corrected sentence. l: the line as it was drawn; an undo may have replaced it with a copy meanwhile
-function docLine(l, text) {
-  for (const b of S.blocks) {
-    const L = b.text?.lines || [],
-      x = L.includes(l) ? l : L.find(y => y.s === l.s && y.t === l.t);
-    if (!x) continue;
-    x.t = text;
-    x.edited = 1;
-    delete x.flag;
+/* ----- the transcript ----- */
+const midOf = l => (l.s + l.e) / 2,
+  byMid = (a, b) => midOf(a) - midOf(b),
+  common = (a, b) => Math.min(a.e, b.e) - Math.max(a.s, b.s),
+  // the same moment written twice
+  twice = (a, b) => common(a, b) > 0.5 * Math.min(a.e - a.s, b.e - b.s);
+// first line whose middle is at t or later
+function lineAt(t) {
+  const L = S.text.lines;
+  let lo = 0,
+    hi = L.length;
+  while (lo < hi) {
+    const m = (lo + hi) >> 1;
+    if (midOf(L[m]) < t) lo = m + 1;
+    else hi = m;
   }
+  return lo;
+}
+const textOf = b => S.text.lines.slice(lineAt(b.s), lineAt(b.e));
+// r replaces what the ranges said about its stretch
+function rangeAdd(R, r) {
+  const o = [];
+  for (const x of R) {
+    if (common(x, r) <= 0) {
+      o.push(x);
+      continue;
+    }
+    if (x.s < r.s) o.push({ ...x, e: r.s });
+    if (x.e > r.e) o.push({ ...x, s: r.e });
+  }
+  return [...o, r].sort((a, b) => a.s - b.s);
+}
+// a–z was transcribed: sentences the user corrected stay, the others in that stretch are replaced
+function docText(a, z, { lines, ...how }) {
+  const keep = S.text.lines.filter(l => l.edited || midOf(l) < a || midOf(l) >= z),
+    mine = keep.filter(l => l.edited);
+  S.text = {
+    ranges: rangeAdd(S.text.ranges, { s: a, e: z, ...how }),
+    lines: [...keep, ...lines.filter(l => !mine.some(m => twice(m, l)))].sort(byMid)
+  };
   UI.save();
+}
+function docLine(l, text) {
+  if (!S.text.lines.includes(l)) return; // of a show that is no longer open
+  l.t = text;
+  l.edited = 1;
+  delete l.flag;
+  UI.save();
+}
+/* in a file each block carries its part of the transcript, the way versions up to 2026-12-24b wrote it (they can still read it);
+   r: the exact ranges */
+function blocksOut() {
+  const B = S.blocks.map(b => ({ ...b })),
+    at = t => Math.max(0, B.findLastIndex(b => b.s <= t)),
+    put = (i, k, v) => ((B[i].text ||= { s: B[i].s, e: B[i].s, lang: 'auto', lines: [], r: [] })[k].push(v), B[i].text);
+  if (!B.length) return B;
+  for (const l of S.text.lines) put(at(midOf(l)), 'lines', l);
+  for (const r of S.text.ranges)
+    for (let i = at(r.s); i < B.length && (B[i].s < r.e || i === at(r.s)); i++) {
+      const s = i === at(r.s) ? r.s : B[i].s,
+        e = i + 1 < B.length ? Math.min(r.e, B[i + 1].s) : r.e;
+      if (e <= s) continue;
+      const t = put(i, 'r', { ...r, s, e });
+      if (t.r.length === 1) Object.assign(t, { ...r, s, e });
+      t.e = e;
+    }
+  return B;
+}
+function textIn(B) {
+  const T = { ranges: [], lines: [] };
+  for (const { text } of B) {
+    for (const r of text?.r || []) T.ranges = rangeAdd(T.ranges, r);
+    T.lines.push(...(text?.lines || []));
+  }
+  T.lines.sort(byMid);
+  return T;
+}
+/* Files up to 2026-12-24b: each block had its own copy, longer than the block after a split or a moved edge, and showed the
+   sentences within a second of it. Taken over is what was on screen, each sentence once: the corrected one, else the newer. */
+function textV1(B) {
+  const T = { ranges: [], lines: [] },
+    late = [];
+  let seen = []; // [line, when it was transcribed]
+  const same = (o, l) => (o.s === l.s && o.t === l.t) || twice(o, l),
+    add = (l, at) => {
+      const D = seen.filter(([o]) => same(o, l)),
+        wins = D.every(([o, oat]) => (!!l.edited === !!o.edited ? at > oat : l.edited));
+      if (!wins) return;
+      seen = seen.filter(x => !D.includes(x));
+      seen.push([l, at]);
+    };
+  for (const b of [...B].sort((x, y) => (x.text?.at || 0) - (y.text?.at || 0))) {
+    const t = b.text;
+    if (!t) continue;
+    const s = Math.max(t.s, b.s),
+      e = Math.min(t.e, b.e);
+    if (e > s) T.ranges = rangeAdd(T.ranges, { s, e, lang: t.lang || 'auto', auto: t.auto, at: t.at });
+    for (const l of t.lines || [])
+      if (l.e > b.s - 1 && l.s < b.e + 1) {
+        if (midOf(l) >= b.s && midOf(l) < b.e) add({ ...l }, t.at || 0);
+        else {
+          // its middle is in a neighbour: it goes there if that is talk too, else (it would be hidden) it is moved in here
+          const n = B.find(x => midOf(l) >= x.s && midOf(l) < x.e);
+          late.push([l, n?.type === 'talk' ? null : b, t.at || 0]);
+        }
+      }
+  }
+  // unless the neighbour has it already
+  for (const [l, b, at] of late) {
+    if (seen.some(([o]) => same(o, l))) continue;
+    const s = b ? clamp(l.s, b.s, b.e - 0.2) : l.s,
+      e = b ? clamp(l.e, s + 0.2, b.e) : l.e;
+    add({ ...l, s, e }, at);
+  }
+  T.lines = seen.map(([l]) => l).sort(byMid);
+  return T;
 }
 /* ----- operations, inside docEdit ----- */
 // edits made while the analysis runs are written down, so they can be applied to every newer version of the blocks
@@ -160,7 +300,6 @@ function opConfirm(i) {
 function opSplit(i, t) {
   const b = S.blocks[i],
     nb = { id: docId(), type: b.type, s: Math.round(t * 10) / 10, e: b.e, name: '', conf: 1 };
-  if (b.text) nb.text = { ...b.text, lines: b.text.lines.filter(l => l.s >= nb.s - 0.5) };
   S.blocks.splice(i + 1, 0, nb);
   b.e = nb.s;
   docSelect(i + 1);
@@ -174,12 +313,6 @@ function opMerge(i) {
   rec('noEdge', b.s);
   if (b.type === 'song') a.type = 'song';
   if (b.lyric && !a.lyric) a.lyric = b.lyric;
-  if (a.text || b.text) {
-    const A = a.text || { s: b.text.s, e: b.text.s, lines: [] },
-      B = b.text || { s: A.e, e: A.e, lines: [] };
-    a.text = { ...A, s: Math.min(A.s, B.s), e: Math.max(A.e, B.e), lines: [...A.lines, ...B.lines] };
-    if (!a.text.lines.length || !b.text || !A.lines.length) a.text.e = A.e; // only one side was transcribed
-  }
   S.blocks.splice(i + 1, 1);
   docSelect(i);
 }
@@ -231,27 +364,31 @@ function docDragEnd(snap, part) {
   docChanged();
 }
 /* ----- carrying things over to newly generated blocks ----- */
-function carry(old, tail) {
-  const used = new Set();
-  for (const t of tail) {
-    let best = null,
-      bo = 0;
-    for (const o of old) {
-      if (used.has(o.id) || o.type !== t.type) continue;
-      const ov = Math.min(o.e, t.e) - Math.max(o.s, t.s);
-      if (ov > bo && ov > 0.5 * Math.min(o.e - o.s, t.e - t.s)) {
-        bo = ov;
-        best = o;
+// each new block takes over the old one it overlaps most: its id, name, lyric and, if the cut is where it was, the check mark.
+// sources: first the blocks on screen, then for those that found nothing the blocks from before the analysis
+function carry(gen, ...sources) {
+  const used = new Set(),
+    left = new Set(gen);
+  for (const old of sources)
+    for (const t of left) {
+      let best = null,
+        bo = 0;
+      for (const o of old) {
+        if (used.has(o.id) || o.type !== t.type) continue;
+        const ov = common(o, t);
+        if (ov > bo && ov > 0.5 * Math.min(o.e - o.s, t.e - t.s)) {
+          bo = ov;
+          best = o;
+        }
       }
-    }
-    if (best) {
+      if (!best) continue;
+      left.delete(t);
       used.add(best.id);
       t.id = best.id;
       if (best.name) t.name = best.name;
       if (best.lyric) t.lyric = best.lyric;
-      if (best.text) t.text = best.text;
+      if (best.rev && Math.abs(best.s - t.s) < 0.1) Object.assign(t, { rev: true, conf: best.conf });
     }
-  }
 }
 // re-apply the user's recorded edits to freshly generated blocks
 function applyFix(B) {

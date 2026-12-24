@@ -66,7 +66,10 @@ const LANG_ZH = {
     yue: '粵語'
   },
   langName = l => LANG_ZH[String(l || '').toLowerCase()] || l || '';
-const langChip = b => (b.text?.lang ? ' · ' + esc(langName(b.text.lang)) + (b.text.auto ? '（自動偵測）' : '') : '');
+const langChip = b => {
+  const { lang, auto } = textHow(b);
+  return lang ? ' · ' + esc(langName(lang)) + (auto ? '（自動偵測）' : '') : '';
+};
 /* captions on the video: every talk line as a WebVTT track */
 let capSig = '',
   capUrl = null;
@@ -151,7 +154,11 @@ vid.addEventListener('timeupdate', () => {
     li.classList.toggle('now', !!l && t >= l.s && t < l.e);
   });
 });
-// edits to a line
+// edits to a line; from the first key on it is the user's, so a transcription that ends meanwhile leaves it alone
+$('#sel').addEventListener('input', e => {
+  const l = selLines[+e.target.closest?.('li')?.dataset.k];
+  if (l && e.target.closest('.lx')) l.edited = 1;
+});
 $('#sel').addEventListener('focusout', e => {
   const x = e.target.closest?.('.lx');
   if (!x) return;

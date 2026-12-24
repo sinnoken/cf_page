@@ -195,6 +195,34 @@ await check('after a cancelled analysis everything still reads audio, and nothin
   await pick('b.m4a'); await until(() => __S.file?.name === 'b.m4a'); await idle();
   assert.ok(await ev(() => !!__S.envi && !__T.perf().errors.some(e => /env check/.test(e))));
 });
+/* ----- work that must survive ----- */
+const rerun = async (f = () => {}) => { await click('#bRerun'); await until(() => __S.busy); await f(); await until(() => !__S.busy); await wait(100); };
+await check('analysing again keeps names and the transcript, and can be undone', async () => {
+  await fresh(); await open('a.m4a'); await name('我的歌'); await ev(() => { __S.text = { ranges: [{ s: 51, e: 60, lang: 'zh' }], lines: [{ s: 52, e: 55, t: '大家好' }] }; });
+  await ev(() => { document.querySelector('#rows tr.b:last-of-type').click(); }); await click('#sel [data-type="talk"]'); await wait(50); const old = await blocks();
+  for (const f of [false, true]) {
+    await ev(f => { document.querySelector('#cFresh').checked = f; }, f); await rerun();
+    assert.match((await blocks()).join(), /我的歌/); assert.match((await summary('a.m4a')).join(), /我的歌/);
+    assert.equal(await ev(() => __S.text.lines[0].t), '大家好'); assert.match(await toastText(), /復原/);
+    await click('#edgeBar [data-x="undo"]'); await wait(50); assert.deepEqual(await blocks(), old);
+  }
+});
+await check('a cancelled analysis leaves the show as it was', async () => {
+  const old = await blocks();
+  await ev(() => { document.querySelector('#cFresh').checked = true; });
+  await rerun(async () => { await until(() => __S.base.length > 0 && __S.blocks.length > 0); await click('#bCancel'); });
+  assert.deepEqual(await blocks(), old); assert.match(await toastText(), /原本的結果還在/); assert.match((await summary('a.m4a')).join(), /我的歌/);
+  assert.ok(await ev(() => __S.cur && document.querySelector('#mode').textContent));
+});
+await check('undo after an edit made during a full analysis does not bring back half a show', async () => {
+  await fresh('full'); await pick('slow.wav'); await until(() => __S.busy && __S.blocks.length > 0 && __S.frontier > 0 && __S.frontier < 280); await name('分析中改的名'); await until(() => !__S.busy);
+  const n = await blocks(); assert.match(n.join(), /分析中改的名/);
+  await ev(() => document.querySelector('#edgeBar [data-x="undo"]').click()); await wait(50); assert.deepEqual(await blocks(), n);
+});
+await check('cutting again: names that fit stay, one undo brings the old cut back', async () => {
+  const n = await blocks(); await click('#bReseg'); await wait(100); assert.match((await blocks()).join(), /分析中改的名/);
+  await click('#edgeBar [data-x="undo"]'); await wait(50); assert.deepEqual(await blocks(), n);
+});
 /* more */
 await b.close();
 srv.close();

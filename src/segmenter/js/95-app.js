@@ -171,6 +171,7 @@ function showFile(f, src, envi) {
   $('#resume').hidden = false;
   $('#bResume').onclick = () => {
     $('#resume').hidden = true;
+    keepV1(S.key, raw);
     applyProject(sv);
     renderAll();
   };
@@ -361,13 +362,7 @@ $('#bCancel').onclick = () => {
 $('#bReseg').onclick = () => {
   if (S.busy) return toast('分析完成後才能重切');
   if (!S.cur) return toast('需要先分析過影片');
-  if (S.blocks.some(b => b.name) && !S.confirmReseg) {
-    S.confirmReseg = true;
-    return toast('重新切歌會清掉已填的歌名，再按一次確定', true);
-  }
-  S.confirmReseg = false;
-  resegment();
-  toast('已用新設定重新切歌');
+  resegment('已用新設定重新切歌，對得上的歌名已保留');
 };
 $('#bParts').onclick = () => {
   if (!S.blocks.length) return;

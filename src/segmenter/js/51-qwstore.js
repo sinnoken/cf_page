@@ -1,6 +1,6 @@
 /* ---------- text: MC transcription and lyric snippets with Qwen3-ASR (on demand, GPU only) ----------
    The model (~0.88 GB) is fetched once from Hugging Face or copied from a local folder into the browser's
-   IndexedDB, in 64 MB pieces (OPFS is refused on file:// pages); after that it loads with no network. Results live on the blocks (b.text, b.lyric). */
+   IndexedDB, in 64 MB pieces (OPFS is refused on file:// pages); after that it loads with no network. The results are in S.text and, for songs, in b.lyric. */
 const QWLOCAL = LOCAL && new URLSearchParams(location.search).has('qwlocal'),
   QWCPU =
     (LOCAL || new URLSearchParams(location.search).has('hooks')) && new URLSearchParams(location.search).has('asrcpu'); // tests: no GPU here

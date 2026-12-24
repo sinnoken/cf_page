@@ -26,9 +26,10 @@ async function runAnalysis() {
     logResult(R);
     const { songs, parts } = R.log;
     UI.notice(
-      R.full
+      (R.full
         ? `完整分析完成：${songs} 首歌、${parts} 個分段`
-        : `分析完成：${songs} 首歌、${parts} 個分段（抽樣 ${R.n.probes} 處）`
+        : `分析完成：${songs} 首歌、${parts} 個分段（抽樣 ${R.n.probes} 處）`) + kept(R),
+      !!R.before
     );
   } catch (e) {
     const cancelled = e.message === CANCELLED;
@@ -37,7 +38,7 @@ async function runAnalysis() {
       console.error(e);
       perr('analysis: ' + e.message);
     }
-    UI.notice(cancelled ? '已取消分析' : '分析失敗：' + e.message, !cancelled);
+    UI.notice((cancelled ? '已取消分析' : '分析失敗：' + e.message) + (R.before || (!R.begun && S.blocks.length) ? '，原本的結果還在' : ''), !cancelled);
   } finally {
     stopJob(R.ac); // reads that were started ahead
     RUN = null;
@@ -46,13 +47,19 @@ async function runAnalysis() {
     perfSave();
     S.busy = false;
     S.frontier = null;
-    docEndLive();
-    if (R.log.status === 'done') UI.save();
+    if (R.log.status === 'done') {
+      docDone(R.before);
+      UI.save();
+    } else if (R.begun) {
+      if (R.before) Object.assign(S, R.prev, { P: null, FM: null }); // ensureP reads them again when needed
+      docStopped(R.before);
+    }
     UI.done();
     UI.mode();
     UI.update();
   }
 }
+const kept = R => (R.before ? '。對得上的歌名已保留，按復原可回到上次的結果' : '');
 function newRun(C) {
   const f = S.file,
     log = {
@@ -118,14 +125,16 @@ async function loadModels(R) {
   R.log.mode = R.mode;
   if (S.src.layout) R.log.file.layout = S.src.layout;
 }
-// an empty show that fills in while the analysis runs
+// an empty show that fills in while the analysis runs; the one before it is kept (R.before)
 function startBlank(R) {
   R.io0 = S.src.st ? { ...S.src.st } : null;
   R.key = S.key + '|' + R.mode;
+  R.prev = { mode: S.mode, cur: S.cur };
   S.novScale = 1;
   S.cur = S.P = S.FM = S.frontier = null;
   S.mode = R.mode;
-  docReset({ fix: FIX0() });
+  R.before = docBegin();
+  R.begun = true;
   UI.mode();
   UI.update();
 }
@@ -153,7 +162,7 @@ async function fromCache(R) {
   S.P = P;
   R.log.recomputeOnly = true;
   logResult(R);
-  UI.notice(`已用儲存的分析結果重算：${R.log.songs} 首歌、${R.log.parts} 個分段`);
+  UI.notice(`已用儲存的分析結果重算：${R.log.songs} 首歌、${R.log.parts} 個分段` + kept(R), !!R.before);
   return true;
 }
 // redraw the blocks from what is known so far

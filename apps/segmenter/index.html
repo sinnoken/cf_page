@@ -1571,8 +1571,11 @@ const SR = 16000,
 /* The data everything passes around:
    @typedef {{s:number, e:number, t:string, flag?:1, edited?:1, w?:{s:number,e:number,t:string}[]}} Line   a transcribed sentence; flag: may be wrong; w: word times
    @typedef {{id:number, type:'song'|'talk'|'crowd'|'quiet', s:number, e:number, name:string, conf:number, rev?:boolean,
-              lyric?:string, text?:{s:number, e:number, lang:string, auto?:boolean, at?:number, lines:Line[]}}} Block
-              a segment; s/e in seconds; conf: how sure the cut before it is; rev: the user has checked that cut; text.s/e: the range that was transcribed
+              lyric?:string}} Block
+              a segment; s/e in seconds; conf: how sure the cut before it is; rev: the user has checked that cut
+   @typedef {{ranges:{s:number, e:number, lang:string, auto?:boolean, at?:number}[], lines:Line[]}} Text
+              S.text, the transcript of the show. It belongs to the time, not to the blocks: a sentence is in the block that holds its
+              middle, whatever happens to the blocks. ranges: what was transcribed (never overlapping); lines: sorted by their middle
    @typedef {{n:number, sp:Float32Array, si:Float32Array, mu:Float32Array, cr:Float32Array, db:Float32Array, ton:Float32Array, nov:Float32Array}} Curves
               one value per second: speech, singing, music, crowd (0–1), loudness (dB), tonality, change
    @typedef {{t:number, s:number, sp:number, si:number, mu:number, cr:number, vec?:Float32Array, db:number, flat:number, chroma:Float32Array}} Probe
@@ -1591,6 +1594,8 @@ const S = {
   cur: null,
   mode: '',
   blocks: [],
+  text: { ranges: [], lines: [] },
+  base: [], // during an analysis: the blocks from before it, for names and lyrics
   parts: [],
   sel: -1,
   view: { t0: 0, span: 600 },
@@ -1740,11 +1745,13 @@ function loadScript(u) {
   });
 }
 /* ---------- the show's segments: the only place that changes them ----------
-   S.blocks, S.parts (part starts), S.pn (part names), S.fix, S.partsManual, S.undo, S.redo and S.nid are
+   S.blocks, S.text, S.parts (part starts), S.pn (part names), S.fix, S.base, S.partsManual, S.undo, S.redo and S.nid are
    assigned here and nowhere else (test/boundaries.test.mjs checks). Everybody else reads S and calls:
      docEdit(fn, msg)      one user edit: undo step, fn(), then save and redraw. The ops below are for use inside fn
      docGenerated(blocks…) new blocks from the analysis or the rules (no undo step)
-     docPatch(id, o, how)  facts about one block that are not an undo step (transcript, lyric, checked)
+     docBegin … docDone / docStopped   around an analysis: one undo step back to the show before it
+     docPatch(id, o)       facts about one block that are not an undo step (lyric, checked)
+     docText, docLine      a transcribed range, a corrected sentence: not undo steps, and no undo touches them
      docReset / docLoad    another file, a saved project */
 function docChanged() {
   S.parts = [...new Set(S.parts.map(t => Math.round(t * 10) / 10))]
@@ -1770,9 +1777,11 @@ function docSyncSel() {
 /* ----- whole documents ----- */
 function docReset({ names = false, fix = null } = {}) {
   S.blocks = [];
+  S.base = [];
   S.parts = [];
   if (names) {
     S.pn = {};
+    S.text = { ranges: [], lines: [] };
     S.docNo++;
   }
   S.fix = fix;
@@ -1789,21 +1798,50 @@ function docLoad(p) {
     if (!Number.isInteger(b.id) || ids.has(b.id)) b.id = 1 + Math.max(0, ...ids, ...S.blocks.map(x => (Number.isInteger(x.id) ? x.id : 0)));
     ids.add(b.id);
   }
+  S.text = p.v >= 2 ? textIn(S.blocks) : textV1(S.blocks);
+  for (const b of S.blocks) delete b.text;
   S.parts = p.parts || [];
   S.pn = p.pn || {};
   S.nid = Math.max(1, ...S.blocks.map(b => b.id + 1));
 }
-// blocks made by the rules; names, transcripts and ids carry over from the old ones where they overlap (keep), and the
+// blocks made by the rules; names, lyrics and ids carry over from the old ones where they overlap, and the
 // edits made while the analysis was running are applied again (refix)
-function docGenerated(gen, { keep = true, refix = false, parts } = {}) {
+function docGenerated(gen, { refix = false, parts } = {}) {
   if (refix) gen = applyFix(gen);
-  if (keep) carry(S.blocks, gen); // after the edits: a retyped or split block then finds its old self
+  carry(gen, S.blocks, S.base); // after the edits: a retyped or split block then finds its old self
   S.blocks = gen;
   if (!S.partsManual) S.parts = parts(S.blocks);
 }
-// the analysis is over: later edits need no replaying
-function docEndLive() {
+/* an analysis starts from nothing on screen. What the user made before stays in S.base (carry takes names from it) and in the
+   snapshot this returns; part points set by hand stay */
+function docBegin() {
+  const before = S.blocks.length ? docSnap() : null,
+    { blocks, parts, partsManual } = S;
+  docReset({ fix: FIX0() });
+  S.base = blocks;
+  if (partsManual) {
+    S.parts = parts;
+    S.partsManual = true;
+  }
+  return before;
+}
+// done: the steps made on half-finished blocks are in the result already (applyFix); undo goes back to the show before
+function docDone(before) {
   S.fix = null;
+  S.base = [];
+  S.undo = before ? [before] : [];
+  S.redo = [];
+}
+// cancelled or failed: back to the show before, if there was one; what was edited meanwhile is a redo away
+function docStopped(before) {
+  const edited = S.undo.length > 0;
+  S.fix = null;
+  S.base = [];
+  if (!before) return;
+  const half = docSnap();
+  docRestore(before);
+  S.undo = [];
+  S.redo = edited ? [half] : [];
 }
 /* ----- undo ----- */
 function docSnap() {
@@ -1821,7 +1859,9 @@ function docEdit(fn, msg) {
   if (msg) UI.edited(typeof msg === 'function' ? msg() : msg);
 }
 function docRestore(js) {
-  const o = JSON.parse(js);
+  const o = JSON.parse(js),
+    lyric = new Map(S.blocks.map(b => [b.id, b.lyric]));
+  for (const b of o.b) if (lyric.get(b.id)) b.lyric = lyric.get(b.id); // recognised since: not an undo step
   S.blocks = o.b;
   S.parts = o.p;
   S.fix = o.f || null;
@@ -1847,17 +1887,122 @@ function docPatch(id, o) {
   UI.save();
   return b;
 }
-// a corrected sentence. l: the line as it was drawn; an undo may have replaced it with a copy meanwhile
-function docLine(l, text) {
-  for (const b of S.blocks) {
-    const L = b.text?.lines || [],
-      x = L.includes(l) ? l : L.find(y => y.s === l.s && y.t === l.t);
-    if (!x) continue;
-    x.t = text;
-    x.edited = 1;
-    delete x.flag;
+/* ----- the transcript ----- */
+const midOf = l => (l.s + l.e) / 2,
+  byMid = (a, b) => midOf(a) - midOf(b),
+  common = (a, b) => Math.min(a.e, b.e) - Math.max(a.s, b.s),
+  // the same moment written twice
+  twice = (a, b) => common(a, b) > 0.5 * Math.min(a.e - a.s, b.e - b.s);
+// first line whose middle is at t or later
+function lineAt(t) {
+  const L = S.text.lines;
+  let lo = 0,
+    hi = L.length;
+  while (lo < hi) {
+    const m = (lo + hi) >> 1;
+    if (midOf(L[m]) < t) lo = m + 1;
+    else hi = m;
   }
+  return lo;
+}
+const textOf = b => S.text.lines.slice(lineAt(b.s), lineAt(b.e));
+// r replaces what the ranges said about its stretch
+function rangeAdd(R, r) {
+  const o = [];
+  for (const x of R) {
+    if (common(x, r) <= 0) {
+      o.push(x);
+      continue;
+    }
+    if (x.s < r.s) o.push({ ...x, e: r.s });
+    if (x.e > r.e) o.push({ ...x, s: r.e });
+  }
+  return [...o, r].sort((a, b) => a.s - b.s);
+}
+// a–z was transcribed: sentences the user corrected stay, the others in that stretch are replaced
+function docText(a, z, { lines, ...how }) {
+  const keep = S.text.lines.filter(l => l.edited || midOf(l) < a || midOf(l) >= z),
+    mine = keep.filter(l => l.edited);
+  S.text = {
+    ranges: rangeAdd(S.text.ranges, { s: a, e: z, ...how }),
+    lines: [...keep, ...lines.filter(l => !mine.some(m => twice(m, l)))].sort(byMid)
+  };
   UI.save();
+}
+function docLine(l, text) {
+  if (!S.text.lines.includes(l)) return; // of a show that is no longer open
+  l.t = text;
+  l.edited = 1;
+  delete l.flag;
+  UI.save();
+}
+/* in a file each block carries its part of the transcript, the way versions up to 2026-12-24b wrote it (they can still read it);
+   r: the exact ranges */
+function blocksOut() {
+  const B = S.blocks.map(b => ({ ...b })),
+    at = t => Math.max(0, B.findLastIndex(b => b.s <= t)),
+    put = (i, k, v) => ((B[i].text ||= { s: B[i].s, e: B[i].s, lang: 'auto', lines: [], r: [] })[k].push(v), B[i].text);
+  if (!B.length) return B;
+  for (const l of S.text.lines) put(at(midOf(l)), 'lines', l);
+  for (const r of S.text.ranges)
+    for (let i = at(r.s); i < B.length && (B[i].s < r.e || i === at(r.s)); i++) {
+      const s = i === at(r.s) ? r.s : B[i].s,
+        e = i + 1 < B.length ? Math.min(r.e, B[i + 1].s) : r.e;
+      if (e <= s) continue;
+      const t = put(i, 'r', { ...r, s, e });
+      if (t.r.length === 1) Object.assign(t, { ...r, s, e });
+      t.e = e;
+    }
+  return B;
+}
+function textIn(B) {
+  const T = { ranges: [], lines: [] };
+  for (const { text } of B) {
+    for (const r of text?.r || []) T.ranges = rangeAdd(T.ranges, r);
+    T.lines.push(...(text?.lines || []));
+  }
+  T.lines.sort(byMid);
+  return T;
+}
+/* Files up to 2026-12-24b: each block had its own copy, longer than the block after a split or a moved edge, and showed the
+   sentences within a second of it. Taken over is what was on screen, each sentence once: the corrected one, else the newer. */
+function textV1(B) {
+  const T = { ranges: [], lines: [] },
+    late = [];
+  let seen = []; // [line, when it was transcribed]
+  const same = (o, l) => (o.s === l.s && o.t === l.t) || twice(o, l),
+    add = (l, at) => {
+      const D = seen.filter(([o]) => same(o, l)),
+        wins = D.every(([o, oat]) => (!!l.edited === !!o.edited ? at > oat : l.edited));
+      if (!wins) return;
+      seen = seen.filter(x => !D.includes(x));
+      seen.push([l, at]);
+    };
+  for (const b of [...B].sort((x, y) => (x.text?.at || 0) - (y.text?.at || 0))) {
+    const t = b.text;
+    if (!t) continue;
+    const s = Math.max(t.s, b.s),
+      e = Math.min(t.e, b.e);
+    if (e > s) T.ranges = rangeAdd(T.ranges, { s, e, lang: t.lang || 'auto', auto: t.auto, at: t.at });
+    for (const l of t.lines || [])
+      if (l.e > b.s - 1 && l.s < b.e + 1) {
+        if (midOf(l) >= b.s && midOf(l) < b.e) add({ ...l }, t.at || 0);
+        else {
+          // its middle is in a neighbour: it goes there if that is talk too, else (it would be hidden) it is moved in here
+          const n = B.find(x => midOf(l) >= x.s && midOf(l) < x.e);
+          late.push([l, n?.type === 'talk' ? null : b, t.at || 0]);
+        }
+      }
+  }
+  // unless the neighbour has it already
+  for (const [l, b, at] of late) {
+    if (seen.some(([o]) => same(o, l))) continue;
+    const s = b ? clamp(l.s, b.s, b.e - 0.2) : l.s,
+      e = b ? clamp(l.e, s + 0.2, b.e) : l.e;
+    add({ ...l, s, e }, at);
+  }
+  T.lines = seen.map(([l]) => l).sort(byMid);
+  return T;
 }
 /* ----- operations, inside docEdit ----- */
 // edits made while the analysis runs are written down, so they can be applied to every newer version of the blocks
@@ -1901,7 +2046,6 @@ function opConfirm(i) {
 function opSplit(i, t) {
   const b = S.blocks[i],
     nb = { id: docId(), type: b.type, s: Math.round(t * 10) / 10, e: b.e, name: '', conf: 1 };
-  if (b.text) nb.text = { ...b.text, lines: b.text.lines.filter(l => l.s >= nb.s - 0.5) };
   S.blocks.splice(i + 1, 0, nb);
   b.e = nb.s;
   docSelect(i + 1);
@@ -1915,12 +2059,6 @@ function opMerge(i) {
   rec('noEdge', b.s);
   if (b.type === 'song') a.type = 'song';
   if (b.lyric && !a.lyric) a.lyric = b.lyric;
-  if (a.text || b.text) {
-    const A = a.text || { s: b.text.s, e: b.text.s, lines: [] },
-      B = b.text || { s: A.e, e: A.e, lines: [] };
-    a.text = { ...A, s: Math.min(A.s, B.s), e: Math.max(A.e, B.e), lines: [...A.lines, ...B.lines] };
-    if (!a.text.lines.length || !b.text || !A.lines.length) a.text.e = A.e; // only one side was transcribed
-  }
   S.blocks.splice(i + 1, 1);
   docSelect(i);
 }
@@ -1972,27 +2110,31 @@ function docDragEnd(snap, part) {
   docChanged();
 }
 /* ----- carrying things over to newly generated blocks ----- */
-function carry(old, tail) {
-  const used = new Set();
-  for (const t of tail) {
-    let best = null,
-      bo = 0;
-    for (const o of old) {
-      if (used.has(o.id) || o.type !== t.type) continue;
-      const ov = Math.min(o.e, t.e) - Math.max(o.s, t.s);
-      if (ov > bo && ov > 0.5 * Math.min(o.e - o.s, t.e - t.s)) {
-        bo = ov;
-        best = o;
+// each new block takes over the old one it overlaps most: its id, name, lyric and, if the cut is where it was, the check mark.
+// sources: first the blocks on screen, then for those that found nothing the blocks from before the analysis
+function carry(gen, ...sources) {
+  const used = new Set(),
+    left = new Set(gen);
+  for (const old of sources)
+    for (const t of left) {
+      let best = null,
+        bo = 0;
+      for (const o of old) {
+        if (used.has(o.id) || o.type !== t.type) continue;
+        const ov = common(o, t);
+        if (ov > bo && ov > 0.5 * Math.min(o.e - o.s, t.e - t.s)) {
+          bo = ov;
+          best = o;
+        }
       }
-    }
-    if (best) {
+      if (!best) continue;
+      left.delete(t);
       used.add(best.id);
       t.id = best.id;
       if (best.name) t.name = best.name;
       if (best.lyric) t.lyric = best.lyric;
-      if (best.text) t.text = best.text;
+      if (best.rev && Math.abs(best.s - t.s) < 0.1) Object.assign(t, { rev: true, conf: best.conf });
     }
-  }
 }
 // re-apply the user's recorded edits to freshly generated blocks
 function applyFix(B) {
@@ -2634,7 +2776,7 @@ class Feat {
   }
 }
 /* ---------- performance log (local only; user copies it back to Claude) ---------- */
-const VER = '2026-12-24b';
+const VER = '2026-12-24c';
 // the log survives version updates (the time estimates calibrate on it); PERF_FMT changes only when its shape changes
 const PERF_FMT = 1;
 const PERF = (() => {
@@ -3850,7 +3992,7 @@ function qwMid(pcm, sr = 16000) {
 }
 /* ---------- text: MC transcription and lyric snippets with Qwen3-ASR (on demand, GPU only) ----------
    The model (~0.88 GB) is fetched once from Hugging Face or copied from a local folder into the browser's
-   IndexedDB, in 64 MB pieces (OPFS is refused on file:// pages); after that it loads with no network. Results live on the blocks (b.text, b.lyric). */
+   IndexedDB, in 64 MB pieces (OPFS is refused on file:// pages); after that it loads with no network. The results are in S.text and, for songs, in b.lyric. */
 const QWLOCAL = LOCAL && new URLSearchParams(location.search).has('qwlocal'),
   QWCPU =
     (LOCAL || new URLSearchParams(location.search).has('hooks')) && new URLSearchParams(location.search).has('asrcpu'); // tests: no GPU here
@@ -4151,19 +4293,23 @@ async function transcribeRange(Q, src, a, z, lang, sig, onPiece) {
   }
   return { lines, lang: code || det, reruns };
 }
-const textOf = b => (b.text?.lines || []).filter(l => l.e > b.s - 1 && l.s < b.e + 1);
 const firstLine = b => textOf(b)[0]?.t || '';
-function textGap(b) {
-  // seconds of the block not covered by its transcription (after a type change, a moved edge or a merge)
-  if (!b.text) return 0;
-  return Math.max(0, b.text.s - b.s) + Math.max(0, b.e - b.text.e);
+// what was transcribed of a block, in seconds, and the rest (after a moved edge or a merge)
+const textCover = b => S.text.ranges.reduce((s, r) => s + Math.max(0, common(r, b)), 0),
+  textGap = b => b.e - b.s - textCover(b);
+// its language: that of the longest transcribed stretch in it
+function textHow(b) {
+  let best = null;
+  for (const r of S.text.ranges) if (common(r, b) > Math.max(0, best ? common(best, b) : 0)) best = r;
+  return best || { lang: '' };
 }
 function textState(b) {
   if (TX.cur === b.id) return 'run';
   if (TX.queue.includes(b.id)) return 'wait';
-  if (!b.text) return 'none';
+  const L = textOf(b);
+  if (!L.length && textCover(b) < 1) return 'none'; // a second or less is a neighbour's, from before its edge moved
   if (textGap(b) > 2) return 'stale';
-  return textOf(b).some(l => l.flag) ? 'flag' : 'ok';
+  return L.some(l => l.flag) ? 'flag' : 'ok';
 }
 /* the batch: talk blocks in order, one at a time; the analysis has the GPU first */
 async function transcribe(ids) {
@@ -4213,7 +4359,7 @@ async function transcribe(ids) {
         UI.progress((TX.done + f) / TX.total, `轉錄 MC ${TX.done + 1} / ${TX.total}：${fmt(a)}–${fmt(z)}`)
       );
       if (S.docNo !== doc) throw new Error(CANCELLED); // another show was opened
-      docPatch(id, { text: { s: a, e: z, lang: r.lang || lang, auto: lang === 'auto', at: Date.now(), lines: r.lines } });
+      docText(a, z, { lang: r.lang || lang, auto: lang === 'auto', at: Date.now(), lines: r.lines });
       L.inferSec = +((ms0() - t0) / 1000).toFixed(1);
       L.chars = r.lines.reduce((s, l) => s + l.t.length, 0);
       L.reruns = r.reruns;
@@ -4636,7 +4782,7 @@ function allCues(a = 0, z = Infinity) {
     if (b.type === 'talk') {
       const L = textOf(b);
       if (L.length)
-        for (const c of subCues(L, b.text.lang || 'auto', { fps })) if (c.s >= a - 0.5 && c.s < z) o.push(c);
+        for (const c of subCues(L, textHow(b).lang || 'auto', { fps })) if (c.s >= a - 0.5 && c.s < z) o.push(c);
     }
   o.sort((x, y) => x.s - y.s);
   keepApart(o, 2 / fps);
@@ -5257,9 +5403,10 @@ async function runAnalysis() {
     logResult(R);
     const { songs, parts } = R.log;
     UI.notice(
-      R.full
+      (R.full
         ? `完整分析完成：${songs} 首歌、${parts} 個分段`
-        : `分析完成：${songs} 首歌、${parts} 個分段（抽樣 ${R.n.probes} 處）`
+        : `分析完成：${songs} 首歌、${parts} 個分段（抽樣 ${R.n.probes} 處）`) + kept(R),
+      !!R.before
     );
   } catch (e) {
     const cancelled = e.message === CANCELLED;
@@ -5268,7 +5415,7 @@ async function runAnalysis() {
       console.error(e);
       perr('analysis: ' + e.message);
     }
-    UI.notice(cancelled ? '已取消分析' : '分析失敗：' + e.message, !cancelled);
+    UI.notice((cancelled ? '已取消分析' : '分析失敗：' + e.message) + (R.before || (!R.begun && S.blocks.length) ? '，原本的結果還在' : ''), !cancelled);
   } finally {
     stopJob(R.ac); // reads that were started ahead
     RUN = null;
@@ -5277,13 +5424,19 @@ async function runAnalysis() {
     perfSave();
     S.busy = false;
     S.frontier = null;
-    docEndLive();
-    if (R.log.status === 'done') UI.save();
+    if (R.log.status === 'done') {
+      docDone(R.before);
+      UI.save();
+    } else if (R.begun) {
+      if (R.before) Object.assign(S, R.prev, { P: null, FM: null }); // ensureP reads them again when needed
+      docStopped(R.before);
+    }
     UI.done();
     UI.mode();
     UI.update();
   }
 }
+const kept = R => (R.before ? '。對得上的歌名已保留，按復原可回到上次的結果' : '');
 function newRun(C) {
   const f = S.file,
     log = {
@@ -5349,14 +5502,16 @@ async function loadModels(R) {
   R.log.mode = R.mode;
   if (S.src.layout) R.log.file.layout = S.src.layout;
 }
-// an empty show that fills in while the analysis runs
+// an empty show that fills in while the analysis runs; the one before it is kept (R.before)
 function startBlank(R) {
   R.io0 = S.src.st ? { ...S.src.st } : null;
   R.key = S.key + '|' + R.mode;
+  R.prev = { mode: S.mode, cur: S.cur };
   S.novScale = 1;
   S.cur = S.P = S.FM = S.frontier = null;
   S.mode = R.mode;
-  docReset({ fix: FIX0() });
+  R.before = docBegin();
+  R.begun = true;
   UI.mode();
   UI.update();
 }
@@ -5384,7 +5539,7 @@ async function fromCache(R) {
   S.P = P;
   R.log.recomputeOnly = true;
   logResult(R);
-  UI.notice(`已用儲存的分析結果重算：${R.log.songs} 首歌、${R.log.parts} 個分段`);
+  UI.notice(`已用儲存的分析結果重算：${R.log.songs} 首歌、${R.log.parts} 個分段` + kept(R), !!R.before);
   return true;
 }
 // redraw the blocks from what is known so far
@@ -6346,14 +6501,15 @@ function planParts(blocks, C, end, partial) {
     []
   );
 }
-// cut again from the stored curves with the current settings; edits and undo steps start over
-function resegment(names) {
+// cut again from the stored curves with the current settings, as one edit; names (a set list) go onto the songs in order
+function resegment(msg, names) {
   const C = UI.cfg(),
     gen = decide(S.cur, C);
-  docReset();
-  docGenerated(gen, { keep: false, parts: B => planParts(B, C) });
-  if (names) opSongNames(names);
-  docChanged();
+  docEdit(() => {
+    opPartsAuto([]);
+    docGenerated(gen, { parts: B => planParts(B, C) });
+    if (names) opSongNames(names);
+  }, msg);
 }
 /* ---------- answer key: parse a set list, score a segmentation against it (pure; only needs the show length S.dur) ---------- */
 const TMAP = {
@@ -6555,13 +6711,13 @@ function project() {
       : null;
   if (c) for (const f of QF) cur[f] = Array.from(c[f], v => Math.round(v * 100));
   return {
-    v: 1,
+    v: 2,
     app: '演出分段器',
     file: S.file ? { name: S.file.name, size: S.file.size } : S.projFile || null,
     dur: S.dur,
     fps: S.fps,
     mode: S.mode,
-    blocks: S.blocks,
+    blocks: blocksOut(),
     parts: S.parts,
     pn: S.pn || {},
     cur,
@@ -6582,7 +6738,8 @@ function readProject(p) {
           ...o.text,
           s: num(o.text.s) ? o.text.s : b.s,
           e: num(o.text.e) ? o.text.e : b.e,
-          lines: (Array.isArray(o.text.lines) ? o.text.lines : []).filter(l => num(l?.s) && num(l.e) && typeof l.t === 'string')
+          lines: (Array.isArray(o.text.lines) ? o.text.lines : []).filter(l => num(l?.s) && num(l.e) && typeof l.t === 'string'),
+          r: (Array.isArray(o.text.r) ? o.text.r : []).filter(r => num(r?.s) && num(r.e) && r.e > r.s)
         };
       return o;
     })
@@ -6636,6 +6793,13 @@ function save() {
       toast('無法儲存編輯（瀏覽器儲存空間不足或被停用），請用「匯出專案檔」', true);
     }
   }
+}
+// the transcript as an older version stored it, kept once beside the show before it is saved in the new form
+function keepV1(k, p) {
+  const T = p.v >= 2 ? [] : p.blocks.filter(b => b.text).map(({ s, e, text }) => ({ s, e, text }));
+  try {
+    if (T.length && !localStorage.getItem('segv1:' + k)) localStorage.setItem('segv1:' + k, JSON.stringify(T));
+  } catch (_) {} // no room: the show itself matters more
 }
 function loadSaved(k) {
   try {
@@ -6916,7 +7080,7 @@ function paint() {
       w = x1 - x0;
     g.fillStyle = bColor(C, i);
     g.fillRect(x0, by, Math.max(1, w), bh);
-    if (b.type === 'talk' && b.text?.lines?.length) {
+    if (b.type === 'talk' && textOf(b).length) {
       g.fillStyle = C.ink;
       g.fillRect(x0, by, Math.max(1, w), 3);
     } // transcribed
@@ -7648,7 +7812,7 @@ function renderList() {
     }
   });
   if (S.busy && S.blocks.length)
-    rows.unshift(`<tr class="part"><td colspan="4">分析中，可以先編輯；改過的段落會保留。</td></tr>`);
+    rows.unshift(`<tr class="part"><td colspan="4">分析中，可以先編輯；分析完成後會保留改過的段落。</td></tr>`);
   $('#rows').innerHTML = rows.join('');
   const n = S.blocks.filter(b => b.type === 'song').length,
     t = S.blocks.filter(b => b.type === 'talk').length;
@@ -7890,8 +8054,7 @@ $('#slSplit').onclick = () => {
   if (!L.length) return toast('請先貼上歌單');
   if (!S.cur) return toast('需要先分析過影片');
   $('#cSongs').value = L.length;
-  resegment(L);
-  toast(`已依 ${L.length} 首重新切歌並套用歌名`);
+  resegment(`已依 ${L.length} 首重新切歌並套用歌名`, L);
 };
 /* ---------- text panel: model card, captions, the 文字 section, line editing, the batch box ---------- */
 /* the model card: GPU check, download or folder; resolves when the model files are in place */
@@ -7961,7 +8124,10 @@ const LANG_ZH = {
     yue: '粵語'
   },
   langName = l => LANG_ZH[String(l || '').toLowerCase()] || l || '';
-const langChip = b => (b.text?.lang ? ' · ' + esc(langName(b.text.lang)) + (b.text.auto ? '（自動偵測）' : '') : '');
+const langChip = b => {
+  const { lang, auto } = textHow(b);
+  return lang ? ' · ' + esc(langName(lang)) + (auto ? '（自動偵測）' : '') : '';
+};
 /* captions on the video: every talk line as a WebVTT track */
 let capSig = '',
   capUrl = null;
@@ -8046,7 +8212,11 @@ vid.addEventListener('timeupdate', () => {
     li.classList.toggle('now', !!l && t >= l.s && t < l.e);
   });
 });
-// edits to a line
+// edits to a line; from the first key on it is the user's, so a transcription that ends meanwhile leaves it alone
+$('#sel').addEventListener('input', e => {
+  const l = selLines[+e.target.closest?.('li')?.dataset.k];
+  if (l && e.target.closest('.lx')) l.edited = 1;
+});
 $('#sel').addEventListener('focusout', e => {
   const x = e.target.closest?.('.lx');
   if (!x) return;
@@ -8579,6 +8749,7 @@ function showFile(f, src, envi) {
   $('#resume').hidden = false;
   $('#bResume').onclick = () => {
     $('#resume').hidden = true;
+    keepV1(S.key, raw);
     applyProject(sv);
     renderAll();
   };
@@ -8769,13 +8940,7 @@ $('#bCancel').onclick = () => {
 $('#bReseg').onclick = () => {
   if (S.busy) return toast('分析完成後才能重切');
   if (!S.cur) return toast('需要先分析過影片');
-  if (S.blocks.some(b => b.name) && !S.confirmReseg) {
-    S.confirmReseg = true;
-    return toast('重新切歌會清掉已填的歌名，再按一次確定', true);
-  }
-  S.confirmReseg = false;
-  resegment();
-  toast('已用新設定重新切歌');
+  resegment('已用新設定重新切歌，對得上的歌名已保留');
 };
 $('#bParts').onclick = () => {
   if (!S.blocks.length) return;

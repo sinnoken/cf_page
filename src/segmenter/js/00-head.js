@@ -10,8 +10,11 @@ const SR = 16000,
 /* The data everything passes around:
    @typedef {{s:number, e:number, t:string, flag?:1, edited?:1, w?:{s:number,e:number,t:string}[]}} Line   a transcribed sentence; flag: may be wrong; w: word times
    @typedef {{id:number, type:'song'|'talk'|'crowd'|'quiet', s:number, e:number, name:string, conf:number, rev?:boolean,
-              lyric?:string, text?:{s:number, e:number, lang:string, auto?:boolean, at?:number, lines:Line[]}}} Block
-              a segment; s/e in seconds; conf: how sure the cut before it is; rev: the user has checked that cut; text.s/e: the range that was transcribed
+              lyric?:string}} Block
+              a segment; s/e in seconds; conf: how sure the cut before it is; rev: the user has checked that cut
+   @typedef {{ranges:{s:number, e:number, lang:string, auto?:boolean, at?:number}[], lines:Line[]}} Text
+              S.text, the transcript of the show. It belongs to the time, not to the blocks: a sentence is in the block that holds its
+              middle, whatever happens to the blocks. ranges: what was transcribed (never overlapping); lines: sorted by their middle
    @typedef {{n:number, sp:Float32Array, si:Float32Array, mu:Float32Array, cr:Float32Array, db:Float32Array, ton:Float32Array, nov:Float32Array}} Curves
               one value per second: speech, singing, music, crowd (0–1), loudness (dB), tonality, change
    @typedef {{t:number, s:number, sp:number, si:number, mu:number, cr:number, vec?:Float32Array, db:number, flat:number, chroma:Float32Array}} Probe
@@ -30,6 +33,8 @@ const S = {
   cur: null,
   mode: '',
   blocks: [],
+  text: { ranges: [], lines: [] },
+  base: [], // during an analysis: the blocks from before it, for names and lyrics
   parts: [],
   sel: -1,
   view: { t0: 0, span: 600 },

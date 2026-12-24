@@ -26,8 +26,8 @@ test('the core calls nothing defined in the UI files; it reports through UI', ()
 });
 test('only 15-doc changes the segments', () => {
   const others = order.filter(f => f !== '15-doc' && f !== '97-selftest');
-  assert.deepEqual(find(others, /\bS\.(?:blocks|parts|pn|fix|partsManual|undo|redo|nid|sel|selId|docNo)\s*(?:=(?!=)|\+\+|\+=)/g), []);
-  assert.deepEqual(find(others, /\bS\.(?:blocks|parts|undo|redo)\.(?:push|pop|splice|shift|unshift|sort|reverse)\(|\bS\.(?:parts|pn|blocks)\[[^\]]+\](?:\.\w+)?\s*=(?!=)/g), []);
+  assert.deepEqual(find(others, /\bS\.(?:blocks|text|base|parts|pn|fix|partsManual|undo|redo|nid|sel|selId|docNo)\s*(?:=(?!=)|\+\+|\+=)/g), []);
+  assert.deepEqual(find(others, /\bS\.(?:blocks|text\.lines|text\.ranges|parts|undo|redo)\.(?:push|pop|splice|shift|unshift|sort|reverse)\(|\bS\.(?:parts|pn|blocks)\[[^\]]+\](?:\.\w+)?\s*=(?!=)/g), []);
   // b, a … is how blocks are named in the panels and the text code
   assert.deepEqual(find([...ui.filter(f => f !== '97-selftest'), '52-transcribe', '56-run'], /\bb\.(?:s|e|type|name|conf|rev|text|lyric)\s*=(?!=)/g), []);
 });
@@ -74,7 +74,7 @@ test('every function that is called is defined somewhere (a rename must not leav
 });
 
 /* the operations themselves */
-const X = app(['S', 'UI', 'docReset', 'docLoad', 'docEdit', 'docPatch', 'docGenerated', 'docEndLive', 'undo', 'redo', 'opSplit', 'opMerge', 'opEdge', 'opType', 'opName', 'opParts', 'opPartName', 'FIX0']),
+const X = app(['S', 'UI', 'docReset', 'docLoad', 'docEdit', 'docPatch', 'docGenerated', 'docBegin', 'docDone', 'docStopped', 'undo', 'redo', 'opSplit', 'opMerge', 'opEdge', 'opType', 'opName', 'opParts', 'opPartName', 'FIX0']),
   plain = v => JSON.parse(JSON.stringify(v)),
   shape = () => plain(X.S.blocks).map(b => [b.type, b.s, b.e]);
 let saves = 0;
@@ -103,14 +103,14 @@ test('a part and its name move with the junction', () => {
   X.docEdit(() => X.opEdge(2, 170));
   assert.deepEqual([plain(X.S.parts), plain(X.S.pn)], [[170], { '170.0': '下半場' }]);
 });
-test('a transcript that arrives after an undo still lands on its block', () => {
+test('a lyric that arrives after an undo still lands on its block', () => {
   start();
   X.docEdit(() => X.opName(0, '乙'));
   const old = X.S.blocks[1];
   X.undo(); // replaces every block object
-  assert.ok(X.docPatch(2, { text: { s: 100, e: 160, lines: [] } }));
-  assert.ok(X.S.blocks[1].text && !old.text);
-  assert.equal(X.docPatch(99, { text: {} }), null);
+  assert.ok(X.docPatch(2, { lyric: 'la' }));
+  assert.ok(X.S.blocks[1].lyric && !old.lyric);
+  assert.equal(X.docPatch(99, { lyric: '' }), null);
 });
 test('edits made while the analysis runs survive newer blocks', () => {
   X.S.dur = 300;
@@ -125,7 +125,7 @@ test('edits made while the analysis runs survive newer blocks', () => {
   X.docEdit(() => X.opName(2, '切開的後半'));
   put();
   X.S.busy = false;
-  X.docEndLive();
+  X.docDone(null);
   assert.deepEqual(shape().map(b => b[0]), ['talk', 'song', 'song']);
   assert.deepEqual(shape().map(b => b[1]), [0, 100, 200]);
   assert.deepEqual(plain(X.S.blocks).map(b => b.name), ['改過類型', '', '切開的後半']);

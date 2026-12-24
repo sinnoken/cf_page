@@ -562,12 +562,13 @@ function planParts(blocks, C, end, partial) {
     []
   );
 }
-// cut again from the stored curves with the current settings; edits and undo steps start over
-function resegment(names) {
+// cut again from the stored curves with the current settings, as one edit; names (a set list) go onto the songs in order
+function resegment(msg, names) {
   const C = UI.cfg(),
     gen = decide(S.cur, C);
-  docReset();
-  docGenerated(gen, { keep: false, parts: B => planParts(B, C) });
-  if (names) opSongNames(names);
-  docChanged();
+  docEdit(() => {
+    opPartsAuto([]);
+    docGenerated(gen, { parts: B => planParts(B, C) });
+    if (names) opSongNames(names);
+  }, msg);
 }

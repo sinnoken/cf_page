@@ -128,19 +128,23 @@ async function transcribeRange(Q, src, a, z, lang, sig, onPiece) {
   }
   return { lines, lang: code || det, reruns };
 }
-const textOf = b => (b.text?.lines || []).filter(l => l.e > b.s - 1 && l.s < b.e + 1);
 const firstLine = b => textOf(b)[0]?.t || '';
-function textGap(b) {
-  // seconds of the block not covered by its transcription (after a type change, a moved edge or a merge)
-  if (!b.text) return 0;
-  return Math.max(0, b.text.s - b.s) + Math.max(0, b.e - b.text.e);
+// what was transcribed of a block, in seconds, and the rest (after a moved edge or a merge)
+const textCover = b => S.text.ranges.reduce((s, r) => s + Math.max(0, common(r, b)), 0),
+  textGap = b => b.e - b.s - textCover(b);
+// its language: that of the longest transcribed stretch in it
+function textHow(b) {
+  let best = null;
+  for (const r of S.text.ranges) if (common(r, b) > Math.max(0, best ? common(best, b) : 0)) best = r;
+  return best || { lang: '' };
 }
 function textState(b) {
   if (TX.cur === b.id) return 'run';
   if (TX.queue.includes(b.id)) return 'wait';
-  if (!b.text) return 'none';
+  const L = textOf(b);
+  if (!L.length && textCover(b) < 1) return 'none'; // a second or less is a neighbour's, from before its edge moved
   if (textGap(b) > 2) return 'stale';
-  return textOf(b).some(l => l.flag) ? 'flag' : 'ok';
+  return L.some(l => l.flag) ? 'flag' : 'ok';
 }
 /* the batch: talk blocks in order, one at a time; the analysis has the GPU first */
 async function transcribe(ids) {
@@ -190,7 +194,7 @@ async function transcribe(ids) {
         UI.progress((TX.done + f) / TX.total, `轉錄 MC ${TX.done + 1} / ${TX.total}：${fmt(a)}–${fmt(z)}`)
       );
       if (S.docNo !== doc) throw new Error(CANCELLED); // another show was opened
-      docPatch(id, { text: { s: a, e: z, lang: r.lang || lang, auto: lang === 'auto', at: Date.now(), lines: r.lines } });
+      docText(a, z, { lang: r.lang || lang, auto: lang === 'auto', at: Date.now(), lines: r.lines });
       L.inferSec = +((ms0() - t0) / 1000).toFixed(1);
       L.chars = r.lines.reduce((s, l) => s + l.t.length, 0);
       L.reruns = r.reruns;
