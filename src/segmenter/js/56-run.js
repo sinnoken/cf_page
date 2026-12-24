@@ -1,16 +1,18 @@
 /* ---------- one analysis run ----------
    runAnalysis: settings, models, cache, then analyseFull or analyseQuick (they return the probes), then the final blocks, the
    cache and the log. R is the run: its settings, models, probes so far and the counters for the log. */
+let RUN = null;
+const cancelRun = () => stopJob(RUN?.ac);
 async function runAnalysis() {
-  if (!S.src || S.busy) return;
+  if (!S.src || S.busy || S.opening) return;
   if (S.src.dur < 3) return UI.notice('這個檔案不到 3 秒，太短了，無法分析', true);
   S.busy = true;
-  S.abort = false;
   UI.started();
-  const R = newRun(UI.cfg());
+  const R = (RUN = newRun(UI.cfg()));
   try {
     UI.progress(0, '準備中…');
     await loadModels(R);
+    R.sig.throwIfAborted(); // cancelled while the model was loading: the show on screen stays
     startBlank(R);
     if (await fromCache(R)) return;
     const res = await (R.full ? analyseFull(R) : analyseQuick(R));
@@ -29,7 +31,7 @@ async function runAnalysis() {
         : `分析完成：${songs} 首歌、${parts} 個分段（抽樣 ${R.n.probes} 處）`
     );
   } catch (e) {
-    const cancelled = e.message === '已取消';
+    const cancelled = e.message === CANCELLED;
     R.log.status = cancelled ? 'cancelled' : 'failed: ' + e.message;
     if (!cancelled) {
       console.error(e);
@@ -37,6 +39,8 @@ async function runAnalysis() {
     }
     UI.notice(cancelled ? '已取消分析' : '分析失敗：' + e.message, !cancelled);
   } finally {
+    stopJob(R.ac); // reads that were started ahead
+    RUN = null;
     logTimes(R);
     PERF.runs.push(R.log);
     perfSave();
@@ -71,9 +75,13 @@ function newRun(C) {
   } catch (e) {
     perr('estimate: ' + e.message);
   }
+  const ac = new AbortController();
   return {
     C,
     log,
+    ac,
+    sig: ac.signal,
+    src: S.src,
     full: C.hop === 'full',
     dur: S.src.dur,
     t0: ms0(),
@@ -132,6 +140,7 @@ async function fromCache(R) {
     R.log.cache = 'error';
     perr('cache read: ' + e.message);
   }
+  R.sig.throwIfAborted();
   if (!c || !(c.P || c.FM) || Math.abs(c.dur - R.dur) >= 1) return false;
   if (c.FM) S.FM = c.FM;
   const P = c.FM ? fuseP(c.FM) : c.P;
@@ -198,7 +207,7 @@ async function analyseFull(R) {
       fx: { flux: new Float32Array(Math.ceil(dur * 100)) }
     });
   S.frontier = 0; // how far the analysis has come; null when done
-  const st = await runFull(R.models, dur, fm, {
+  const st = await runFull(R, fm, {
     prog: (f, t) => UI.progress(f, t, true),
     live: end => {
       S.frontier = end < dur - 0.5 ? end : null;
@@ -262,7 +271,7 @@ async function analyseQuick(R) {
   });
   await pr.at(ts);
   mark('segue');
-  R.log.loud = await loudScan(dur, Math.max(2, IO.conc || 4), f =>
+  R.log.loud = await loudScan(R, Math.max(2, IO.conc || 4), f =>
     UI.steps(3, f, '音量掃描：找很小聲的地方（換歌的主要線索）')
   );
   mark('loud');
@@ -365,7 +374,7 @@ function prober(R, IO) {
       b0 = st ? st.bytes : 0,
       r0 = st ? st.reads : 0,
       t = ms0();
-    return pMap(ch, x => getRange(x, Math.min(dur, x + len)), c).then(auds => ({
+    return pMap(ch, x => getRange(R.src, x, Math.min(dur, x + len), R.sig), c, R.sig).then(auds => ({
       auds,
       dt: ms0() - t,
       mb: st ? (st.bytes - b0) / 1e6 : 0,
@@ -405,7 +414,7 @@ function prober(R, IO) {
         done = 0,
         next = null;
       while (i < ts.length || next) {
-        abortSig.throwIfAborted();
+        R.sig.throwIfAborted();
         let cur = next;
         next = null;
         if (!cur) {

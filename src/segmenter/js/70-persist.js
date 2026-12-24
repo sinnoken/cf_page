@@ -32,13 +32,49 @@ function project() {
     saved: new Date().toISOString()
   };
 }
+/* a project as read from a file or the browser, checked before anything on screen changes. Small flaws are repaired: refusing a
+   saved show would end in it being analysed again and overwritten. Only one that cannot be a show at all throws. */
+function readProject(p) {
+  const num = v => typeof v === 'number' && isFinite(v);
+  if (!Array.isArray(p?.blocks)) throw new Error('不是演出分段器的專案檔');
+  if (p.blocks.some(b => !b || !Object.hasOwn(TYPES, b.type) || !num(b.s) || !num(b.e))) throw new Error('段落資料不完整');
+  const B = p.blocks
+    .map(b => {
+      const o = { ...b, name: String(b.name ?? ''), conf: num(b.conf) ? b.conf : 1 };
+      if (o.text)
+        o.text = {
+          ...o.text,
+          s: num(o.text.s) ? o.text.s : b.s,
+          e: num(o.text.e) ? o.text.e : b.e,
+          lines: (Array.isArray(o.text.lines) ? o.text.lines : []).filter(l => num(l?.s) && num(l.e) && typeof l.t === 'string')
+        };
+      return o;
+    })
+    .sort((a, b) => a.s - b.s);
+  B.forEach((x, i) => i + 1 < B.length && (x.e = Math.min(x.e, B[i + 1].s)));
+  const blocks = B.filter(b => b.e > b.s),
+    c = p.cur;
+  if (!blocks.length) throw new Error('裡面沒有段落');
+  return {
+    ...p,
+    blocks,
+    dur: num(p.dur) && p.dur > 0 ? p.dur : blocks.at(-1).e,
+    fps: num(p.fps) && p.fps > 0 ? p.fps : 0,
+    parts: (Array.isArray(p.parts) ? p.parts : []).filter(num),
+    pn: Object.fromEntries(Object.entries(p.pn || {}).filter(([, v]) => typeof v === 'string')),
+    cur: num(c?.n) && Array.isArray(c.db) && QF.every(f => !c[f] || Array.isArray(c[f])) ? c : null
+  };
+}
+// p: from readProject
 function applyProject(p) {
+  cancelText();
   S.dur = p.dur;
   S.fps = p.fps || S.fps;
   setFps(S.fps);
   S.mode = p.mode || '';
   docLoad(p);
-  S.projFile = p.file;
+  S.P = S.FM = null; // of the show before; ensureP finds this one's
+  S.projFile = null;
   if (p.cur) {
     const c = { n: p.cur.n, db: Float32Array.from(p.cur.db) };
     if (p.cur.env)
@@ -51,7 +87,7 @@ function applyProject(p) {
   } else S.cur = null;
   S.frontier = null;
   showMode();
-  if (!S.view.span || S.view.span > S.dur) S.view = { t0: 0, span: Math.min(S.dur, 900) };
+  if (!S.view.span || S.view.t0 + S.view.span > S.dur + 1) S.view = { t0: 0, span: Math.min(S.dur, 900) };
 }
 function save() {
   if (!S.key || !S.blocks.length || S.busy) return;

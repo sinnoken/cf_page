@@ -25,25 +25,31 @@ function modelCard() {
       $('#asrBar').style.width = ((100 * b) / QW.total).toFixed(1) + '%';
       $('#asrProgT').textContent = `${n}　${Math.round(b / 1e6)} / ${Math.round(QW.total / 1e6)} MB`;
     };
+    const ac = new AbortController(),
+      sig = ac.signal;
     const run = async f => {
       lock(true);
-      TX.abort = false;
       try {
         await f();
-        dlg.close();
         res();
+        dlg.close();
       } catch (e) {
         $('#asrErr').textContent = e.message;
         lock(false);
       }
     };
-    $('#asrDl').onclick = () => run(() => qwDownload(prog));
-    $('#asrDirIn').onchange = $('#asrFilesIn').onchange = e => run(() => qwFromFolder([...e.target.files], prog));
-    $('#asrClose').onclick = () => {
-      TX.abort = true;
-      dlg.close();
+    $('#asrDl').onclick = () => run(() => qwDownload(prog, sig));
+    $('#asrDirIn').onchange = $('#asrFilesIn').onchange = e => {
+      const files = [...e.target.files];
+      e.target.value = ''; // so the same choice can be made again
+      if (files.length) run(() => qwFromFolder(files, prog, sig));
     };
-    dlg.onclose = () => rej(new Error('已取消'));
+    $('#asrClose').onclick = () => dlg.close();
+    // closed by the button, Esc or when done: a download that is still running stops
+    dlg.onclose = () => {
+      stopJob(ac);
+      rej(new Error(CANCELLED));
+    };
     dlg.showModal();
   });
 }
@@ -89,7 +95,7 @@ function lyricStatus(m) {
 // which part of the song: the middle 30 s, 30 s from the play head, or all of it
 async function recogniseLyric(i, how) {
   const b = S.blocks[i];
-  if (!b || !S.src) return toast('請先開啟這支影片');
+  if (!b || !S.src || S.opening) return toast('請先開啟這支影片');
   if (S.busy) return toast('分析完成後才能辨識');
   const a = how === 'all' ? b.s : how === 'here' ? clamp(vid.currentTime, b.s, b.e) : Math.max(b.s, (b.s + b.e) / 2 - 15),
     z = how === 'all' ? b.e : Math.min(b.e, a + 30);

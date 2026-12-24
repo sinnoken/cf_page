@@ -247,10 +247,10 @@ async function loadEAT(dev) {
         }
       return eaSpec(x);
     };
-  const runW = async wins => {
+  const runW = async (wins, sig) => {
     const out = [];
     for (let i = 0; i < wins.length; i += 8) {
-      abortSig.throwIfAborted();
+      sig?.throwIfAborted();
       const n = Math.min(8, wins.length - i),
         d = new Float32Array(n * 128000);
       for (let k = 0; k < n; k++) d.set(wins[i + k], k * 128000);

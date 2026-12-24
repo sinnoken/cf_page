@@ -1,5 +1,6 @@
 /* ---------- transcription: talk blocks → sentences with times, lyric snippets. Reports through UI, no page access ---------- */
-const TX = { queue: [], cur: null, abort: false, done: 0, total: 0 }; // batch state
+// batch state. ac: stops the block being transcribed; lyric: the same for a lyric run (the two take turns: they share the model)
+const TX = { queue: [], cur: null, ac: null, lyric: null, running: false, done: 0, total: 0 };
 const asrLang = () => {
   try {
     return localStorage.getItem('seg:asrLang') || 'auto';
@@ -29,8 +30,17 @@ async function getQwen() {
     return await QWP;
   } finally {
     QWP = null;
-    if (!S.busy && !TX.cur) UI.done();
+    if (!S.busy && !TX.running) UI.done();
   }
+}
+// the model failed while running: the next try loads it again
+function dropQwen() {
+  const Q = QWQ;
+  QWQ = null;
+  for (const s of [Q?.enc, Q?.init, Q?.step])
+    try {
+      s?.release?.()?.catch?.(() => {});
+    } catch (_) {}
 }
 /* text → lines with times: sentences spread over the piece by length; Chinese to Taiwan Traditional */
 let CC_TW = null,
@@ -72,21 +82,15 @@ function toLines(text, a, z, flag) {
    rest of the range (a known language goes into the prompt, which the model's README recommends).
    A piece that hit the length limit runs again with twice the limit; one that looped is split at its
    quietest point and each half runs on its own. */
-async function transcribeRange(Q, a, z, lang, onPiece) {
-  const pcm = await getRange(a, z),
+async function transcribeRange(Q, src, a, z, lang, sig, onPiece) {
+  const pcm = await getRange(src, a, z, sig),
     P = qwPieces(pcm),
-    lines = [],
-    sig = {
-      throwIfAborted() {
-        if (TX.abort) throw new Error('已取消');
-      }
-    };
+    lines = [];
   let code = lang === 'auto' ? null : lang,
     det = null,
     k = 0,
     reruns = 0;
   const run = async (x, opt) => {
-    abortSig.throwIfAborted();
     sig.throwIfAborted();
     return qwRun(Q, x, code, sig, opt);
   };
@@ -116,7 +120,7 @@ async function transcribeRange(Q, a, z, lang, onPiece) {
     }
     if (!code && lang === 'auto' && r.finish === 'eos' && r.text) code = qwCode(Q, r.lang);
     det = det || r.lang;
-    const txt = toTrad(r.text, code || r.lang),
+    const txt = toTrad(r.text, r.lang || code),
       cps = txt.length / Math.max(0.5, e - s),
       bad = r.finish !== 'eos' || cps > 14 || (e - s > 8 && txt.length < 2);
     if (txt) lines.push(...toLines(txt, a + s, a + e, bad));
@@ -141,13 +145,13 @@ function textState(b) {
 /* the batch: talk blocks in order, one at a time; the analysis has the GPU first */
 async function transcribe(ids) {
   if (S.busy) return UI.notice('分析完成後才能轉錄');
-  if (!S.src) return UI.notice('請先開啟這支影片');
+  if (!S.src || S.opening) return UI.notice('請先開啟這支影片');
+  if (TX.lyric) return UI.notice('正在辨識歌詞，完成後再轉錄');
   for (const id of ids) if (!TX.queue.includes(id) && TX.cur !== id) TX.queue.push(id);
   TX.total = TX.queue.length + (TX.cur != null ? 1 : 0) + TX.done;
   UI.update();
-  if (TX.cur != null || TX.running) return;
+  if (TX.running) return;
   TX.running = true;
-  TX.abort = false;
   let Q;
   try {
     Q = await getQwen();
@@ -157,15 +161,18 @@ async function transcribe(ids) {
     TX.done = TX.total = 0;
     UI.done();
     UI.update();
-    if (e.message !== '已取消') UI.notice('無法載入轉錄模型：' + e.message, true);
+    if (e.message !== CANCELLED) UI.notice('無法載入轉錄模型：' + e.message, true);
     return;
   }
   const lang = asrLang();
-  while (TX.queue.length && !TX.abort) {
+  // cancelText empties the queue; blocks asked for after that are simply next
+  while (TX.queue.length) {
     const id = TX.queue.shift(),
-      b = S.blocks.find(x => x.id === id);
-    if (!b) continue;
+      b = S.blocks.find(x => x.id === id),
+      doc = S.docNo;
+    if (!b || !S.src) continue;
     TX.cur = id;
+    const { signal } = (TX.ac = new AbortController());
     UI.update();
     const t0 = ms0(),
       a = b.s,
@@ -179,9 +186,10 @@ async function transcribe(ids) {
         loadSec: Q.loadSec
       };
     try {
-      const r = await transcribeRange(Q, a, z, lang, f =>
+      const r = await transcribeRange(Q, S.src, a, z, lang, signal, f =>
         UI.progress((TX.done + f) / TX.total, `轉錄 MC ${TX.done + 1} / ${TX.total}：${fmt(a)}–${fmt(z)}`)
       );
+      if (S.docNo !== doc) throw new Error(CANCELLED); // another show was opened
       docPatch(id, { text: { s: a, e: z, lang: r.lang || lang, auto: lang === 'auto', at: Date.now(), lines: r.lines } });
       L.inferSec = +((ms0() - t0) / 1000).toFixed(1);
       L.chars = r.lines.reduce((s, l) => s + l.t.length, 0);
@@ -189,7 +197,12 @@ async function transcribe(ids) {
       L.lang = r.lang;
     } catch (e) {
       L.err = String(e.message).slice(0, 200);
-      if (e.message !== '已取消') UI.notice('轉錄失敗：' + e.message, true);
+      if (e.gpu) {
+        dropQwen();
+        TX.queue = [];
+      }
+      if (e.message !== CANCELLED)
+        UI.notice(`轉錄失敗${e.gpu ? '，已停止（再按一次會重新載入模型並繼續）' : ''}：` + e.message, true);
     }
     PERF.lyr.push(L);
     perfSave();
@@ -204,30 +217,37 @@ async function transcribe(ids) {
   UI.update();
 }
 function cancelText() {
-  TX.abort = true;
   TX.queue = [];
+  stopJob(TX.ac);
+  stopJob(TX.lyric);
   UI.update();
 }
 // song: b.lyric from the seconds a–z of the block
 async function lyricSnippet(b, a, z) {
-  const t0 = ms0(),
+  if (TX.running || TX.lyric) return void UI.lyric(TX.lyric ? '正在辨識另一首' : '講話轉錄中，完成後再辨識歌詞');
+  const { signal } = (TX.lyric = new AbortController()),
+    doc = S.docNo,
+    src = S.src,
+    t0 = ms0(),
     L = { at: new Date().toLocaleString(), kind: 'lyric', model: 'qwen3-asr-0.6b', audioSec: +(z - a).toFixed(1) };
   UI.lyric('載入模型中…');
   try {
     const Q = await getQwen();
     L.dev = Q.ep;
     UI.lyric(`辨識 ${fmt(a)} – ${fmt(z)} 中…`);
-    TX.abort = false;
-    const r = await transcribeRange(Q, a, z, asrLang()),
+    const r = await transcribeRange(Q, src, a, z, asrLang(), signal),
       lyric = r.lines.map(l => l.t).join(' ') || '（沒有辨識出文字）';
     L.inferSec = +((ms0() - t0) / 1000).toFixed(1);
     L.chars = lyric.length;
+    if (S.docNo !== doc) return false;
     docPatch(b.id, { lyric });
     return true;
   } catch (e) {
     L.err = String(e.message).slice(0, 200);
-    UI.lyric(e.message === '已取消' ? '' : '辨識失敗：' + e.message);
+    if (e.gpu) dropQwen();
+    if (S.docNo === doc) UI.lyric(e.message === CANCELLED ? '已取消' : '辨識失敗：' + e.message);
   } finally {
+    TX.lyric = null;
     PERF.lyr.push(L);
     perfSave();
     UI.done();

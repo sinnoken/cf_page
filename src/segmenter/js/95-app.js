@@ -44,9 +44,11 @@ $('#fragCopy').addEventListener('click', async () => {
 });
 // a file already analysed in full is reopened from that result (instant and the most accurate); otherwise the chosen mode runs
 async function startAuto() {
+  const doc = S.docNo;
   try {
     if ($('#cMode').value !== 'full' && S.key) {
       const c = await idb.get(S.key + '|F:eat');
+      if (S.docNo !== doc) return; // another file was opened meanwhile
       if (c && c.FM) {
         $('#cMode').value = 'full';
         applyMode();
@@ -59,53 +61,89 @@ async function startAuto() {
   renderEnv();
   return runAnalysis();
 }
+const showWork = on => {
+  $('#empty').hidden = on;
+  $('#work').hidden = !on;
+  document.body.classList.toggle('app', on);
+  $('#cfgBtns').hidden = !on;
+};
+/* Opening reads the file into locals; the show on screen, its key and its audio change together at the end, or not at all.
+   openNo tells a slow file that another one was opened, or that opening was cancelled. */
+let openNo = 0;
+function openEnd() {
+  S.opening = false;
+  hideProg();
+  if (!S.file && !S.blocks.length) showWork(false);
+}
+function cancelOpen() {
+  openNo++;
+  openEnd();
+}
 async function openFile(f) {
   if (S.busy) return toast('分析進行中，請先取消');
-  S.fragTold = 0;
-  S.file = f;
-  S.key = f.name + '|' + f.size;
-  $('#fname').textContent = f.name;
-  $('#empty').hidden = true;
-  $('#work').hidden = false;
-  document.body.classList.add('app');
-  $('#cfgBtns').hidden = false;
-  if (vid.src) URL.revokeObjectURL(vid.src);
-  vid.src = URL.createObjectURL(f);
-  setProg(0, '讀取檔案結構…');
-  let src;
+  if (/\.json$/i.test(f.name)) return openProject(f);
+  const no = ++openNo;
+  S.opening = true;
+  showWork(true);
+  setProg(0, `讀取 ${f.name}…`);
+  let src,
+    envi = null;
   try {
     src = await openMP4(f);
+    if (no !== openNo) return;
     if (!src) {
       setProg(0.02, '解碼音訊中（非 MP4 格式會比較慢）…');
       src = await openDecoded(f);
+      if (no !== openNo) return;
     }
   } catch (e) {
-    hideProg();
-    toast(e.message, true);
-    return;
+    if (no !== openNo) return;
+    openEnd();
+    return toast(e.message, true);
   }
-  S.envi = null;
   try {
     setProg(0.5, '檢測環境（GPU、硬碟、音訊解碼）…');
-    S.envi = await envCheck(src, f);
-    PERF.env.lastFile = S.envi;
-    perfSave();
+    envi = await envCheck(src, f);
   } catch (e) {
     perr('env check: ' + e.message);
   }
-  hideProg();
+  if (no !== openNo) return;
+  showFile(f, src, envi);
+}
+// two recordings of the same show: the video and its extracted audio differ in size but not in length
+const sameLength = (a, b) => Math.abs(a - b) < 2;
+function showFile(f, src, envi) {
+  cancelText();
+  // a project was loaded first and this is its video
+  const mine = S.projWait && S.blocks.length && (S.projFile?.size === f.size || sameLength(S.dur, src.dur)),
+    n = Math.ceil(src.dur * 10);
+  S.fragTold = 0;
+  S.file = f;
+  S.key = f.name + '|' + f.size;
   S.src = src;
+  S.envi = envi;
+  if (envi) {
+    PERF.env.lastFile = envi;
+    perfSave();
+  }
+  if (vid.src) URL.revokeObjectURL(vid.src);
+  vid.src = URL.createObjectURL(f);
+  $('#fname').textContent = f.name;
   S.dur = src.dur;
-  S.env = new Float32Array(Math.ceil(src.dur * 10)).fill(NaN);
+  if (!mine || S.env?.length !== n) S.env = new Float32Array(n).fill(NaN);
   if (src.fps) S.fps = snapFps(src.fps);
   S.vw = src.w || 1920;
   S.vh = src.h || 1080;
   setFps(S.fps);
   S.view = { t0: 0, span: Math.min(S.dur, 900) };
-  const same = S.projFile && S.projFile.size === f.size && S.blocks.length;
-  if (same) {
-    S.projFile = null;
+  S.projFile = null;
+  S.projWait = false;
+  $('#resume').hidden = true;
+  openEnd();
+  loadGT();
+  if (mine) {
     save();
+    renderEnv();
     renderAll();
     toast('已對應到載入的專案檔');
     return;
@@ -117,47 +155,72 @@ async function openFile(f) {
   S.mode = '';
   showMode();
   renderAll();
-  const sv = loadSaved(S.key);
-  if (sv && sv.blocks && sv.blocks.length) {
-    $('#resumeTxt').textContent = `找到這支影片上次的分析結果（${new Date(sv.saved).toLocaleString()}）。`;
-    $('#resume').hidden = false;
-    $('#bResume').onclick = () => {
-      $('#resume').hidden = true;
-      applyProject(sv);
-      renderAll();
-    };
-    $('#bFresh').onclick = () => startAuto();
-    renderEnv();
-  } else startAuto();
+  const raw = loadSaved(S.key);
+  if (!raw?.blocks?.length) return startAuto();
+  let sv = null,
+    why = '';
+  try {
+    sv = readProject(raw);
+  } catch (e) {
+    why = e.message;
+  }
+  $('#resumeTxt').textContent = sv
+    ? `找到這支影片上次的分析結果（${new Date(sv.saved).toLocaleString()}）。`
+    : `找到這支影片上次的分析結果，但讀不出來（${why}）。重新分析會取代它。`;
+  $('#bResume').hidden = !sv;
+  $('#resume').hidden = false;
+  $('#bResume').onclick = () => {
+    $('#resume').hidden = true;
+    applyProject(sv);
+    renderAll();
+  };
+  $('#bFresh').onclick = () => startAuto();
+  renderEnv();
+}
+function closeVideo() {
+  if (vid.src) URL.revokeObjectURL(vid.src);
+  vid.removeAttribute('src');
+  vid.load();
+  S.file = S.src = S.envi = S.env = null;
+  S.key = '';
+  $('#resume').hidden = true;
+  renderEnv();
+  loadGT();
 }
 $('#pick').addEventListener('change', e => {
   const f = e.target.files[0];
   if (f) openFile(f);
   e.target.value = '';
 });
-$('#pickProj').addEventListener('change', async e => {
+async function openProject(f) {
+  if (S.busy) return toast('分析進行中，請先取消');
+  if (S.opening) return toast('正在開啟影片，請稍候再載入專案檔');
+  try {
+    const p = readProject(JSON.parse(await f.text()));
+    if (S.busy || S.opening) return toast('正在處理影片，請稍候再載入專案檔');
+    const fits = !!S.src && ((!!p.file && p.file.size === S.file.size) || sameLength(p.dur, S.src.dur)),
+      closed = !!S.src && !fits;
+    if (closed) closeVideo(); // another show's: it must not be saved under this video
+    applyProject(p);
+    showWork(true);
+    if (fits) {
+      $('#resume').hidden = true;
+      save();
+    } else {
+      S.projFile = p.file || null;
+      S.projWait = true; // until its video is opened
+      $('#fname').textContent = (p.file?.name || '專案') + '（尚未開啟影片，開啟同一支影片即可預覽與辨識歌詞）';
+    }
+    renderAll();
+    toast(closed ? '已載入專案檔。它和剛才的影片不是同一場，影片已關閉' : '已載入專案檔', closed);
+  } catch (err) {
+    toast('無法載入專案檔：' + err.message, true);
+  }
+}
+$('#pickProj').addEventListener('change', e => {
   const f = e.target.files[0];
   e.target.value = '';
-  if (!f) return;
-  try {
-    const p = JSON.parse(await f.text());
-    if (!p.blocks) throw new Error('不是演出分段器的專案檔');
-    applyProject(p);
-    if (S.file && p.file && p.file.size === S.file.size) {
-      S.projFile = null;
-      save();
-    }
-    $('#empty').hidden = true;
-    $('#work').hidden = false;
-    document.body.classList.add('app');
-    $('#cfgBtns').hidden = false;
-    if (!S.file)
-      $('#fname').textContent = (p.file?.name || '專案') + '（尚未開啟影片，開啟同一支影片即可預覽與辨識歌詞）';
-    renderAll();
-    toast('已載入專案檔');
-  } catch (err) {
-    toast('無法載入：' + err.message, true);
-  }
+  if (f) openProject(f);
 });
 const drop = $('#drop');
 ['dragenter', 'dragover'].forEach(t =>
@@ -289,8 +352,11 @@ $$('.tabs button').forEach(
       $$('[data-pane]').forEach(p => (p.hidden = p.dataset.pane !== b.dataset.tab));
     })
 );
+// whatever the progress bar is about
 $('#bCancel').onclick = () => {
-  S.abort = true;
+  if (S.busy) cancelRun();
+  else if (S.opening) cancelOpen();
+  else cancelText();
 };
 $('#bReseg').onclick = () => {
   if (S.busy) return toast('分析完成後才能重切');
@@ -309,7 +375,8 @@ $('#bParts').onclick = () => {
   toast('已重排分段點');
 };
 $('#bRerun').onclick = () => {
-  if (!S.src) return toast('請先開啟影片');
+  if (!S.src || S.opening) return toast('請先開啟影片');
+  if (TX.running || TX.lyric) return toast('正在轉錄，請先取消或等它完成');
   runAnalysis();
 };
 /* keyboard: typing fields, the console and keyboard-focused controls keep their own keys; single-letter shortcuts can be switched off (speech input) */
@@ -557,7 +624,9 @@ $('#prmRows').addEventListener('change', prmChange);
 $('#prmRowsAdv').addEventListener('change', prmChange);
 async function retune(msg) {
   if (S.busy) return toast('分析完成後才能調參');
+  const doc = S.docNo;
   let P = await ensureP();
+  if (S.docNo !== doc || S.busy) return;
   if (P && S.FM) P = S.P = fuseP(S.FM);
   if (!P) return toast('沒有儲存的分析結果，請先分析一次');
   docEdit(() => {
@@ -607,7 +676,9 @@ $('#tuAuto').onclick = async () => {
   if (S.busy) return toast('分析完成後才能調參');
   loadGT();
   if (!S.gt || !S.gt.length) return toast('請先貼上正解');
-  const P = await ensureP();
+  const doc = S.docNo,
+    P = await ensureP();
+  if (S.docNo !== doc || S.busy) return;
   if (!P) return toast('沒有儲存的分析結果，請先分析一次');
   useCurves(P);
   const C = cfg(),

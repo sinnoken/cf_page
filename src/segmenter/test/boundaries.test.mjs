@@ -26,7 +26,7 @@ test('the core calls nothing defined in the UI files; it reports through UI', ()
 });
 test('only 15-doc changes the segments', () => {
   const others = order.filter(f => f !== '15-doc' && f !== '97-selftest');
-  assert.deepEqual(find(others, /\bS\.(?:blocks|parts|pn|fix|partsManual|undo|redo|nid|sel|selId)\s*(?:=(?!=)|\+\+|\+=)/g), []);
+  assert.deepEqual(find(others, /\bS\.(?:blocks|parts|pn|fix|partsManual|undo|redo|nid|sel|selId|docNo)\s*(?:=(?!=)|\+\+|\+=)/g), []);
   assert.deepEqual(find(others, /\bS\.(?:blocks|parts|undo|redo)\.(?:push|pop|splice|shift|unshift|sort|reverse)\(|\bS\.(?:parts|pn|blocks)\[[^\]]+\](?:\.\w+)?\s*=(?!=)/g), []);
   // b, a … is how blocks are named in the panels and the text code
   assert.deepEqual(find([...ui.filter(f => f !== '97-selftest'), '52-transcribe', '56-run'], /\bb\.(?:s|e|type|name|conf|rev|text|lyric)\s*=(?!=)/g), []);

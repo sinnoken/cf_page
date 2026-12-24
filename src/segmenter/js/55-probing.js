@@ -1,16 +1,18 @@
 /* ---------- analysis: jump around the file (coarse to fine) instead of reading it start to end ---------- */
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function pMap(arr, fn, k) {
+// fn over arr, k at a time; when sig is aborted no further ones are started
+async function pMap(arr, fn, k, sig) {
   const out = new Array(arr.length);
   let i = 0;
   await Promise.all(
     Array.from({ length: Math.min(k, arr.length) }, async () => {
-      while (i < arr.length) {
+      while (i < arr.length && !sig?.aborted) {
         const j = i++;
         out[j] = await fn(arr[j], j);
       }
     })
   );
+  sig?.throwIfAborted();
   return out;
 }
 function probeFeat(x) {
@@ -90,8 +92,10 @@ const idb = (() => {
 async function ensureP() {
   if (S.P) return S.P;
   if (!S.key || !S.mode) return null;
+  const doc = S.docNo;
   try {
     const c = await idb.get(S.key + '|' + S.mode);
+    if (S.docNo !== doc || S.busy) return null; // another show was opened meanwhile
     if (c && c.FM) {
       S.FM = c.FM;
       S.novScale = 1;
@@ -221,7 +225,7 @@ function catF(a, b) {
   o.set(b, a.length);
   return o;
 }
-async function runFull(MS, dur, FM, cb) {
+async function runFull({ models: MS, dur, src, sig }, FM, cb) {
   const need2 = !!MS.eat,
     R2 = MS.eat ? MS.eat.sr2 : 32000,
     G = FULL.grid,
@@ -240,7 +244,7 @@ async function runFull(MS, dur, FM, cb) {
   for (let t = 0; t < dur; t += FULL.seg) segs.push([t, Math.min(dur, t + FULL.seg)]);
   const rd = k => {
     const tr = ms0(),
-      p = getRange2(segs[k][0], segs[k][1], need2 ? R2 : 0).then(r => {
+      p = getRange2(src, segs[k][0], segs[k][1], need2 ? R2 : 0, sig).then(r => {
         st.read += ms0() - tr;
         return r;
       });
@@ -264,7 +268,7 @@ async function runFull(MS, dur, FM, cb) {
   };
   fill(); // an SSD can read several minutes ahead in parallel; a hard disk is best left reading one stream
   for (let si = 0; si < segs.length; si++) {
-    abortSig.throwIfAborted();
+    sig.throwIfAborted();
     const [sa, sb] = segs[si],
       tw = ms0(),
       R = await Q.shift();
@@ -315,7 +319,10 @@ async function runFull(MS, dur, FM, cb) {
           FM.fx.tn = null;
         }
         const r = await inf('eat', () =>
-          MS.eat.runW(ws.map(t => eaWin(sp, Math.max(0, Math.round((t - o) * 100 - f0)))))
+          MS.eat.runW(
+            ws.map(t => eaWin(sp, Math.max(0, Math.round((t - o) * 100 - f0)))),
+            sig
+          )
         );
         ws.forEach((t, j) =>
           FM.raw.eat.push({

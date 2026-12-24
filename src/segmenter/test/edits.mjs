@@ -133,6 +133,68 @@ await check('a frame rate outside the list still gives timecodes', async () => {
 await check('a file under 3 seconds is refused in plain words', async () => {
   await fresh(); await pick('tiny.m4a'); await until(() => /太短/.test(document.querySelector('#toast').textContent));
 });
+/* ----- opening files and projects ----- */
+const summary = f => saved(f).then(x => x && x.blocks.map(b => `${b.type}${Math.round(b.s)}-${Math.round(b.e)}:${b.name}`));
+await check('two files in a row, the first one slow: the second one is shown, analysed and stored', async () => {
+  await fresh(); await pick('slow.wav'); await open('b.m4a'); await wait(4000); await idle();
+  assert.deepEqual(await ev(() => [document.querySelector('#fname').textContent, __S.key.split('|')[0], Math.round(__S.src.dur), Math.round(__S.blocks.at(-1).e)]), ['b.m4a', 'b.m4a', 50, 50]);
+});
+await check('open A from its last result, then B, then A again: A is still A', async () => {
+  await fresh(); await open('a.m4a'); await name('A的歌'); await wait(50);
+  const a = await summary('a.m4a'); assert.match(a.join(), /A的歌/);
+  await p.goto(URL_); await pick('a.m4a'); await until(() => !document.querySelector('#resume').hidden); await click('#bResume'); await wait(100);
+  await open('b.m4a');
+  await pick('a.m4a'); await until(() => __S.file?.name === 'a.m4a' && !document.querySelector('#resume').hidden);
+  assert.deepEqual(await summary('a.m4a'), a);
+  await click('#bResume'); await wait(100); assert.deepEqual(await blocks(), a);
+});
+await check('a file that cannot be read leaves the show and its key alone', async () => {
+  await fresh(); await open('a.m4a'); const n = await blocks();
+  await pick('note.mp4'); await until(() => /無法解碼/.test(document.querySelector('#toast').textContent)); await name('改名'); await wait(50);
+  assert.equal(await ev(() => document.querySelector('#fname').textContent), 'a.m4a'); assert.equal((await blocks()).length, n.length);
+  assert.match((await summary('a.m4a')).join(), /改名/); assert.equal(await saved('note.mp4'), null);
+});
+await check('the first file cannot be read: back to the start page', async () => {
+  await fresh(); await pick('note.mp4'); await until(() => /無法解碼/.test(document.querySelector('#toast').textContent));
+  assert.deepEqual(await ev(() => [document.querySelector('#empty').hidden, document.querySelector('#work').hidden]), [false, true]);
+});
+await check('opening can be cancelled', async () => {
+  await fresh(); await open('a.m4a'); await pick('slow.wav'); await until(() => __S.opening); await click('#bCancel'); await wait(3000);
+  assert.deepEqual(await ev(() => [__S.opening, __S.file.name, document.querySelector('#prog').hidden]), [false, 'a.m4a', true]);
+});
+await check("another show's project closes the video and is not saved under it", async () => {
+  await fresh(); await open('a.m4a'); await name('A的歌'); await wait(50); const a = await summary('a.m4a');
+  await load(); assert.match(await toastText(), /不是同一場/); await name('別場'); await wait(50);
+  assert.deepEqual(await summary('a.m4a'), a);
+  assert.deepEqual(await ev(() => [__S.key, __S.src, __S.P, document.querySelector('#vid').getAttribute('src')]), ['', null, null, null]);
+});
+await check('a project of the same show by length is laid onto the open video; opened first, it waits for the video', async () => {
+  await fresh(); await open('a.m4a'); const dur = await ev(() => __S.dur);
+  const o = { dur, parts: [], blocks: [{ id: 1, type: 'song', s: 0, e: dur, name: '專案的歌', conf: 1 }], file: { name: 'full.mp4', size: 5 } };
+  await load(o); assert.deepEqual(await ev(() => [__S.file.name, __S.blocks[0].name]), ['a.m4a', '專案的歌']); assert.match((await summary('a.m4a')).join(), /專案的歌/);
+  await fresh(); await load(o); await pick('a.m4a'); await until(() => __S.file?.name === 'a.m4a'); await wait(200);
+  assert.deepEqual(await ev(() => [__S.blocks[0].name, __S.busy]), ['專案的歌', false]); assert.match((await summary('a.m4a')).join(), /專案的歌/);
+});
+await check('a project that is not one changes nothing', async () => {
+  await fresh(); await open('a.m4a'); const n = await blocks();
+  await load({ blocks: [{ type: 'x' }] }); assert.match(await toastText(), /無法載入/); assert.deepEqual(await blocks(), n);
+});
+await check('a saved show that cannot be read is offered, never analysed over', async () => {
+  await fresh(); await open('a.m4a'); const k = await ev(() => 'seg:' + __S.key);
+  await ev(k => localStorage.setItem(k, JSON.stringify({ blocks: [{ type: 'song', s: 0 }] })), k); await p.goto(URL_);
+  await pick('a.m4a'); await until(() => !document.querySelector('#resume').hidden); await wait(300);
+  assert.deepEqual(await ev(k => [document.querySelector('#bResume').hidden, __S.busy, JSON.parse(localStorage.getItem(k)).blocks.length], k), [true, false, 1]);
+});
+/* ----- cancelling ----- */
+await check('after a cancelled analysis everything still reads audio, and nothing goes on reading', async () => {
+  await fresh(); await open('a.m4a'); await ev(() => { document.querySelector('#cFresh').checked = true; });
+  await click('#bRerun'); await until(() => __S.busy && __S.src.st.reads > 3); await click('#bCancel'); await until(() => !__S.busy);
+  const n = await ev(async () => { await new Promise(r => setTimeout(r, 300)); const a = __S.src.st.reads; await new Promise(r => setTimeout(r, 600)); return __S.src.st.reads - a; });
+  assert.equal(n, 0);
+  assert.equal(await ev(() => __T.readPCM(__S.src, 0, 5, () => {}).then(() => 'ok', e => e.message)), 'ok');
+  await pick('b.m4a'); await until(() => __S.file?.name === 'b.m4a'); await idle();
+  assert.ok(await ev(() => !!__S.envi && !__T.perf().errors.some(e => /env check/.test(e))));
+});
 /* more */
 await b.close();
 srv.close();

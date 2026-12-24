@@ -35,19 +35,15 @@ const S = {
   view: { t0: 0, span: 600 },
   undo: [],
   redo: [],
-  busy: false,
-  abort: false,
+  busy: false, // an analysis is running
+  opening: false, // a file is being read; the show on screen is still the one before
+  docNo: 0, // changes with every other show: a result that comes in late can tell it is not wanted any more
   nid: 1
 };
-/* cancellation as the core layers see it: shaped like AbortSignal (aborted, throwIfAborted) so a native shell can pass a real one (ADR-002) */
-const abortSig = {
-  get aborted() {
-    return S.abort;
-  },
-  throwIfAborted() {
-    if (S.abort) throw new Error('已取消');
-  }
-};
+/* cancelling: every job (an analysis, a transcription, a download) has its own AbortController and hands its signal down to
+   what it calls. Nothing looks at a common flag, so one cancelled job never stops another. */
+const CANCELLED = '已取消';
+const stopJob = ac => ac?.abort(new Error(CANCELLED));
 const vid = $('#vid');
 window.__S = S;
 if (LOCAL || new URLSearchParams(location.search).has('hooks'))

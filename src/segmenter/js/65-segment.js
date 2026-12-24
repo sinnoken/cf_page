@@ -329,16 +329,16 @@ function dipCands(G, refine = true, env = S.env) {
   return out;
 }
 // quick mode: a 0.3-s snippet every LOUD.step s, then a 6-s look at each dip, so the decision below works without reading the whole file
-async function loudScan(dur, conc, tick) {
+async function loudScan({ dur, src, sig }, conc, tick) {
   const ts = [];
   for (let t = 0; t + LOUD.len <= dur; t += LOUD.step) {
     const d = Math.round(t * 10);
     if (isNaN(S.env[d]) || isNaN(S.env[d + 2])) ts.push(t);
   }
   for (let i = 0; i < ts.length; i += 96) {
-    abortSig.throwIfAborted();
+    sig.throwIfAborted();
     const ch = ts.slice(i, i + 96),
-      xs = await pMap(ch, t => getRange(t, t + LOUD.len), conc);
+      xs = await pMap(ch, t => getRange(src, t, t + LOUD.len, sig), conc, sig);
     xs.forEach((x, k) => envFill(ch[k], x));
     tick((0.8 * (i + ch.length)) / ts.length);
   }
@@ -353,9 +353,9 @@ async function loudScan(dur, conc, tick) {
       return miss > 5;
     });
   for (let i = 0; i < look.length; i += 16) {
-    abortSig.throwIfAborted();
+    sig.throwIfAborted();
     const ch = look.slice(i, i + 16),
-      xs = await pMap(ch, t => getRange(Math.max(0, t - LOUD.look), Math.min(dur, t + LOUD.look)), conc);
+      xs = await pMap(ch, t => getRange(src, Math.max(0, t - LOUD.look), Math.min(dur, t + LOUD.look), sig), conc, sig);
     xs.forEach((x, k) => envFill(Math.max(0, ch[k] - LOUD.look), x));
     tick(0.8 + (0.2 * (i + ch.length)) / look.length);
   }

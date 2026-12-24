@@ -361,6 +361,7 @@ function getDec(src) {
   d.configure(src.cfg);
   return d;
 }
+// opt: sr2 (a second stream at that rate), pre (samples read ahead of t0 for the decoder), sig (AbortSignal)
 async function readMP4(src, t0, t1, onChunk, opt) {
   const mg = src.layout && src.layout.audioRunSec < 0.1 ? 2e6 : 65536,
     sm = src.sm,
@@ -392,7 +393,7 @@ async function readMP4(src, t0, t1, onChunk, opt) {
   };
   try {
     while (i < iEnd) {
-      abortSig.throwIfAborted();
+      opt?.sig?.throwIfAborted();
       const start = sm[i].offset;
       let end = start + sm[i].size,
         j = i + 1;
@@ -452,18 +453,18 @@ async function readPCM(src, t0, t1, onChunk, opt) {
   const a = Math.max(0, Math.floor(t0 * SR)),
     b = Math.min(src.pcm.length, Math.ceil(t1 * SR));
   for (let p = a; p < b; p += SR * 30) {
-    abortSig.throwIfAborted();
+    opt?.sig?.throwIfAborted();
     await onChunk(src.pcm.subarray(p, Math.min(b, p + SR * 30)), p / SR);
   }
 }
-async function getRange2(t0, t1, sr2) {
+async function getRange2(src, t0, t1, sr2, sig) {
   const n = Math.round((t1 - t0) * SR),
     a = new Float32Array(n),
     n2 = sr2 ? Math.round((t1 - t0) * sr2) : 0,
     b = sr2 ? new Float32Array(n2) : null;
   let got2 = false;
   await readPCM(
-    S.src,
+    src,
     t0,
     t1,
     async (x, t, x2, t2) => {
@@ -481,7 +482,7 @@ async function getRange2(t0, t1, sr2) {
         }
       }
     },
-    { sr2 }
+    { sr2, sig }
   );
   if (b && !got2)
     for (let d = 0; d < n2; d++) {
@@ -493,6 +494,6 @@ async function getRange2(t0, t1, sr2) {
   return { a, b };
 }
 // mono 16 kHz audio of [t0, t1)
-async function getRange(t0, t1) {
-  return (await getRange2(t0, t1, 0)).a;
+async function getRange(src, t0, t1, sig) {
+  return (await getRange2(src, t0, t1, 0, sig)).a;
 }

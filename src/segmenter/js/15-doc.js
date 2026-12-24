@@ -30,7 +30,10 @@ function docSyncSel() {
 function docReset({ names = false, fix = null } = {}) {
   S.blocks = [];
   S.parts = [];
-  if (names) S.pn = {};
+  if (names) {
+    S.pn = {};
+    S.docNo++;
+  }
   S.fix = fix;
   S.partsManual = false;
   S.undo = [];

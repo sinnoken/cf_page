@@ -234,7 +234,24 @@ function qwRepeats(ids) {
 }
 // pcm: mono 16 kHz Float32Array (≤ ~30 s); lang: 'ja' | 'zh' | 'en' | … | null (auto)
 // opt.maxNew overrides the generation limit (a rerun of a piece that hit it)
-async function qwRun(Q, pcm, lang, sig, opt = {}) {
+// A failure inside the model is marked (e.gpu): its sessions may be unusable afterwards
+async function qwRun(Q, pcm, lang, sig, opt) {
+  const held = {}; // the last result, freed however this ends
+  try {
+    return await qwRun1(Q, pcm, lang, sig, opt || {}, held);
+  } catch (e) {
+    if (e?.message === CANCELLED) throw e;
+    throw Object.assign(new Error(String(e?.message || e)), { gpu: true });
+  } finally {
+    for (const k of ['logits', 'present_keys', 'present_values']) qwFree(held.r?.[k]);
+  }
+}
+function qwFree(t) {
+  try {
+    t?.dispose?.();
+  } catch (_) {} // already freed
+}
+async function qwRun1(Q, pcm, lang, sig, opt, held) {
   const { ort, pc } = Q,
     P = pc.prompt,
     H = QW.H,
@@ -254,13 +271,13 @@ async function qwRun(Q, pcm, lang, sig, opt = {}) {
     if (at >= 0 && at < nA) for (let j = 0; j < H; j++) x[i * H + j] = f2h(afd[at * H + j]);
     else qwEmbedRow(Q, ids[i], x, i * H);
   }
-  af.dispose?.();
+  qwFree(af);
   const pos = new BigInt64Array(S);
   for (let i = 0; i < S; i++) pos[i] = BigInt(i);
-  let r = await Q.init.run({
+  let r = (held.r = await Q.init.run({
     input_embeds: new ort.Tensor('float16', x, [1, S, H]),
     position_ids: new ort.Tensor('int64', pos, [1, S])
-  });
+  }));
   const out = [],
     maxNew = opt.maxNew || Q.maxNew || Math.min(P.max_new_tokens * 2, 48 + Math.ceil((pcm.length / 16000) * 12)),
     e1 = new Uint16Array(H);
@@ -269,7 +286,7 @@ async function qwRun(Q, pcm, lang, sig, opt = {}) {
   for (let k = 0; k < maxNew; k++) {
     sig?.throwIfAborted();
     const best = qwArgmax(r.logits.data);
-    r.logits.dispose?.();
+    qwFree(r.logits);
     if (P.eos_ids.includes(best)) {
       finish = 'eos';
       break;
@@ -283,18 +300,15 @@ async function qwRun(Q, pcm, lang, sig, opt = {}) {
     qwEmbedRow(Q, best, e1, 0);
     const pk = r.present_keys,
       pv = r.present_values;
-    r = await Q.step.run({
+    r = held.r = await Q.step.run({
       input_embeds: new ort.Tensor('float16', e1, [1, 1, H]),
       position_ids: new ort.Tensor('int64', BigInt64Array.of(BigInt(S + k)), [1, 1]),
       past_keys: pk,
       past_values: pv
     });
-    pk.dispose?.();
-    pv.dispose?.();
+    qwFree(pk);
+    qwFree(pv);
   }
-  if (finish !== 'eos') r.logits?.dispose?.();
-  r.present_keys?.dispose?.();
-  r.present_values?.dispose?.();
   let body = out,
     detected = lang;
   if (!langIds.length) {

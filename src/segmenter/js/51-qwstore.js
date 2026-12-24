@@ -92,7 +92,7 @@ async function gpuF16() {
   }
 }
 // download into IndexedDB, file by file, in 64 MB pieces (never the whole model in memory)
-async function qwDownload(onProg) {
+async function qwDownload(onProg, sig) {
   let base = 0;
   for (const [n, size] of QW.files) {
     if ((await qwMeta(n))?.size === size) {
@@ -100,7 +100,7 @@ async function qwDownload(onProg) {
       onProg(base, n);
       continue;
     }
-    const res = await fetch(QW.repo + n);
+    const res = await fetch(QW.repo + n, { signal: sig });
     if (!res.ok) throw new Error(`下載 ${n} 失敗（HTTP ${res.status}）`);
     const rd = res.body.getReader();
     let got = 0,
@@ -113,10 +113,7 @@ async function qwDownload(onProg) {
       bl = 0;
     };
     for (;;) {
-      if (TX.abort) {
-        rd.cancel().catch(() => {});
-        throw new Error('已取消');
-      }
+      sig.throwIfAborted();
       const { done, value } = await rd.read();
       if (done) break;
       let v = value;
@@ -140,7 +137,7 @@ async function qwDownload(onProg) {
   } catch (_) {}
 }
 // picked files: check names and sizes, then copy into IndexedDB (or keep the File objects for this session)
-async function qwFromFolder(list, onProg) {
+async function qwFromFolder(list, onProg, sig) {
   const by = {};
   for (const f of list) if (QW.files.some(([n]) => n === f.name)) by[f.name] = f;
   const miss = QW.files.filter(([n, size]) => !by[n] || by[n].size !== size).map(([n]) => n);
@@ -158,7 +155,7 @@ async function qwFromFolder(list, onProg) {
     if ((await qwMeta(n))?.size !== size)
       try {
         for (let o = 0, i = 0; o < size; o += QW_CH, i++) {
-          if (TX.abort) throw new Error('已取消');
+          sig.throwIfAborted();
           // read it here: a stored slice of a File would still point at the picked file
           await qwPut(n, i, new Blob([await by[n].slice(o, Math.min(size, o + QW_CH)).arrayBuffer()]));
           onProg(base + Math.min(size, o + QW_CH), n);

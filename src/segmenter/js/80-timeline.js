@@ -98,13 +98,14 @@ async function fillEnv(t0, t1) {
   envBusy = true;
   try {
     const s0 = a / 10,
-      x = await getRange(s0, Math.min(S.dur, (b + 1) / 10 + 0.2));
-    for (let k = 0; k * 1600 < x.length && a + k < S.env.length; k++) {
+      env = S.env, // stays this show's when another one is opened meanwhile
+      x = await getRange(S.src, s0, Math.min(S.dur, (b + 1) / 10 + 0.2));
+    for (let k = 0; k * 1600 < x.length && a + k < env.length; k++) {
       let e = 0;
       const o = k * 1600,
         m = Math.min(1600, x.length - o);
       for (let i = 0; i < m; i++) e += x[o + i] * x[o + i];
-      S.env[a + k] = 10 * Math.log10(e / Math.max(1, m) + 1e-12);
+      env[a + k] = 10 * Math.log10(e / Math.max(1, m) + 1e-12);
     }
   } catch (e) {
     console.warn(e);

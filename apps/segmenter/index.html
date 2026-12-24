@@ -1596,19 +1596,15 @@ const S = {
   view: { t0: 0, span: 600 },
   undo: [],
   redo: [],
-  busy: false,
-  abort: false,
+  busy: false, // an analysis is running
+  opening: false, // a file is being read; the show on screen is still the one before
+  docNo: 0, // changes with every other show: a result that comes in late can tell it is not wanted any more
   nid: 1
 };
-/* cancellation as the core layers see it: shaped like AbortSignal (aborted, throwIfAborted) so a native shell can pass a real one (ADR-002) */
-const abortSig = {
-  get aborted() {
-    return S.abort;
-  },
-  throwIfAborted() {
-    if (S.abort) throw new Error('已取消');
-  }
-};
+/* cancelling: every job (an analysis, a transcription, a download) has its own AbortController and hands its signal down to
+   what it calls. Nothing looks at a common flag, so one cancelled job never stops another. */
+const CANCELLED = '已取消';
+const stopJob = ac => ac?.abort(new Error(CANCELLED));
 const vid = $('#vid');
 window.__S = S;
 if (LOCAL || new URLSearchParams(location.search).has('hooks'))
@@ -1775,7 +1771,10 @@ function docSyncSel() {
 function docReset({ names = false, fix = null } = {}) {
   S.blocks = [];
   S.parts = [];
-  if (names) S.pn = {};
+  if (names) {
+    S.pn = {};
+    S.docNo++;
+  }
   S.fix = fix;
   S.partsManual = false;
   S.undo = [];
@@ -2394,6 +2393,7 @@ function getDec(src) {
   d.configure(src.cfg);
   return d;
 }
+// opt: sr2 (a second stream at that rate), pre (samples read ahead of t0 for the decoder), sig (AbortSignal)
 async function readMP4(src, t0, t1, onChunk, opt) {
   const mg = src.layout && src.layout.audioRunSec < 0.1 ? 2e6 : 65536,
     sm = src.sm,
@@ -2425,7 +2425,7 @@ async function readMP4(src, t0, t1, onChunk, opt) {
   };
   try {
     while (i < iEnd) {
-      abortSig.throwIfAborted();
+      opt?.sig?.throwIfAborted();
       const start = sm[i].offset;
       let end = start + sm[i].size,
         j = i + 1;
@@ -2485,18 +2485,18 @@ async function readPCM(src, t0, t1, onChunk, opt) {
   const a = Math.max(0, Math.floor(t0 * SR)),
     b = Math.min(src.pcm.length, Math.ceil(t1 * SR));
   for (let p = a; p < b; p += SR * 30) {
-    abortSig.throwIfAborted();
+    opt?.sig?.throwIfAborted();
     await onChunk(src.pcm.subarray(p, Math.min(b, p + SR * 30)), p / SR);
   }
 }
-async function getRange2(t0, t1, sr2) {
+async function getRange2(src, t0, t1, sr2, sig) {
   const n = Math.round((t1 - t0) * SR),
     a = new Float32Array(n),
     n2 = sr2 ? Math.round((t1 - t0) * sr2) : 0,
     b = sr2 ? new Float32Array(n2) : null;
   let got2 = false;
   await readPCM(
-    S.src,
+    src,
     t0,
     t1,
     async (x, t, x2, t2) => {
@@ -2514,7 +2514,7 @@ async function getRange2(t0, t1, sr2) {
         }
       }
     },
-    { sr2 }
+    { sr2, sig }
   );
   if (b && !got2)
     for (let d = 0; d < n2; d++) {
@@ -2526,8 +2526,8 @@ async function getRange2(t0, t1, sr2) {
   return { a, b };
 }
 // mono 16 kHz audio of [t0, t1)
-async function getRange(t0, t1) {
-  return (await getRange2(t0, t1, 0)).a;
+async function getRange(src, t0, t1, sig) {
+  return (await getRange2(src, t0, t1, 0, sig)).a;
 }
 /* ---------- features: rms (10 Hz), flatness + chroma (2 Hz) ---------- */
 const N = 4096,
@@ -2634,7 +2634,7 @@ class Feat {
   }
 }
 /* ---------- performance log (local only; user copies it back to Claude) ---------- */
-const VER = '2026-12-24a';
+const VER = '2026-12-24b';
 // the log survives version updates (the time estimates calibrate on it); PERF_FMT changes only when its shape changes
 const PERF_FMT = 1;
 const PERF = (() => {
@@ -3416,10 +3416,10 @@ async function loadEAT(dev) {
         }
       return eaSpec(x);
     };
-  const runW = async wins => {
+  const runW = async (wins, sig) => {
     const out = [];
     for (let i = 0; i < wins.length; i += 8) {
-      abortSig.throwIfAborted();
+      sig?.throwIfAborted();
       const n = Math.min(8, wins.length - i),
         d = new Float32Array(n * 128000);
       for (let k = 0; k < n; k++) d.set(wins[i + k], k * 128000);
@@ -3689,7 +3689,24 @@ function qwRepeats(ids) {
 }
 // pcm: mono 16 kHz Float32Array (≤ ~30 s); lang: 'ja' | 'zh' | 'en' | … | null (auto)
 // opt.maxNew overrides the generation limit (a rerun of a piece that hit it)
-async function qwRun(Q, pcm, lang, sig, opt = {}) {
+// A failure inside the model is marked (e.gpu): its sessions may be unusable afterwards
+async function qwRun(Q, pcm, lang, sig, opt) {
+  const held = {}; // the last result, freed however this ends
+  try {
+    return await qwRun1(Q, pcm, lang, sig, opt || {}, held);
+  } catch (e) {
+    if (e?.message === CANCELLED) throw e;
+    throw Object.assign(new Error(String(e?.message || e)), { gpu: true });
+  } finally {
+    for (const k of ['logits', 'present_keys', 'present_values']) qwFree(held.r?.[k]);
+  }
+}
+function qwFree(t) {
+  try {
+    t?.dispose?.();
+  } catch (_) {} // already freed
+}
+async function qwRun1(Q, pcm, lang, sig, opt, held) {
   const { ort, pc } = Q,
     P = pc.prompt,
     H = QW.H,
@@ -3709,13 +3726,13 @@ async function qwRun(Q, pcm, lang, sig, opt = {}) {
     if (at >= 0 && at < nA) for (let j = 0; j < H; j++) x[i * H + j] = f2h(afd[at * H + j]);
     else qwEmbedRow(Q, ids[i], x, i * H);
   }
-  af.dispose?.();
+  qwFree(af);
   const pos = new BigInt64Array(S);
   for (let i = 0; i < S; i++) pos[i] = BigInt(i);
-  let r = await Q.init.run({
+  let r = (held.r = await Q.init.run({
     input_embeds: new ort.Tensor('float16', x, [1, S, H]),
     position_ids: new ort.Tensor('int64', pos, [1, S])
-  });
+  }));
   const out = [],
     maxNew = opt.maxNew || Q.maxNew || Math.min(P.max_new_tokens * 2, 48 + Math.ceil((pcm.length / 16000) * 12)),
     e1 = new Uint16Array(H);
@@ -3724,7 +3741,7 @@ async function qwRun(Q, pcm, lang, sig, opt = {}) {
   for (let k = 0; k < maxNew; k++) {
     sig?.throwIfAborted();
     const best = qwArgmax(r.logits.data);
-    r.logits.dispose?.();
+    qwFree(r.logits);
     if (P.eos_ids.includes(best)) {
       finish = 'eos';
       break;
@@ -3738,18 +3755,15 @@ async function qwRun(Q, pcm, lang, sig, opt = {}) {
     qwEmbedRow(Q, best, e1, 0);
     const pk = r.present_keys,
       pv = r.present_values;
-    r = await Q.step.run({
+    r = held.r = await Q.step.run({
       input_embeds: new ort.Tensor('float16', e1, [1, 1, H]),
       position_ids: new ort.Tensor('int64', BigInt64Array.of(BigInt(S + k)), [1, 1]),
       past_keys: pk,
       past_values: pv
     });
-    pk.dispose?.();
-    pv.dispose?.();
+    qwFree(pk);
+    qwFree(pv);
   }
-  if (finish !== 'eos') r.logits?.dispose?.();
-  r.present_keys?.dispose?.();
-  r.present_values?.dispose?.();
   let body = out,
     detected = lang;
   if (!langIds.length) {
@@ -3928,7 +3942,7 @@ async function gpuF16() {
   }
 }
 // download into IndexedDB, file by file, in 64 MB pieces (never the whole model in memory)
-async function qwDownload(onProg) {
+async function qwDownload(onProg, sig) {
   let base = 0;
   for (const [n, size] of QW.files) {
     if ((await qwMeta(n))?.size === size) {
@@ -3936,7 +3950,7 @@ async function qwDownload(onProg) {
       onProg(base, n);
       continue;
     }
-    const res = await fetch(QW.repo + n);
+    const res = await fetch(QW.repo + n, { signal: sig });
     if (!res.ok) throw new Error(`下載 ${n} 失敗（HTTP ${res.status}）`);
     const rd = res.body.getReader();
     let got = 0,
@@ -3949,10 +3963,7 @@ async function qwDownload(onProg) {
       bl = 0;
     };
     for (;;) {
-      if (TX.abort) {
-        rd.cancel().catch(() => {});
-        throw new Error('已取消');
-      }
+      sig.throwIfAborted();
       const { done, value } = await rd.read();
       if (done) break;
       let v = value;
@@ -3976,7 +3987,7 @@ async function qwDownload(onProg) {
   } catch (_) {}
 }
 // picked files: check names and sizes, then copy into IndexedDB (or keep the File objects for this session)
-async function qwFromFolder(list, onProg) {
+async function qwFromFolder(list, onProg, sig) {
   const by = {};
   for (const f of list) if (QW.files.some(([n]) => n === f.name)) by[f.name] = f;
   const miss = QW.files.filter(([n, size]) => !by[n] || by[n].size !== size).map(([n]) => n);
@@ -3994,7 +4005,7 @@ async function qwFromFolder(list, onProg) {
     if ((await qwMeta(n))?.size !== size)
       try {
         for (let o = 0, i = 0; o < size; o += QW_CH, i++) {
-          if (TX.abort) throw new Error('已取消');
+          sig.throwIfAborted();
           // read it here: a stored slice of a File would still point at the picked file
           await qwPut(n, i, new Blob([await by[n].slice(o, Math.min(size, o + QW_CH)).arrayBuffer()]));
           onProg(base + Math.min(size, o + QW_CH), n);
@@ -4011,7 +4022,8 @@ async function qwFromFolder(list, onProg) {
   } catch (_) {}
 }
 /* ---------- transcription: talk blocks → sentences with times, lyric snippets. Reports through UI, no page access ---------- */
-const TX = { queue: [], cur: null, abort: false, done: 0, total: 0 }; // batch state
+// batch state. ac: stops the block being transcribed; lyric: the same for a lyric run (the two take turns: they share the model)
+const TX = { queue: [], cur: null, ac: null, lyric: null, running: false, done: 0, total: 0 };
 const asrLang = () => {
   try {
     return localStorage.getItem('seg:asrLang') || 'auto';
@@ -4041,8 +4053,17 @@ async function getQwen() {
     return await QWP;
   } finally {
     QWP = null;
-    if (!S.busy && !TX.cur) UI.done();
+    if (!S.busy && !TX.running) UI.done();
   }
+}
+// the model failed while running: the next try loads it again
+function dropQwen() {
+  const Q = QWQ;
+  QWQ = null;
+  for (const s of [Q?.enc, Q?.init, Q?.step])
+    try {
+      s?.release?.()?.catch?.(() => {});
+    } catch (_) {}
 }
 /* text → lines with times: sentences spread over the piece by length; Chinese to Taiwan Traditional */
 let CC_TW = null,
@@ -4084,21 +4105,15 @@ function toLines(text, a, z, flag) {
    rest of the range (a known language goes into the prompt, which the model's README recommends).
    A piece that hit the length limit runs again with twice the limit; one that looped is split at its
    quietest point and each half runs on its own. */
-async function transcribeRange(Q, a, z, lang, onPiece) {
-  const pcm = await getRange(a, z),
+async function transcribeRange(Q, src, a, z, lang, sig, onPiece) {
+  const pcm = await getRange(src, a, z, sig),
     P = qwPieces(pcm),
-    lines = [],
-    sig = {
-      throwIfAborted() {
-        if (TX.abort) throw new Error('已取消');
-      }
-    };
+    lines = [];
   let code = lang === 'auto' ? null : lang,
     det = null,
     k = 0,
     reruns = 0;
   const run = async (x, opt) => {
-    abortSig.throwIfAborted();
     sig.throwIfAborted();
     return qwRun(Q, x, code, sig, opt);
   };
@@ -4128,7 +4143,7 @@ async function transcribeRange(Q, a, z, lang, onPiece) {
     }
     if (!code && lang === 'auto' && r.finish === 'eos' && r.text) code = qwCode(Q, r.lang);
     det = det || r.lang;
-    const txt = toTrad(r.text, code || r.lang),
+    const txt = toTrad(r.text, r.lang || code),
       cps = txt.length / Math.max(0.5, e - s),
       bad = r.finish !== 'eos' || cps > 14 || (e - s > 8 && txt.length < 2);
     if (txt) lines.push(...toLines(txt, a + s, a + e, bad));
@@ -4153,13 +4168,13 @@ function textState(b) {
 /* the batch: talk blocks in order, one at a time; the analysis has the GPU first */
 async function transcribe(ids) {
   if (S.busy) return UI.notice('分析完成後才能轉錄');
-  if (!S.src) return UI.notice('請先開啟這支影片');
+  if (!S.src || S.opening) return UI.notice('請先開啟這支影片');
+  if (TX.lyric) return UI.notice('正在辨識歌詞，完成後再轉錄');
   for (const id of ids) if (!TX.queue.includes(id) && TX.cur !== id) TX.queue.push(id);
   TX.total = TX.queue.length + (TX.cur != null ? 1 : 0) + TX.done;
   UI.update();
-  if (TX.cur != null || TX.running) return;
+  if (TX.running) return;
   TX.running = true;
-  TX.abort = false;
   let Q;
   try {
     Q = await getQwen();
@@ -4169,15 +4184,18 @@ async function transcribe(ids) {
     TX.done = TX.total = 0;
     UI.done();
     UI.update();
-    if (e.message !== '已取消') UI.notice('無法載入轉錄模型：' + e.message, true);
+    if (e.message !== CANCELLED) UI.notice('無法載入轉錄模型：' + e.message, true);
     return;
   }
   const lang = asrLang();
-  while (TX.queue.length && !TX.abort) {
+  // cancelText empties the queue; blocks asked for after that are simply next
+  while (TX.queue.length) {
     const id = TX.queue.shift(),
-      b = S.blocks.find(x => x.id === id);
-    if (!b) continue;
+      b = S.blocks.find(x => x.id === id),
+      doc = S.docNo;
+    if (!b || !S.src) continue;
     TX.cur = id;
+    const { signal } = (TX.ac = new AbortController());
     UI.update();
     const t0 = ms0(),
       a = b.s,
@@ -4191,9 +4209,10 @@ async function transcribe(ids) {
         loadSec: Q.loadSec
       };
     try {
-      const r = await transcribeRange(Q, a, z, lang, f =>
+      const r = await transcribeRange(Q, S.src, a, z, lang, signal, f =>
         UI.progress((TX.done + f) / TX.total, `轉錄 MC ${TX.done + 1} / ${TX.total}：${fmt(a)}–${fmt(z)}`)
       );
+      if (S.docNo !== doc) throw new Error(CANCELLED); // another show was opened
       docPatch(id, { text: { s: a, e: z, lang: r.lang || lang, auto: lang === 'auto', at: Date.now(), lines: r.lines } });
       L.inferSec = +((ms0() - t0) / 1000).toFixed(1);
       L.chars = r.lines.reduce((s, l) => s + l.t.length, 0);
@@ -4201,7 +4220,12 @@ async function transcribe(ids) {
       L.lang = r.lang;
     } catch (e) {
       L.err = String(e.message).slice(0, 200);
-      if (e.message !== '已取消') UI.notice('轉錄失敗：' + e.message, true);
+      if (e.gpu) {
+        dropQwen();
+        TX.queue = [];
+      }
+      if (e.message !== CANCELLED)
+        UI.notice(`轉錄失敗${e.gpu ? '，已停止（再按一次會重新載入模型並繼續）' : ''}：` + e.message, true);
     }
     PERF.lyr.push(L);
     perfSave();
@@ -4216,30 +4240,37 @@ async function transcribe(ids) {
   UI.update();
 }
 function cancelText() {
-  TX.abort = true;
   TX.queue = [];
+  stopJob(TX.ac);
+  stopJob(TX.lyric);
   UI.update();
 }
 // song: b.lyric from the seconds a–z of the block
 async function lyricSnippet(b, a, z) {
-  const t0 = ms0(),
+  if (TX.running || TX.lyric) return void UI.lyric(TX.lyric ? '正在辨識另一首' : '講話轉錄中，完成後再辨識歌詞');
+  const { signal } = (TX.lyric = new AbortController()),
+    doc = S.docNo,
+    src = S.src,
+    t0 = ms0(),
     L = { at: new Date().toLocaleString(), kind: 'lyric', model: 'qwen3-asr-0.6b', audioSec: +(z - a).toFixed(1) };
   UI.lyric('載入模型中…');
   try {
     const Q = await getQwen();
     L.dev = Q.ep;
     UI.lyric(`辨識 ${fmt(a)} – ${fmt(z)} 中…`);
-    TX.abort = false;
-    const r = await transcribeRange(Q, a, z, asrLang()),
+    const r = await transcribeRange(Q, src, a, z, asrLang(), signal),
       lyric = r.lines.map(l => l.t).join(' ') || '（沒有辨識出文字）';
     L.inferSec = +((ms0() - t0) / 1000).toFixed(1);
     L.chars = lyric.length;
+    if (S.docNo !== doc) return false;
     docPatch(b.id, { lyric });
     return true;
   } catch (e) {
     L.err = String(e.message).slice(0, 200);
-    UI.lyric(e.message === '已取消' ? '' : '辨識失敗：' + e.message);
+    if (e.gpu) dropQwen();
+    if (S.docNo === doc) UI.lyric(e.message === CANCELLED ? '已取消' : '辨識失敗：' + e.message);
   } finally {
+    TX.lyric = null;
     PERF.lyr.push(L);
     perfSave();
     UI.done();
@@ -4689,17 +4720,19 @@ function txtText(a, z) {
 }
 /* ---------- analysis: jump around the file (coarse to fine) instead of reading it start to end ---------- */
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function pMap(arr, fn, k) {
+// fn over arr, k at a time; when sig is aborted no further ones are started
+async function pMap(arr, fn, k, sig) {
   const out = new Array(arr.length);
   let i = 0;
   await Promise.all(
     Array.from({ length: Math.min(k, arr.length) }, async () => {
-      while (i < arr.length) {
+      while (i < arr.length && !sig?.aborted) {
         const j = i++;
         out[j] = await fn(arr[j], j);
       }
     })
   );
+  sig?.throwIfAborted();
   return out;
 }
 function probeFeat(x) {
@@ -4779,8 +4812,10 @@ const idb = (() => {
 async function ensureP() {
   if (S.P) return S.P;
   if (!S.key || !S.mode) return null;
+  const doc = S.docNo;
   try {
     const c = await idb.get(S.key + '|' + S.mode);
+    if (S.docNo !== doc || S.busy) return null; // another show was opened meanwhile
     if (c && c.FM) {
       S.FM = c.FM;
       S.novScale = 1;
@@ -4910,7 +4945,7 @@ function catF(a, b) {
   o.set(b, a.length);
   return o;
 }
-async function runFull(MS, dur, FM, cb) {
+async function runFull({ models: MS, dur, src, sig }, FM, cb) {
   const need2 = !!MS.eat,
     R2 = MS.eat ? MS.eat.sr2 : 32000,
     G = FULL.grid,
@@ -4929,7 +4964,7 @@ async function runFull(MS, dur, FM, cb) {
   for (let t = 0; t < dur; t += FULL.seg) segs.push([t, Math.min(dur, t + FULL.seg)]);
   const rd = k => {
     const tr = ms0(),
-      p = getRange2(segs[k][0], segs[k][1], need2 ? R2 : 0).then(r => {
+      p = getRange2(src, segs[k][0], segs[k][1], need2 ? R2 : 0, sig).then(r => {
         st.read += ms0() - tr;
         return r;
       });
@@ -4953,7 +4988,7 @@ async function runFull(MS, dur, FM, cb) {
   };
   fill(); // an SSD can read several minutes ahead in parallel; a hard disk is best left reading one stream
   for (let si = 0; si < segs.length; si++) {
-    abortSig.throwIfAborted();
+    sig.throwIfAborted();
     const [sa, sb] = segs[si],
       tw = ms0(),
       R = await Q.shift();
@@ -5004,7 +5039,10 @@ async function runFull(MS, dur, FM, cb) {
           FM.fx.tn = null;
         }
         const r = await inf('eat', () =>
-          MS.eat.runW(ws.map(t => eaWin(sp, Math.max(0, Math.round((t - o) * 100 - f0)))))
+          MS.eat.runW(
+            ws.map(t => eaWin(sp, Math.max(0, Math.round((t - o) * 100 - f0)))),
+            sig
+          )
         );
         ws.forEach((t, j) =>
           FM.raw.eat.push({
@@ -5194,16 +5232,18 @@ function rebuild(P, fin, upto) {
 /* ---------- one analysis run ----------
    runAnalysis: settings, models, cache, then analyseFull or analyseQuick (they return the probes), then the final blocks, the
    cache and the log. R is the run: its settings, models, probes so far and the counters for the log. */
+let RUN = null;
+const cancelRun = () => stopJob(RUN?.ac);
 async function runAnalysis() {
-  if (!S.src || S.busy) return;
+  if (!S.src || S.busy || S.opening) return;
   if (S.src.dur < 3) return UI.notice('這個檔案不到 3 秒，太短了，無法分析', true);
   S.busy = true;
-  S.abort = false;
   UI.started();
-  const R = newRun(UI.cfg());
+  const R = (RUN = newRun(UI.cfg()));
   try {
     UI.progress(0, '準備中…');
     await loadModels(R);
+    R.sig.throwIfAborted(); // cancelled while the model was loading: the show on screen stays
     startBlank(R);
     if (await fromCache(R)) return;
     const res = await (R.full ? analyseFull(R) : analyseQuick(R));
@@ -5222,7 +5262,7 @@ async function runAnalysis() {
         : `分析完成：${songs} 首歌、${parts} 個分段（抽樣 ${R.n.probes} 處）`
     );
   } catch (e) {
-    const cancelled = e.message === '已取消';
+    const cancelled = e.message === CANCELLED;
     R.log.status = cancelled ? 'cancelled' : 'failed: ' + e.message;
     if (!cancelled) {
       console.error(e);
@@ -5230,6 +5270,8 @@ async function runAnalysis() {
     }
     UI.notice(cancelled ? '已取消分析' : '分析失敗：' + e.message, !cancelled);
   } finally {
+    stopJob(R.ac); // reads that were started ahead
+    RUN = null;
     logTimes(R);
     PERF.runs.push(R.log);
     perfSave();
@@ -5264,9 +5306,13 @@ function newRun(C) {
   } catch (e) {
     perr('estimate: ' + e.message);
   }
+  const ac = new AbortController();
   return {
     C,
     log,
+    ac,
+    sig: ac.signal,
+    src: S.src,
     full: C.hop === 'full',
     dur: S.src.dur,
     t0: ms0(),
@@ -5325,6 +5371,7 @@ async function fromCache(R) {
     R.log.cache = 'error';
     perr('cache read: ' + e.message);
   }
+  R.sig.throwIfAborted();
   if (!c || !(c.P || c.FM) || Math.abs(c.dur - R.dur) >= 1) return false;
   if (c.FM) S.FM = c.FM;
   const P = c.FM ? fuseP(c.FM) : c.P;
@@ -5391,7 +5438,7 @@ async function analyseFull(R) {
       fx: { flux: new Float32Array(Math.ceil(dur * 100)) }
     });
   S.frontier = 0; // how far the analysis has come; null when done
-  const st = await runFull(R.models, dur, fm, {
+  const st = await runFull(R, fm, {
     prog: (f, t) => UI.progress(f, t, true),
     live: end => {
       S.frontier = end < dur - 0.5 ? end : null;
@@ -5455,7 +5502,7 @@ async function analyseQuick(R) {
   });
   await pr.at(ts);
   mark('segue');
-  R.log.loud = await loudScan(dur, Math.max(2, IO.conc || 4), f =>
+  R.log.loud = await loudScan(R, Math.max(2, IO.conc || 4), f =>
     UI.steps(3, f, '音量掃描：找很小聲的地方（換歌的主要線索）')
   );
   mark('loud');
@@ -5558,7 +5605,7 @@ function prober(R, IO) {
       b0 = st ? st.bytes : 0,
       r0 = st ? st.reads : 0,
       t = ms0();
-    return pMap(ch, x => getRange(x, Math.min(dur, x + len)), c).then(auds => ({
+    return pMap(ch, x => getRange(R.src, x, Math.min(dur, x + len), R.sig), c, R.sig).then(auds => ({
       auds,
       dt: ms0() - t,
       mb: st ? (st.bytes - b0) / 1e6 : 0,
@@ -5598,7 +5645,7 @@ function prober(R, IO) {
         done = 0,
         next = null;
       while (i < ts.length || next) {
-        abortSig.throwIfAborted();
+        R.sig.throwIfAborted();
         let cur = next;
         next = null;
         if (!cur) {
@@ -6066,16 +6113,16 @@ function dipCands(G, refine = true, env = S.env) {
   return out;
 }
 // quick mode: a 0.3-s snippet every LOUD.step s, then a 6-s look at each dip, so the decision below works without reading the whole file
-async function loudScan(dur, conc, tick) {
+async function loudScan({ dur, src, sig }, conc, tick) {
   const ts = [];
   for (let t = 0; t + LOUD.len <= dur; t += LOUD.step) {
     const d = Math.round(t * 10);
     if (isNaN(S.env[d]) || isNaN(S.env[d + 2])) ts.push(t);
   }
   for (let i = 0; i < ts.length; i += 96) {
-    abortSig.throwIfAborted();
+    sig.throwIfAborted();
     const ch = ts.slice(i, i + 96),
-      xs = await pMap(ch, t => getRange(t, t + LOUD.len), conc);
+      xs = await pMap(ch, t => getRange(src, t, t + LOUD.len, sig), conc, sig);
     xs.forEach((x, k) => envFill(ch[k], x));
     tick((0.8 * (i + ch.length)) / ts.length);
   }
@@ -6090,9 +6137,9 @@ async function loudScan(dur, conc, tick) {
       return miss > 5;
     });
   for (let i = 0; i < look.length; i += 16) {
-    abortSig.throwIfAborted();
+    sig.throwIfAborted();
     const ch = look.slice(i, i + 16),
-      xs = await pMap(ch, t => getRange(Math.max(0, t - LOUD.look), Math.min(dur, t + LOUD.look)), conc);
+      xs = await pMap(ch, t => getRange(src, Math.max(0, t - LOUD.look), Math.min(dur, t + LOUD.look), sig), conc, sig);
     xs.forEach((x, k) => envFill(Math.max(0, ch[k] - LOUD.look), x));
     tick(0.8 + (0.2 * (i + ch.length)) / look.length);
   }
@@ -6521,13 +6568,49 @@ function project() {
     saved: new Date().toISOString()
   };
 }
+/* a project as read from a file or the browser, checked before anything on screen changes. Small flaws are repaired: refusing a
+   saved show would end in it being analysed again and overwritten. Only one that cannot be a show at all throws. */
+function readProject(p) {
+  const num = v => typeof v === 'number' && isFinite(v);
+  if (!Array.isArray(p?.blocks)) throw new Error('不是演出分段器的專案檔');
+  if (p.blocks.some(b => !b || !Object.hasOwn(TYPES, b.type) || !num(b.s) || !num(b.e))) throw new Error('段落資料不完整');
+  const B = p.blocks
+    .map(b => {
+      const o = { ...b, name: String(b.name ?? ''), conf: num(b.conf) ? b.conf : 1 };
+      if (o.text)
+        o.text = {
+          ...o.text,
+          s: num(o.text.s) ? o.text.s : b.s,
+          e: num(o.text.e) ? o.text.e : b.e,
+          lines: (Array.isArray(o.text.lines) ? o.text.lines : []).filter(l => num(l?.s) && num(l.e) && typeof l.t === 'string')
+        };
+      return o;
+    })
+    .sort((a, b) => a.s - b.s);
+  B.forEach((x, i) => i + 1 < B.length && (x.e = Math.min(x.e, B[i + 1].s)));
+  const blocks = B.filter(b => b.e > b.s),
+    c = p.cur;
+  if (!blocks.length) throw new Error('裡面沒有段落');
+  return {
+    ...p,
+    blocks,
+    dur: num(p.dur) && p.dur > 0 ? p.dur : blocks.at(-1).e,
+    fps: num(p.fps) && p.fps > 0 ? p.fps : 0,
+    parts: (Array.isArray(p.parts) ? p.parts : []).filter(num),
+    pn: Object.fromEntries(Object.entries(p.pn || {}).filter(([, v]) => typeof v === 'string')),
+    cur: num(c?.n) && Array.isArray(c.db) && QF.every(f => !c[f] || Array.isArray(c[f])) ? c : null
+  };
+}
+// p: from readProject
 function applyProject(p) {
+  cancelText();
   S.dur = p.dur;
   S.fps = p.fps || S.fps;
   setFps(S.fps);
   S.mode = p.mode || '';
   docLoad(p);
-  S.projFile = p.file;
+  S.P = S.FM = null; // of the show before; ensureP finds this one's
+  S.projFile = null;
   if (p.cur) {
     const c = { n: p.cur.n, db: Float32Array.from(p.cur.db) };
     if (p.cur.env)
@@ -6540,7 +6623,7 @@ function applyProject(p) {
   } else S.cur = null;
   S.frontier = null;
   showMode();
-  if (!S.view.span || S.view.span > S.dur) S.view = { t0: 0, span: Math.min(S.dur, 900) };
+  if (!S.view.span || S.view.t0 + S.view.span > S.dur + 1) S.view = { t0: 0, span: Math.min(S.dur, 900) };
 }
 function save() {
   if (!S.key || !S.blocks.length || S.busy) return;
@@ -6757,13 +6840,14 @@ async function fillEnv(t0, t1) {
   envBusy = true;
   try {
     const s0 = a / 10,
-      x = await getRange(s0, Math.min(S.dur, (b + 1) / 10 + 0.2));
-    for (let k = 0; k * 1600 < x.length && a + k < S.env.length; k++) {
+      env = S.env, // stays this show's when another one is opened meanwhile
+      x = await getRange(S.src, s0, Math.min(S.dur, (b + 1) / 10 + 0.2));
+    for (let k = 0; k * 1600 < x.length && a + k < env.length; k++) {
       let e = 0;
       const o = k * 1600,
         m = Math.min(1600, x.length - o);
       for (let i = 0; i < m; i++) e += x[o + i] * x[o + i];
-      S.env[a + k] = 10 * Math.log10(e / Math.max(1, m) + 1e-12);
+      env[a + k] = 10 * Math.log10(e / Math.max(1, m) + 1e-12);
     }
   } catch (e) {
     console.warn(e);
@@ -7836,25 +7920,31 @@ function modelCard() {
       $('#asrBar').style.width = ((100 * b) / QW.total).toFixed(1) + '%';
       $('#asrProgT').textContent = `${n}　${Math.round(b / 1e6)} / ${Math.round(QW.total / 1e6)} MB`;
     };
+    const ac = new AbortController(),
+      sig = ac.signal;
     const run = async f => {
       lock(true);
-      TX.abort = false;
       try {
         await f();
-        dlg.close();
         res();
+        dlg.close();
       } catch (e) {
         $('#asrErr').textContent = e.message;
         lock(false);
       }
     };
-    $('#asrDl').onclick = () => run(() => qwDownload(prog));
-    $('#asrDirIn').onchange = $('#asrFilesIn').onchange = e => run(() => qwFromFolder([...e.target.files], prog));
-    $('#asrClose').onclick = () => {
-      TX.abort = true;
-      dlg.close();
+    $('#asrDl').onclick = () => run(() => qwDownload(prog, sig));
+    $('#asrDirIn').onchange = $('#asrFilesIn').onchange = e => {
+      const files = [...e.target.files];
+      e.target.value = ''; // so the same choice can be made again
+      if (files.length) run(() => qwFromFolder(files, prog, sig));
     };
-    dlg.onclose = () => rej(new Error('已取消'));
+    $('#asrClose').onclick = () => dlg.close();
+    // closed by the button, Esc or when done: a download that is still running stops
+    dlg.onclose = () => {
+      stopJob(ac);
+      rej(new Error(CANCELLED));
+    };
     dlg.showModal();
   });
 }
@@ -7900,7 +7990,7 @@ function lyricStatus(m) {
 // which part of the song: the middle 30 s, 30 s from the play head, or all of it
 async function recogniseLyric(i, how) {
   const b = S.blocks[i];
-  if (!b || !S.src) return toast('請先開啟這支影片');
+  if (!b || !S.src || S.opening) return toast('請先開啟這支影片');
   if (S.busy) return toast('分析完成後才能辨識');
   const a = how === 'all' ? b.s : how === 'here' ? clamp(vid.currentTime, b.s, b.e) : Math.max(b.s, (b.s + b.e) / 2 - 15),
     z = how === 'all' ? b.e : Math.min(b.e, a + 30);
@@ -8362,9 +8452,11 @@ $('#fragCopy').addEventListener('click', async () => {
 });
 // a file already analysed in full is reopened from that result (instant and the most accurate); otherwise the chosen mode runs
 async function startAuto() {
+  const doc = S.docNo;
   try {
     if ($('#cMode').value !== 'full' && S.key) {
       const c = await idb.get(S.key + '|F:eat');
+      if (S.docNo !== doc) return; // another file was opened meanwhile
       if (c && c.FM) {
         $('#cMode').value = 'full';
         applyMode();
@@ -8377,53 +8469,89 @@ async function startAuto() {
   renderEnv();
   return runAnalysis();
 }
+const showWork = on => {
+  $('#empty').hidden = on;
+  $('#work').hidden = !on;
+  document.body.classList.toggle('app', on);
+  $('#cfgBtns').hidden = !on;
+};
+/* Opening reads the file into locals; the show on screen, its key and its audio change together at the end, or not at all.
+   openNo tells a slow file that another one was opened, or that opening was cancelled. */
+let openNo = 0;
+function openEnd() {
+  S.opening = false;
+  hideProg();
+  if (!S.file && !S.blocks.length) showWork(false);
+}
+function cancelOpen() {
+  openNo++;
+  openEnd();
+}
 async function openFile(f) {
   if (S.busy) return toast('分析進行中，請先取消');
-  S.fragTold = 0;
-  S.file = f;
-  S.key = f.name + '|' + f.size;
-  $('#fname').textContent = f.name;
-  $('#empty').hidden = true;
-  $('#work').hidden = false;
-  document.body.classList.add('app');
-  $('#cfgBtns').hidden = false;
-  if (vid.src) URL.revokeObjectURL(vid.src);
-  vid.src = URL.createObjectURL(f);
-  setProg(0, '讀取檔案結構…');
-  let src;
+  if (/\.json$/i.test(f.name)) return openProject(f);
+  const no = ++openNo;
+  S.opening = true;
+  showWork(true);
+  setProg(0, `讀取 ${f.name}…`);
+  let src,
+    envi = null;
   try {
     src = await openMP4(f);
+    if (no !== openNo) return;
     if (!src) {
       setProg(0.02, '解碼音訊中（非 MP4 格式會比較慢）…');
       src = await openDecoded(f);
+      if (no !== openNo) return;
     }
   } catch (e) {
-    hideProg();
-    toast(e.message, true);
-    return;
+    if (no !== openNo) return;
+    openEnd();
+    return toast(e.message, true);
   }
-  S.envi = null;
   try {
     setProg(0.5, '檢測環境（GPU、硬碟、音訊解碼）…');
-    S.envi = await envCheck(src, f);
-    PERF.env.lastFile = S.envi;
-    perfSave();
+    envi = await envCheck(src, f);
   } catch (e) {
     perr('env check: ' + e.message);
   }
-  hideProg();
+  if (no !== openNo) return;
+  showFile(f, src, envi);
+}
+// two recordings of the same show: the video and its extracted audio differ in size but not in length
+const sameLength = (a, b) => Math.abs(a - b) < 2;
+function showFile(f, src, envi) {
+  cancelText();
+  // a project was loaded first and this is its video
+  const mine = S.projWait && S.blocks.length && (S.projFile?.size === f.size || sameLength(S.dur, src.dur)),
+    n = Math.ceil(src.dur * 10);
+  S.fragTold = 0;
+  S.file = f;
+  S.key = f.name + '|' + f.size;
   S.src = src;
+  S.envi = envi;
+  if (envi) {
+    PERF.env.lastFile = envi;
+    perfSave();
+  }
+  if (vid.src) URL.revokeObjectURL(vid.src);
+  vid.src = URL.createObjectURL(f);
+  $('#fname').textContent = f.name;
   S.dur = src.dur;
-  S.env = new Float32Array(Math.ceil(src.dur * 10)).fill(NaN);
+  if (!mine || S.env?.length !== n) S.env = new Float32Array(n).fill(NaN);
   if (src.fps) S.fps = snapFps(src.fps);
   S.vw = src.w || 1920;
   S.vh = src.h || 1080;
   setFps(S.fps);
   S.view = { t0: 0, span: Math.min(S.dur, 900) };
-  const same = S.projFile && S.projFile.size === f.size && S.blocks.length;
-  if (same) {
-    S.projFile = null;
+  S.projFile = null;
+  S.projWait = false;
+  $('#resume').hidden = true;
+  openEnd();
+  loadGT();
+  if (mine) {
     save();
+    renderEnv();
     renderAll();
     toast('已對應到載入的專案檔');
     return;
@@ -8435,47 +8563,72 @@ async function openFile(f) {
   S.mode = '';
   showMode();
   renderAll();
-  const sv = loadSaved(S.key);
-  if (sv && sv.blocks && sv.blocks.length) {
-    $('#resumeTxt').textContent = `找到這支影片上次的分析結果（${new Date(sv.saved).toLocaleString()}）。`;
-    $('#resume').hidden = false;
-    $('#bResume').onclick = () => {
-      $('#resume').hidden = true;
-      applyProject(sv);
-      renderAll();
-    };
-    $('#bFresh').onclick = () => startAuto();
-    renderEnv();
-  } else startAuto();
+  const raw = loadSaved(S.key);
+  if (!raw?.blocks?.length) return startAuto();
+  let sv = null,
+    why = '';
+  try {
+    sv = readProject(raw);
+  } catch (e) {
+    why = e.message;
+  }
+  $('#resumeTxt').textContent = sv
+    ? `找到這支影片上次的分析結果（${new Date(sv.saved).toLocaleString()}）。`
+    : `找到這支影片上次的分析結果，但讀不出來（${why}）。重新分析會取代它。`;
+  $('#bResume').hidden = !sv;
+  $('#resume').hidden = false;
+  $('#bResume').onclick = () => {
+    $('#resume').hidden = true;
+    applyProject(sv);
+    renderAll();
+  };
+  $('#bFresh').onclick = () => startAuto();
+  renderEnv();
+}
+function closeVideo() {
+  if (vid.src) URL.revokeObjectURL(vid.src);
+  vid.removeAttribute('src');
+  vid.load();
+  S.file = S.src = S.envi = S.env = null;
+  S.key = '';
+  $('#resume').hidden = true;
+  renderEnv();
+  loadGT();
 }
 $('#pick').addEventListener('change', e => {
   const f = e.target.files[0];
   if (f) openFile(f);
   e.target.value = '';
 });
-$('#pickProj').addEventListener('change', async e => {
+async function openProject(f) {
+  if (S.busy) return toast('分析進行中，請先取消');
+  if (S.opening) return toast('正在開啟影片，請稍候再載入專案檔');
+  try {
+    const p = readProject(JSON.parse(await f.text()));
+    if (S.busy || S.opening) return toast('正在處理影片，請稍候再載入專案檔');
+    const fits = !!S.src && ((!!p.file && p.file.size === S.file.size) || sameLength(p.dur, S.src.dur)),
+      closed = !!S.src && !fits;
+    if (closed) closeVideo(); // another show's: it must not be saved under this video
+    applyProject(p);
+    showWork(true);
+    if (fits) {
+      $('#resume').hidden = true;
+      save();
+    } else {
+      S.projFile = p.file || null;
+      S.projWait = true; // until its video is opened
+      $('#fname').textContent = (p.file?.name || '專案') + '（尚未開啟影片，開啟同一支影片即可預覽與辨識歌詞）';
+    }
+    renderAll();
+    toast(closed ? '已載入專案檔。它和剛才的影片不是同一場，影片已關閉' : '已載入專案檔', closed);
+  } catch (err) {
+    toast('無法載入專案檔：' + err.message, true);
+  }
+}
+$('#pickProj').addEventListener('change', e => {
   const f = e.target.files[0];
   e.target.value = '';
-  if (!f) return;
-  try {
-    const p = JSON.parse(await f.text());
-    if (!p.blocks) throw new Error('不是演出分段器的專案檔');
-    applyProject(p);
-    if (S.file && p.file && p.file.size === S.file.size) {
-      S.projFile = null;
-      save();
-    }
-    $('#empty').hidden = true;
-    $('#work').hidden = false;
-    document.body.classList.add('app');
-    $('#cfgBtns').hidden = false;
-    if (!S.file)
-      $('#fname').textContent = (p.file?.name || '專案') + '（尚未開啟影片，開啟同一支影片即可預覽與辨識歌詞）';
-    renderAll();
-    toast('已載入專案檔');
-  } catch (err) {
-    toast('無法載入：' + err.message, true);
-  }
+  if (f) openProject(f);
 });
 const drop = $('#drop');
 ['dragenter', 'dragover'].forEach(t =>
@@ -8607,8 +8760,11 @@ $$('.tabs button').forEach(
       $$('[data-pane]').forEach(p => (p.hidden = p.dataset.pane !== b.dataset.tab));
     })
 );
+// whatever the progress bar is about
 $('#bCancel').onclick = () => {
-  S.abort = true;
+  if (S.busy) cancelRun();
+  else if (S.opening) cancelOpen();
+  else cancelText();
 };
 $('#bReseg').onclick = () => {
   if (S.busy) return toast('分析完成後才能重切');
@@ -8627,7 +8783,8 @@ $('#bParts').onclick = () => {
   toast('已重排分段點');
 };
 $('#bRerun').onclick = () => {
-  if (!S.src) return toast('請先開啟影片');
+  if (!S.src || S.opening) return toast('請先開啟影片');
+  if (TX.running || TX.lyric) return toast('正在轉錄，請先取消或等它完成');
   runAnalysis();
 };
 /* keyboard: typing fields, the console and keyboard-focused controls keep their own keys; single-letter shortcuts can be switched off (speech input) */
@@ -8875,7 +9032,9 @@ $('#prmRows').addEventListener('change', prmChange);
 $('#prmRowsAdv').addEventListener('change', prmChange);
 async function retune(msg) {
   if (S.busy) return toast('分析完成後才能調參');
+  const doc = S.docNo;
   let P = await ensureP();
+  if (S.docNo !== doc || S.busy) return;
   if (P && S.FM) P = S.P = fuseP(S.FM);
   if (!P) return toast('沒有儲存的分析結果，請先分析一次');
   docEdit(() => {
@@ -8925,7 +9084,9 @@ $('#tuAuto').onclick = async () => {
   if (S.busy) return toast('分析完成後才能調參');
   loadGT();
   if (!S.gt || !S.gt.length) return toast('請先貼上正解');
-  const P = await ensureP();
+  const doc = S.docNo,
+    P = await ensureP();
+  if (S.docNo !== doc || S.busy) return;
   if (!P) return toast('沒有儲存的分析結果，請先分析一次');
   useCurves(P);
   const C = cfg(),
