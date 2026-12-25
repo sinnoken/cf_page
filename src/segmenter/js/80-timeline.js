@@ -125,7 +125,8 @@ function draw() {
 }
 function paint() {
   if (!W) return;
-  const g = cv.getContext('2d');
+  const g = cv.getContext('2d'),
+    { sel, edge } = S;
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, W, H);
   const C = colors();
@@ -219,8 +220,8 @@ function paint() {
       g.fill();
     }
   });
-  if (S.sel >= 0 && S.blocks[S.sel] && !(S.edge > 0)) {
-    const b = S.blocks[S.sel];
+  if (sel >= 0 && !(edge > 0)) {
+    const b = S.blocks[sel];
     g.strokeStyle = C.ink;
     g.lineWidth = 2.5;
     g.strokeRect(tx(b.s) + 1.25, by + 1.25, tx(b.e) - tx(b.s) - 2.5, bh - 2.5);
@@ -345,7 +346,7 @@ function paint() {
   for (let i = 1; i < S.blocks.length; i++) {
     const x = tx(S.blocks[i].s);
     if (x < -10 || x > W + 10) continue;
-    const on = i === S.edge,
+    const on = i === edge,
       hv = i === S.hoverEdge || (drag && drag.h.k === 'edge' && drag.h.i === i);
     if (on || hv) {
       g.fillStyle = C.warn;
@@ -471,7 +472,7 @@ let drag = null;
 const touches = new Map();
 let pinch = null;
 cv.addEventListener('pointerdown', e => {
-  if (!S.dur) return;
+  if (!S.dur || (e.pointerType === 'mouse' && e.button)) return; // the main button only
   touches.set(e.pointerId, e.clientX);
   if (touches.size === 2) {
     dropDrag();
@@ -519,6 +520,7 @@ cv.addEventListener('pointermove', e => {
     else setView(pinch.t - (mx / W) * sp, sp);
     return;
   }
+  if (drag && !e.buttons) dropDrag(); // let go where the page could not see it (a menu opened)
   if (!drag) {
     const h = S.dur ? hit(px, py) : { k: '' };
     cv.style.cursor = h.k === 'edge' || h.k === 'part' ? 'ew-resize' : h.k === 'block' ? 'pointer' : 'default';

@@ -132,6 +132,13 @@ await check('a second finger or a cancelled touch puts a dragged junction back',
     assert.ok(r[0] > 100.5); assert.deepEqual(r.slice(1), [100, 100, 0]);
   }
 });
+await check('a right click does not grab a junction, and a release the page never sees ends a drag', async () => {
+  for (const [down, want] of [[2, false], [0, true]]) {
+    await load(); const { x, y } = await onEdge(100);
+    const r = await p.evaluate(`(() => { const f = (t, x, o) => document.querySelector('#tl').dispatchEvent(new PointerEvent(t, { pointerId: 1, clientX: x, clientY: ${y}, bubbles: true, pointerType: 'mouse', isPrimary: true, ...o })); f('pointerdown', ${x}, { button: ${down}, buttons: ${down ? 2 : 1} }); f('pointermove', ${x} + 30, { button: -1, buttons: ${down ? 2 : 1} }); const o = [__S.blocks[0].e]; f('pointermove', ${x} + 60, { button: -1, buttons: 0 }); o.push(__S.blocks[0].e, __S.undo.length); return o; })()`);
+    assert.equal(r[0] > 100.5, want); assert.deepEqual(r.slice(1), [100, 0]);
+  }
+});
 /* ----- frame rates ----- */
 await check('a project without its video exports at its own frame rate', async () => {
   await fresh(); await setv('#xFmt', 'edl'); await load(); await ev(() => { document.querySelector('#xDf').checked = true; }); await setv('#xDf', 'on');

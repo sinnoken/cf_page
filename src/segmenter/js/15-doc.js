@@ -17,17 +17,6 @@ function docChanged() {
 const docId = () => S.nid++;
 const FIX0 = () => ({ edges: [], noEdges: [], types: [] });
 const pk = t => (Math.round(t * 10) / 10).toFixed(1); // a part's name is kept under its start time
-function docSelect(i) {
-  S.sel = i;
-  S.selId = i >= 0 && S.blocks[i] ? S.blocks[i].id : null;
-}
-// after blocks changed under the selection
-function docSyncSel() {
-  if (S.selId != null) {
-    S.sel = S.blocks.findIndex(b => b.id === S.selId);
-    if (S.sel < 0) S.selId = null;
-  } else if (S.sel >= S.blocks.length) S.sel = -1;
-}
 /* ----- whole documents ----- */
 function docReset({ names = false, fix = null } = {}) {
   S.blocks = [];
@@ -42,7 +31,7 @@ function docReset({ names = false, fix = null } = {}) {
   S.partsManual = false;
   S.undo = [];
   S.redo = [];
-  docSelect(-1);
+  S.sel = S.edge = -1;
 }
 function docLoad(p) {
   docReset({ names: true });
@@ -70,9 +59,9 @@ function docGenerated(gen, { refix = false, parts } = {}) {
    snapshot this returns; part points set by hand stay */
 function docBegin() {
   const before = S.blocks.length ? docSnap() : null,
-    { blocks, parts, partsManual } = S;
+    { blocks, parts, partsManual, selId, edgeId } = S;
   docReset({ fix: FIX0() });
-  S.base = blocks;
+  Object.assign(S, { base: blocks, selId, edgeId }); // the blocks that come back keep their ids
   S.era++;
   if (partsManual) {
     S.parts = parts;
@@ -101,8 +90,10 @@ function docStopped(before) {
   S.redo = edited ? [half] : [];
 }
 /* ----- undo ----- */
+// with the selection: undo goes back to where the edit was made
 function docSnap() {
-  return JSON.stringify({ b: S.blocks, p: S.parts, f: S.fix || null, m: !!S.partsManual, n: S.pn || {} });
+  const { blocks: b, parts: p, selId, edgeId } = S;
+  return JSON.stringify({ b, p, f: S.fix || null, m: !!S.partsManual, n: S.pn || {}, selId, edgeId });
 }
 function docStep(snap) {
   S.undo.push(snap);
@@ -127,6 +118,8 @@ function docRestore(js) {
   S.fix = o.f || null;
   S.partsManual = o.m;
   S.pn = o.n || {};
+  S.selId = o.selId;
+  S.edgeId = o.edgeId;
   docChanged();
 }
 function undo() {
@@ -313,7 +306,7 @@ function opSplit(i, t) {
     nb = { id: docId(), type: b.type, s: Math.round(t * 10) / 10, e: b.e, name: '', conf: 1 };
   S.blocks.splice(i + 1, 0, nb);
   b.e = nb.s;
-  docSelect(i + 1);
+  S.sel = i + 1;
   rec('edge', { t: nb.s });
 }
 function opMerge(i) {
@@ -325,7 +318,7 @@ function opMerge(i) {
   if (b.type === 'song') a.type = 'song';
   if (b.lyric && !a.lyric) a.lyric = b.lyric; // without its lyricAt: undoing the merge takes it away again
   S.blocks.splice(i + 1, 1);
-  docSelect(i);
+  S.sel = i;
 }
 // a part's name goes along when its start moves
 function movePartName(old, t) {

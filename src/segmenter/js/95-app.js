@@ -350,6 +350,7 @@ CON.addEventListener('keydown', e => {
     e.currentTarget.setPointerCapture(e.pointerId);
   });
   $('#console .fhead').addEventListener('pointermove', e => {
+    if (!e.buttons) d = null; // let go outside
     if (!d) return;
     CON.style.left = clamp(e.clientX - d.dx, 0, innerWidth - 120) + 'px';
     CON.style.top = clamp(e.clientY - d.dy, 0, innerHeight - 40) + 'px';

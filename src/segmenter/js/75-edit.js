@@ -57,7 +57,7 @@ function seek(t) {
   }
 }
 function select(i, go) {
-  docSelect(i);
+  S.sel = i;
   if (i >= 0) {
     const b = S.blocks[i];
     if (go) seek(b.s);

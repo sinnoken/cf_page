@@ -24,8 +24,7 @@ function confirmEdge() {
 function gotoEdge(i, play = true) {
   if (S.blocks.length < 2) return;
   i = clamp(i, 1, S.blocks.length - 1);
-  S.edge = i;
-  docSelect(i);
+  S.edge = S.sel = i;
   setView(S.blocks[i].s - 20, 40);
   renderAll();
   if (play) hearEdge(i);
@@ -168,7 +167,6 @@ document.addEventListener('pointermove', e => e.buttons || letGo(), true);
 window.addEventListener('blur', letGo);
 function renderAll() {
   renderAll.pending = false;
-  docSyncSel();
   draw();
   renderList();
   renderSel();
@@ -205,7 +203,8 @@ function renderList() {
     renderList.pending = true;
     return;
   }
-  const rows = [];
+  const rows = [],
+    at = S.sel;
   let pi = 0,
     k = 0;
   const ps = S.parts;
@@ -235,7 +234,7 @@ function renderList() {
         }[ts] || '',
       ph = b.type === 'song' ? '歌名' : firstLine(b) || '例如：MC、安可';
     rows.push(
-      `<tr class="b${i === S.sel ? ' sel' : ''}" data-i="${i}" data-id="${b.id}"><td><span class="dot" style="background:${bColor(CC, i)}"></span>${b.type === 'song' ? `第 ${k} 首` : TYPES[b.type]}${warn}${tmark}</td><td><input class="nm" data-i="${i}" data-id="${b.id}" value="${esc(b.name || '')}" placeholder="${esc(ph)}" aria-label="名稱"></td><td class="n">${fmt(b.s)}</td><td class="n">${fmt(b.e - b.s)}</td></tr>`
+      `<tr class="b${i === at ? ' sel' : ''}" data-i="${i}" data-id="${b.id}"><td><span class="dot" style="background:${bColor(CC, i)}"></span>${b.type === 'song' ? `第 ${k} 首` : TYPES[b.type]}${warn}${tmark}</td><td><input class="nm" data-i="${i}" data-id="${b.id}" value="${esc(b.name || '')}" placeholder="${esc(ph)}" aria-label="名稱"></td><td class="n">${fmt(b.s)}</td><td class="n">${fmt(b.e - b.s)}</td></tr>`
     );
     while (pi < ps.length && ps[pi] < b.e - 0.05) {
       rows.push(
@@ -253,8 +252,8 @@ function renderList() {
     ? `${S.busy ? '（分析中）' : ''}${n} 首歌　${t} 段講話　分成 ${ps.length + 1} 段　全長 ${fmt(S.dur)}`
     : '';
   const sel = $('#rows tr.sel');
-  if (sel && S.sel !== renderList.last) showRow(sel);
-  renderList.last = S.sel;
+  if (sel && at !== renderList.last) showRow(sel);
+  renderList.last = at;
   markNow(true);
 }
 $('#rows').addEventListener('change', e => {

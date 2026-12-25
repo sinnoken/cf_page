@@ -26,7 +26,7 @@ test('the core calls nothing defined in the UI files; it reports through UI', ()
 });
 test('only 15-doc changes the segments', () => {
   const others = order.filter(f => f !== '15-doc' && f !== '97-selftest');
-  assert.deepEqual(find(others, /\bS\.(?:blocks|text|base|parts|pn|fix|partsManual|undo|redo|nid|sel|selId|docNo)\s*(?:=(?!=)|\+\+|\+=)/g), []);
+  assert.deepEqual(find(others, /\bS\.(?:blocks|text|base|parts|pn|fix|partsManual|undo|redo|nid|docNo)\s*(?:=(?!=)|\+\+|\+=)/g), []);
   assert.deepEqual(find(others, /\bS\.(?:blocks|text\.lines|text\.ranges|parts|undo|redo)\.(?:push|pop|splice|shift|unshift|sort|reverse)\(|\bS\.(?:parts|pn|blocks)\[[^\]]+\](?:\.\w+)?\s*=(?!=)/g), []);
   // b, a … is how blocks are named in the panels and the text code
   assert.deepEqual(find([...ui.filter(f => f !== '97-selftest'), '52-transcribe', '56-run'], /\bb\.(?:s|e|type|name|conf|rev|text|lyric)\s*=(?!=)/g), []);
@@ -131,9 +131,33 @@ test('edits made while the analysis runs survive newer blocks', () => {
   assert.deepEqual(plain(X.S.blocks).map(b => b.name), ['改過類型', '', '切開的後半']);
   assert.equal(X.S.fix, null);
 });
+const live = (...b) => X.docGenerated(b.map(([type, s, e]) => ({ id: X.S.nid++, type, s, e, name: '', conf: 0.5 })), { refix: true, parts: () => [] });
+test('the junction being checked and the selected block stay the same ones when an analysis in progress adds blocks before them', () => {
+  X.S.dur = 300;
+  X.docReset({ names: true, fix: X.FIX0() });
+  X.S.busy = true;
+  live(['song', 0, 100], ['talk', 100, 160], ['song', 160, 300]);
+  X.S.edge = X.S.sel = 2;
+  live(['song', 0, 40], ['song', 40, 100], ['talk', 100, 160], ['song', 160, 300]);
+  assert.deepEqual([X.S.edge, X.S.blocks[X.S.edge].s, X.S.sel], [3, 160, 3]);
+  X.S.busy = false;
+  X.docDone(null);
+});
+test('undo and redo go back to the block and junction where the edit was made', () => {
+  start();
+  X.S.edge = X.S.sel = 1;
+  X.docEdit(() => X.opMerge(0));
+  X.S.edge = X.S.sel = 1; // on to the next junction
+  assert.equal(X.S.blocks[1].s, 160);
+  X.undo();
+  assert.deepEqual([X.S.edge, X.S.sel, X.S.blocks[1].s], [1, 1, 100]);
+  X.redo();
+  assert.deepEqual([X.S.edge, X.S.blocks[1].s], [1, 160]);
+});
 test('opening another file forgets the last one, undo steps included', () => {
   start();
   X.docEdit(() => X.opName(0, 'x'));
+  X.S.edge = X.S.sel = 2;
   X.docReset({ names: true });
-  assert.deepEqual([X.S.blocks.length, X.S.undo.length, X.S.redo.length, X.S.sel], [0, 0, 0, -1]);
+  assert.deepEqual([X.S.blocks.length, X.S.undo.length, X.S.redo.length, X.S.sel, X.S.edge], [0, 0, 0, -1, -1]);
 });

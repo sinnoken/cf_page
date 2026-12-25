@@ -1582,7 +1582,6 @@ const SR = 16000,
               one classified sample: s its start, t its middle
    S.blocks and what belongs to them change only in 15-doc. */
 const S = {
-  edge: -1,
   hoverEdge: -1,
   file: null,
   src: null,
@@ -1598,7 +1597,22 @@ const S = {
   text: { ranges: [], lines: [] },
   base: [], // during an analysis: the blocks from before it, for names and lyrics
   parts: [],
-  sel: -1,
+  /* the selected block and the junction being checked (the cut before a block; -1: none). Kept by id, because an analysis in
+     progress, a merge or an undo renumbers the blocks */
+  selId: null,
+  edgeId: null,
+  get sel() {
+    return this.blocks.findIndex(b => b.id === this.selId);
+  },
+  set sel(i) {
+    this.selId = this.blocks[i]?.id ?? null;
+  },
+  get edge() {
+    return Math.max(0, this.blocks.findIndex(b => b.id === this.edgeId)) || -1;
+  },
+  set edge(i) {
+    this.edgeId = (i > 0 && this.blocks[i]?.id) || null;
+  },
   view: { t0: 0, span: 600 },
   undo: [],
   redo: [],
@@ -1765,17 +1779,6 @@ function docChanged() {
 const docId = () => S.nid++;
 const FIX0 = () => ({ edges: [], noEdges: [], types: [] });
 const pk = t => (Math.round(t * 10) / 10).toFixed(1); // a part's name is kept under its start time
-function docSelect(i) {
-  S.sel = i;
-  S.selId = i >= 0 && S.blocks[i] ? S.blocks[i].id : null;
-}
-// after blocks changed under the selection
-function docSyncSel() {
-  if (S.selId != null) {
-    S.sel = S.blocks.findIndex(b => b.id === S.selId);
-    if (S.sel < 0) S.selId = null;
-  } else if (S.sel >= S.blocks.length) S.sel = -1;
-}
 /* ----- whole documents ----- */
 function docReset({ names = false, fix = null } = {}) {
   S.blocks = [];
@@ -1790,7 +1793,7 @@ function docReset({ names = false, fix = null } = {}) {
   S.partsManual = false;
   S.undo = [];
   S.redo = [];
-  docSelect(-1);
+  S.sel = S.edge = -1;
 }
 function docLoad(p) {
   docReset({ names: true });
@@ -1818,9 +1821,9 @@ function docGenerated(gen, { refix = false, parts } = {}) {
    snapshot this returns; part points set by hand stay */
 function docBegin() {
   const before = S.blocks.length ? docSnap() : null,
-    { blocks, parts, partsManual } = S;
+    { blocks, parts, partsManual, selId, edgeId } = S;
   docReset({ fix: FIX0() });
-  S.base = blocks;
+  Object.assign(S, { base: blocks, selId, edgeId }); // the blocks that come back keep their ids
   S.era++;
   if (partsManual) {
     S.parts = parts;
@@ -1849,8 +1852,10 @@ function docStopped(before) {
   S.redo = edited ? [half] : [];
 }
 /* ----- undo ----- */
+// with the selection: undo goes back to where the edit was made
 function docSnap() {
-  return JSON.stringify({ b: S.blocks, p: S.parts, f: S.fix || null, m: !!S.partsManual, n: S.pn || {} });
+  const { blocks: b, parts: p, selId, edgeId } = S;
+  return JSON.stringify({ b, p, f: S.fix || null, m: !!S.partsManual, n: S.pn || {}, selId, edgeId });
 }
 function docStep(snap) {
   S.undo.push(snap);
@@ -1875,6 +1880,8 @@ function docRestore(js) {
   S.fix = o.f || null;
   S.partsManual = o.m;
   S.pn = o.n || {};
+  S.selId = o.selId;
+  S.edgeId = o.edgeId;
   docChanged();
 }
 function undo() {
@@ -2061,7 +2068,7 @@ function opSplit(i, t) {
     nb = { id: docId(), type: b.type, s: Math.round(t * 10) / 10, e: b.e, name: '', conf: 1 };
   S.blocks.splice(i + 1, 0, nb);
   b.e = nb.s;
-  docSelect(i + 1);
+  S.sel = i + 1;
   rec('edge', { t: nb.s });
 }
 function opMerge(i) {
@@ -2073,7 +2080,7 @@ function opMerge(i) {
   if (b.type === 'song') a.type = 'song';
   if (b.lyric && !a.lyric) a.lyric = b.lyric; // without its lyricAt: undoing the merge takes it away again
   S.blocks.splice(i + 1, 1);
-  docSelect(i);
+  S.sel = i;
 }
 // a part's name goes along when its start moves
 function movePartName(old, t) {
@@ -6962,7 +6969,7 @@ function seek(t) {
   }
 }
 function select(i, go) {
-  docSelect(i);
+  S.sel = i;
   if (i >= 0) {
     const b = S.blocks[i];
     if (go) seek(b.s);
@@ -7112,7 +7119,8 @@ function draw() {
 }
 function paint() {
   if (!W) return;
-  const g = cv.getContext('2d');
+  const g = cv.getContext('2d'),
+    { sel, edge } = S;
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, W, H);
   const C = colors();
@@ -7206,8 +7214,8 @@ function paint() {
       g.fill();
     }
   });
-  if (S.sel >= 0 && S.blocks[S.sel] && !(S.edge > 0)) {
-    const b = S.blocks[S.sel];
+  if (sel >= 0 && !(edge > 0)) {
+    const b = S.blocks[sel];
     g.strokeStyle = C.ink;
     g.lineWidth = 2.5;
     g.strokeRect(tx(b.s) + 1.25, by + 1.25, tx(b.e) - tx(b.s) - 2.5, bh - 2.5);
@@ -7332,7 +7340,7 @@ function paint() {
   for (let i = 1; i < S.blocks.length; i++) {
     const x = tx(S.blocks[i].s);
     if (x < -10 || x > W + 10) continue;
-    const on = i === S.edge,
+    const on = i === edge,
       hv = i === S.hoverEdge || (drag && drag.h.k === 'edge' && drag.h.i === i);
     if (on || hv) {
       g.fillStyle = C.warn;
@@ -7458,7 +7466,7 @@ let drag = null;
 const touches = new Map();
 let pinch = null;
 cv.addEventListener('pointerdown', e => {
-  if (!S.dur) return;
+  if (!S.dur || (e.pointerType === 'mouse' && e.button)) return; // the main button only
   touches.set(e.pointerId, e.clientX);
   if (touches.size === 2) {
     dropDrag();
@@ -7506,6 +7514,7 @@ cv.addEventListener('pointermove', e => {
     else setView(pinch.t - (mx / W) * sp, sp);
     return;
   }
+  if (drag && !e.buttons) dropDrag(); // let go where the page could not see it (a menu opened)
   if (!drag) {
     const h = S.dur ? hit(px, py) : { k: '' };
     cv.style.cursor = h.k === 'edge' || h.k === 'part' ? 'ew-resize' : h.k === 'block' ? 'pointer' : 'default';
@@ -7723,8 +7732,7 @@ function confirmEdge() {
 function gotoEdge(i, play = true) {
   if (S.blocks.length < 2) return;
   i = clamp(i, 1, S.blocks.length - 1);
-  S.edge = i;
-  docSelect(i);
+  S.edge = S.sel = i;
   setView(S.blocks[i].s - 20, 40);
   renderAll();
   if (play) hearEdge(i);
@@ -7867,7 +7875,6 @@ document.addEventListener('pointermove', e => e.buttons || letGo(), true);
 window.addEventListener('blur', letGo);
 function renderAll() {
   renderAll.pending = false;
-  docSyncSel();
   draw();
   renderList();
   renderSel();
@@ -7904,7 +7911,8 @@ function renderList() {
     renderList.pending = true;
     return;
   }
-  const rows = [];
+  const rows = [],
+    at = S.sel;
   let pi = 0,
     k = 0;
   const ps = S.parts;
@@ -7934,7 +7942,7 @@ function renderList() {
         }[ts] || '',
       ph = b.type === 'song' ? '歌名' : firstLine(b) || '例如：MC、安可';
     rows.push(
-      `<tr class="b${i === S.sel ? ' sel' : ''}" data-i="${i}" data-id="${b.id}"><td><span class="dot" style="background:${bColor(CC, i)}"></span>${b.type === 'song' ? `第 ${k} 首` : TYPES[b.type]}${warn}${tmark}</td><td><input class="nm" data-i="${i}" data-id="${b.id}" value="${esc(b.name || '')}" placeholder="${esc(ph)}" aria-label="名稱"></td><td class="n">${fmt(b.s)}</td><td class="n">${fmt(b.e - b.s)}</td></tr>`
+      `<tr class="b${i === at ? ' sel' : ''}" data-i="${i}" data-id="${b.id}"><td><span class="dot" style="background:${bColor(CC, i)}"></span>${b.type === 'song' ? `第 ${k} 首` : TYPES[b.type]}${warn}${tmark}</td><td><input class="nm" data-i="${i}" data-id="${b.id}" value="${esc(b.name || '')}" placeholder="${esc(ph)}" aria-label="名稱"></td><td class="n">${fmt(b.s)}</td><td class="n">${fmt(b.e - b.s)}</td></tr>`
     );
     while (pi < ps.length && ps[pi] < b.e - 0.05) {
       rows.push(
@@ -7952,8 +7960,8 @@ function renderList() {
     ? `${S.busy ? '（分析中）' : ''}${n} 首歌　${t} 段講話　分成 ${ps.length + 1} 段　全長 ${fmt(S.dur)}`
     : '';
   const sel = $('#rows tr.sel');
-  if (sel && S.sel !== renderList.last) showRow(sel);
-  renderList.last = S.sel;
+  if (sel && at !== renderList.last) showRow(sel);
+  renderList.last = at;
   markNow(true);
 }
 $('#rows').addEventListener('change', e => {
@@ -9064,6 +9072,7 @@ CON.addEventListener('keydown', e => {
     e.currentTarget.setPointerCapture(e.pointerId);
   });
   $('#console .fhead').addEventListener('pointermove', e => {
+    if (!e.buttons) d = null; // let go outside
     if (!d) return;
     CON.style.left = clamp(e.clientX - d.dx, 0, innerWidth - 120) + 'px';
     CON.style.top = clamp(e.clientY - d.dy, 0, innerHeight - 40) + 'px';

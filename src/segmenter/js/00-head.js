@@ -21,7 +21,6 @@ const SR = 16000,
               one classified sample: s its start, t its middle
    S.blocks and what belongs to them change only in 15-doc. */
 const S = {
-  edge: -1,
   hoverEdge: -1,
   file: null,
   src: null,
@@ -37,7 +36,22 @@ const S = {
   text: { ranges: [], lines: [] },
   base: [], // during an analysis: the blocks from before it, for names and lyrics
   parts: [],
-  sel: -1,
+  /* the selected block and the junction being checked (the cut before a block; -1: none). Kept by id, because an analysis in
+     progress, a merge or an undo renumbers the blocks */
+  selId: null,
+  edgeId: null,
+  get sel() {
+    return this.blocks.findIndex(b => b.id === this.selId);
+  },
+  set sel(i) {
+    this.selId = this.blocks[i]?.id ?? null;
+  },
+  get edge() {
+    return Math.max(0, this.blocks.findIndex(b => b.id === this.edgeId)) || -1;
+  },
+  set edge(i) {
+    this.edgeId = (i > 0 && this.blocks[i]?.id) || null;
+  },
   view: { t0: 0, span: 600 },
   undo: [],
   redo: [],
