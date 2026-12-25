@@ -152,6 +152,11 @@ await check('a button pressed from the keyboard keeps the focus when its panel i
   await focus('#edgeBar [data-x="mb"]'); await hold('Enter'); assert.deepEqual([await focused(), await ev(() => __S.blocks.length)], ['mb', 9]);
   await load({ ...ten, parts: [200, 400] }); await click('#rows tr.b[data-i="1"]'); await wait(50);
   await focus('#sel [data-type="crowd"]'); await p.keyboard.press('Enter'); await wait(50); assert.deepEqual([await focused(), await ev(() => __S.blocks[1].type)], ['crowd', 'crowd']);
+  // the button turns into another one: transcribe ↔ cancel; when it just goes, no other button gets the focus
+  await load(); await click('#rows tr.b[data-i="1"]'); await wait(50); await focus('#sel [data-a="txThis"]'); await ev(() => { __T.TX().queue.push(2); __T.renderAll(); }); assert.equal(await focused(), 'txCancel');
+  await ev(() => { __T.TX().queue.length = 0; __T.renderAll(); }); assert.equal(await focused(), 'txThis');
+  await ev(() => { __S.text = { ranges: [], lines: [] }; }); await focus('#sel [data-a="txCopy"]'); await ev(() => __T.renderAll()); assert.equal(await focused(), 'BODY');
+  await load({ ...ten, parts: [200, 400] });
   await focus('#rows [data-t="400"][data-rmp]'); await ev(() => __T.renderAll()); assert.equal(await focused(), 'part 400');
   await p.keyboard.press('Enter'); await wait(50); assert.deepEqual([await focused(), await ev(() => __S.parts)], ['BODY', [200]], 'the button is gone: no other row gets the focus');
 });

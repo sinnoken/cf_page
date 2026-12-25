@@ -20,16 +20,20 @@ function settle() {
   for (const name in PANELS) if (PANELS[name].late) redraw(name);
 }
 const settleSoon = () => setTimeout(settle, 0); // after the event that ends the waiting has been handled
-/* a redraw replaces the buttons. The one with the keyboard's focus gets it back, told by its data-…; when it is gone or switched off,
-   the first one does (not in the list, where that would be another row's) */
+/* a redraw replaces the buttons. The one with the keyboard's focus gets it back, told by its data-…, or the one that takes its place.
+   In the junction bar the first one will do; elsewhere another button would do something the user did not ask for */
+const TWIN = { txThis: 'txCancel', txCancel: 'txThis' };
 function keepFocus(box, draw) {
   const a = document.activeElement,
     was = a?.tagName === 'BUTTON' && box.contains(a) ? Object.entries(a.dataset) : null;
   draw();
   if (!was) return;
   const B = [...box.querySelectorAll('button:not(:disabled)')],
-    same = B.find(b => was.every(([k, v]) => b.dataset[k] === v));
-  (same || (box.id !== 'rows' && B[0]))?.focus?.({ preventScroll: true });
+    same =
+      B.find(b => was.every(([k, v]) => b.dataset[k] === v)) ||
+      B.find(b => b.dataset.a && b.dataset.a === TWIN[a.dataset.a]) ||
+      (box.id === 'edgeBar' && B[0]);
+  if (same) same.focus({ preventScroll: true });
 }
 function renderList() {
   redraw('list');
