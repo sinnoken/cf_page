@@ -44,10 +44,10 @@ test('the panels handle exactly the buttons they draw (no branch for a button th
   assert.deepEqual(ids.filter(id => !html.includes(`id="${id}"`) && !src.includes(`id="${id}"`)), []);
 });
 
-// the code with the text of strings, templates, regular expressions and comments blanked; ${…} parts stay
-function bare(c) {
+// the code with the text of strings, templates, regular expressions and comments blanked; ${…} parts stay. quoted: gets the '…' and "…" strings
+function bare(c, quoted = []) {
   let o = '', i = 0;
-  const str = q => { for (i++; c[i] !== q; i++) if (c[i] === '\\') i++; i++; o += "''"; };
+  const str = q => { const a = i; for (i++; c[i] !== q; i++) if (c[i] === '\\') i++; i++; quoted.push(c.slice(a, i)); o += "''"; };
   const run = end => {
     while (i < c.length) {
       const x = c[i];
@@ -83,6 +83,13 @@ test('every function that is called is defined somewhere (a rename must not leav
     return !new RegExp(`function\\*? ${w}\\(|(?<![.\\w$])${w}\\([^()]*\\) \\{|\\bwindow\\.${w} =|(?<![.\\w$])${w}(?![\\w$(])`).test(all);
   });
   assert.deepEqual(lost, []);
+});
+
+test('no ${…} inside an ordinary string: the user would see it as it is', () => {
+  const quoted = [];
+  bare(order.map(f => fs.readFileSync(path.join(SRC, `js/${f}.js`), 'utf8')).join('\n'), quoted);
+  assert.ok(quoted.length > 1000);
+  assert.deepEqual(quoted.filter(q => q.includes('${')), []);
 });
 
 /* the operations themselves */
