@@ -177,7 +177,7 @@ await check('help: all of it on the screen, Esc and a click beside it close it, 
     await p.keyboard.press('Escape'); assert.equal(await ev(() => document.querySelector('#helpDlg').open), false);
     await (await p.$('#bHelp')).click(); await wait(50); await p.mouse.click(3, h - 3); assert.equal(await ev(() => document.querySelector('#helpDlg').open), false);
   }
-  await p.setViewport({ width: 1500, height: 1000 }); await focus('.tabs [data-tab="list"]');
+  await p.setViewport({ width: 1500, height: 1100 }); await focus('.tabs [data-tab="list"]');
   const at = () => ev(() => [document.activeElement.dataset.tab, document.querySelector('[data-pane]:not([hidden])').dataset.pane, document.querySelectorAll('.tabs [tabindex="0"]').length].join());
   await p.keyboard.press('ArrowRight'); assert.equal(await at(), 'setlist,setlist,1'); await p.keyboard.press('End'); assert.equal(await at(), 'exp,exp,1'); await p.keyboard.press('ArrowRight'); assert.equal(await at(), 'list,list,1');
 });
