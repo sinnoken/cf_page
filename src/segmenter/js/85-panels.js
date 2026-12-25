@@ -1,19 +1,19 @@
 /* ---------- panels ---------- */
-/* The list, the junction bar and the segment panel are never redrawn under the user's hands: each says what makes it wait, and
-   settle() draws what was put off once the reason is gone. So a new reason to wait goes into wait(), nowhere else. */
+/* The list, the junction bar and the segment panel are never redrawn under the user's hands. What makes all three wait is in
+   redraw(), what makes one of them wait in its wait(); settle() draws what was put off once the reason is gone. */
 let pressed = false, // the mouse is down on one of them: the click would find its button gone
-  handing = false, // a name field hands its value over: the next field has no focus yet
+  handing = false, // a field hands its value over: what was tapped has neither its click nor the focus yet
   typingTime = false, // the junction's time is being typed (from the first key on)
   listHover = false; // the pointer is over the list, which an analysis keeps changing
 const focusIn = s => !!document.activeElement?.matches?.(s),
   PANELS = {
-    list: { box: '#rows', draw: drawList, wait: () => handing || focusIn('input.nm,input.pn') || (S.busy && listHover) },
+    list: { box: '#rows', draw: drawList, wait: () => focusIn('input.nm,input.pn') || (S.busy && listHover) },
     bar: { box: '#edgeBar', draw: drawEdgeBar, wait: () => typingTime },
     sel: { box: '#sel', draw: drawSel, wait: () => focusIn('#sel .lx') } // correcting a sentence
   };
 function redraw(name) {
   const p = PANELS[name];
-  p.late = pressed || p.wait();
+  p.late = pressed || handing || p.wait();
   if (!p.late) keepFocus($(p.box), p.draw);
 }
 function settle() {
@@ -36,6 +36,7 @@ function keepFocus(box, draw) {
   if (same) same.focus({ preventScroll: true });
 }
 function renderList() {
+  drawSum(); // nobody's hands are on it
   redraw('list');
 }
 function renderEdgeBar() {
@@ -213,16 +214,17 @@ $('#edgeBar').addEventListener('change', e => {
   if (e.target.id === 'eT') {
     typingTime = false;
     const t = parseT(e.target.value);
-    if (isNaN(t)) return renderEdgeBar();
+    if (isNaN(t)) return fromField(renderEdgeBar);
     const i = blockOf(e.target); // a running analysis may have changed the numbering since it was drawn
     if (i < 1) {
-      renderEdgeBar();
+      fromField(renderEdgeBar);
       return toast('這個接點在分析中變了，時間沒有套用');
     }
-    setEdge(i, t);
+    fromField(() => setEdge(i, t));
   }
 });
-// an edit made by leaving a name field
+/* an edit made by leaving a field. On a touch screen the finger is already up by then (`pressed` is over), and the click on what
+   was tapped comes right after: nothing is redrawn before that */
 function fromField(fn) {
   handing = true;
   try {
@@ -236,6 +238,13 @@ function fromField(fn) {
 }
 const blockOf = el => S.blocks.findIndex(b => b.id === +el.dataset.id),
   partRow = el => (+el.dataset.t ? S.parts.findIndex(t => Math.abs(t - el.dataset.t) < 0.05) + 1 || -1 : 0);
+function drawSum() {
+  const n = songCount(S.blocks),
+    t = S.blocks.filter(b => b.type === 'talk').length;
+  $('#sum').textContent = S.blocks.length
+    ? `${S.busy ? '（分析中）' : ''}${n} 首歌　${t} 段講話　${S.parts.length + 1} 個分段　全長 ${fmt(S.dur)}`
+    : '';
+}
 let shownSel = -1; // the selected row when the list was last drawn: a new one is brought into view
 function drawList() {
   const rows = [],
@@ -281,11 +290,6 @@ function drawList() {
   if (S.busy && S.blocks.length)
     rows.unshift(`<tr class="part"><td colspan="4">分析中，可以先編輯；分析完成後會保留改過的段落。</td></tr>`);
   $('#rows').innerHTML = rows.join('');
-  const n = songCount(S.blocks),
-    t = S.blocks.filter(b => b.type === 'talk').length;
-  $('#sum').textContent = S.blocks.length
-    ? `${S.busy ? '（分析中）' : ''}${n} 首歌　${t} 段講話　${ps.length + 1} 個分段　全長 ${fmt(S.dur)}`
-    : '';
   const sel = $('#rows tr.sel');
   if (sel && at !== shownSel) showRow(sel);
   shownSel = at;
@@ -337,6 +341,15 @@ $('#rows').addEventListener('focusout', e => {
   if (e.target.matches?.('input.nm,input.pn')) settleSoon();
 });
 $('#rows').addEventListener('click', e => {
+  const hover = listHover;
+  listHover = false; // the user's own doing shows at once, also while an analysis makes the list wait
+  try {
+    clickRow(e);
+  } finally {
+    listHover = hover;
+  }
+});
+function clickRow(e) {
   const rm = e.target.closest('[data-rmp]');
   if (rm) {
     const k = partRow(rm);
@@ -344,13 +357,13 @@ $('#rows').addEventListener('click', e => {
     docEdit(() => opParts(S.parts.filter((_, j) => j !== k - 1)), '已移除分段點');
     return;
   }
-  if (e.target.closest('input.nm,input.pn')) return;
+  if (e.target.closest('input.nm,input.pn') || e.detail > 1) return; // the second click of a double click: drawn again, its row would be gone
   const tr = e.target.closest('tr.b');
   if (tr && blockOf(tr) >= 0) {
     S.edge = -1;
     select(blockOf(tr), !e.altKey);
   }
-});
+}
 $('#rows').addEventListener('dblclick', e => {
   const tr = e.target.closest('tr.b');
   if (tr && blockOf(tr) >= 0) {

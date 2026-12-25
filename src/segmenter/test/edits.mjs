@@ -172,6 +172,8 @@ await check('the time field: left alone it is drawn again without an edit; what 
   await (await p.$('#eT')).click({ count: 3 }); await p.keyboard.type('4:x'); await ev(() => __T.renderAll()); assert.equal(await ev(() => document.querySelector('#eT').value), '4:x');
   await p.keyboard.press('Enter'); await wait(80); assert.deepEqual(await ev(() => [__S.undo.length, document.querySelector('#eT').value]), [0, '5:00.0']);
   await (await p.$('#eT')).click({ count: 3 }); await p.keyboard.type('5:10'); await p.keyboard.press('Enter'); await wait(80); assert.deepEqual(await ev(() => [__S.blocks[3].s, document.querySelector('#eT').value]), [310, '5:10.0']);
+  // Tab goes on to the next control, though the bar is drawn again
+  await (await p.$('#eT')).click({ count: 3 }); await p.keyboard.type('5:20'); await p.keyboard.press('Tab'); await wait(80); assert.deepEqual(await ev(() => [__S.blocks[3].s, document.activeElement.dataset.x]), [320, 'up']);
 });
 await check('help: all of it on the screen, Esc and a click beside it close it, the keys behind it rest; tabs follow the arrows', async () => {
   for (const [w, h] of [[1500, 1000], [390, 844]]) {
@@ -375,7 +377,36 @@ await check('a junction time typed while the numbering changes goes to the junct
   await (await p.$('#eT')).click({ count: 3 }); await p.keyboard.type('3:25'); await ev(() => { const b = __S.blocks[0]; __S.blocks.splice(0, 1, { ...b, id: 8, e: 50 }, { ...b, id: 9, s: 50 }); }); await p.keyboard.press('Enter'); await wait(100);
   assert.deepEqual(await ev(() => __S.blocks.map(b => b.s)), [0, 50, 100, 205]);
 });
-/* more */
+await check('a double click on a row plays from its start', async () => {
+  await fresh(); await open('a.m4a'); await ev(() => { const v = document.querySelector('video'); v.pause(); v.currentTime = 40; }); await wait(200);
+  await (await p.$('#rows tr.b td.n')).click({ count: 2 }); await wait(300);
+  const [paused, t] = await ev(() => { const v = document.querySelector('video'), r = [v.paused, v.currentTime]; v.pause(); return r; }); assert.equal(paused, false); assert.ok(t < 5, 'plays from ' + t);
+});
+await check('a row clicked while an analysis is running is marked at once; the line above the list never waits', async () => {
+  await fresh('full'); await pick('slow.flac'); await until(() => __S.busy && __S.blocks.length > 1);
+  await (await p.$('#rows tr.b[data-i="1"] td.n')).click(); assert.deepEqual(await ev(() => [__S.busy, __S.sel, document.querySelector('#rows tr.sel')?.dataset.i]), [true, 1, '1']);
+  await (await p.$('#rows input.nm')).click(); await until(() => !__S.busy); assert.ok(!/分析中/.test(await ev(() => document.querySelector('#sum').textContent)));
+});
+await check('on a touch screen: what was typed is kept, and the tap that ends the typing does what it says', async () => {
+  await p.setViewport({ width: 800, height: 1000, hasTouch: true, isMobile: true }); await fresh(); await load();
+  // a real tap: the finger is up before the field loses the focus, the click comes after that
+  const tap = async s => { const [x, y] = await ev(s => { const e = document.querySelector(s); e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(), at = [r.left + r.width / 2, r.top + r.height / 2]; if (!e.contains(document.elementFromPoint(...at))) throw new Error(s + ' is not there to be tapped'); return at; }, s); await p.touchscreen.tap(x, y); await wait(150); },
+    type = async (s, t) => { await tap(s); await ev(() => document.activeElement.select?.()); await p.keyboard.type(t); },
+    nm = i => `#rows tr.b[data-i="${i}"] input.nm`,
+    is = f => ev(f);
+  try {
+    await type(nm(2), '丙'); await tap('#edgeBar [data-x="start"]'); assert.deepEqual(await is(() => [__S.blocks[2].name, __S.edge]), ['丙', 1]);
+    await type(nm(0), '丁'); await tap('#edgeBar [data-x="ok"]'); assert.deepEqual(await is(() => [__S.blocks[0].name, __S.blocks[1].rev, __S.edge]), ['丁', true, 2]);
+    await type('#eT', '3:10'); await tap(nm(2)); assert.deepEqual(await is(() => [__S.blocks[2].s, document.activeElement.dataset.i, document.activeElement.value]), [190, '2', '丙']);
+    await type(nm(2), '戊'); await tap('#sel [data-type="crowd"]'); assert.deepEqual(await is(() => [__S.blocks[2].name, __S.blocks[2].type]), ['戊', 'crowd']);
+    await type('#eT', '3:05'); await tap('#rows tr.b[data-i="0"] td.n'); assert.deepEqual(await is(() => [__S.blocks[2].s, __S.sel]), [185, 0]);
+    await tap('#rows tr.b[data-i="2"] td.n'); await tap('#edgeBar [data-x="start"]'); await type('#eT', '3:00'); await tap('#edgeBar [data-x="mb"]'); assert.deepEqual(await blocks(), ['song0-100:丁', 'talk100-300:戊']);
+    await load(); await tap('#rows tr.b[data-i="1"] td.n'); await tap('#sel .lx'); await p.keyboard.type('嗨'); await tap('#sel [data-type="crowd"]');
+    assert.deepEqual(await is(() => [__S.text.lines[0].t.includes('嗨'), __S.blocks[1].type]), [true, 'crowd']);
+  } finally {
+    await p.setViewport({ width: 1500, height: 1100 });
+  }
+});
 await b.close();
 srv.close();
 fs.rmSync(tmp, { recursive: true });

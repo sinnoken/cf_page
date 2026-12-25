@@ -22,7 +22,7 @@ const LY = { ov: [2, 18], ru: [30, 20], bl: [52, 64], cu: [120, 48] };
 const tx = t => ((t - S.view.t0) / S.view.span) * W,
   tAt = x => S.view.t0 + (x / W) * S.view.span;
 const probe = document.createElement('i');
-probe.style.display = 'none';
+probe.style.cssText = 'display:none;forced-color-adjust:none'; // in Windows high contrast every colour would come out the same
 document.body.appendChild(probe);
 function col(n) {
   probe.style.color = `var(${n})`;

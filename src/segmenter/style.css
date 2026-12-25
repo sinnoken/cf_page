@@ -1075,3 +1075,20 @@ body.app .work > .prog {
 .dlg a {
   color: inherit;
 }
+/* Windows high contrast takes backgrounds and shadows away: what is chosen gets a line instead */
+@media (forced-colors: active) {
+  #toast {
+    border: 1px solid;
+  }
+  .tabs button {
+    border-bottom-color: Canvas;
+  }
+  .tabs button[aria-selected='true'] {
+    border-bottom-color: Highlight;
+  }
+  tr.sel,
+  [aria-pressed='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
