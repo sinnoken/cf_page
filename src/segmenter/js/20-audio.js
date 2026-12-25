@@ -325,7 +325,7 @@ async function pickCodec(codec, desc, sr, ch) {
 // .codec: openSound may still try to decode the whole file
 const noCodec = (f, codec, vt) =>
   Object.assign(needsFfmpeg(f, `瀏覽器無法解碼這個檔案的聲音（${codec}）。可以${vt ? '只把音軌轉成 AAC、影片不重新編碼' : '先轉成 AAC'}，幾分鐘就好`, vt ? 'keep' : 'sound'), { codec });
-/* The sound of a file, whatever it is: MP4/MOV piece by piece, anything else decoded whole. So is a small MP4 whose sound the
+/* The sound of a file, whatever it is: MP4/MOV and WAV/AIFF piece by piece, anything else decoded whole. So is a small MP4 whose sound the
    piecewise decoder refuses but the whole-file one may know (AAC at 96 kHz, Apple Lossless, FLAC); when that fails too, the first
    reason is the one to tell. Not for the rest (AC-3, DTS): a big video would be read into memory only to fail. */
 async function openSound(f, onWhole) {
@@ -337,6 +337,7 @@ async function openSound(f, onWhole) {
     if (!/^(mp4a|alac|flac)/i.test(e.codec || '') || f.size > 5e8) throw e;
     first = e;
   }
+  if (!src && !first) src = await openWav(f);
   if (src) return src;
   onWhole?.();
   try {

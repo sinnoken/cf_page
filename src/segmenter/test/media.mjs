@@ -132,7 +132,9 @@ const FILES = [
   ['vorbis.ogg', [...A, '-c:a', 'libvorbis'], {}],
   ['a.opus', [...A, '-c:a', 'libopus'], {}],
   ['adts.aac', [...A, ...AAC], {}],
-  ['a.aiff', [...A], { err: /ffmpeg -i "a\.aiff"/ }],
+  ['a.aiff', [...A], {}],
+  ['sowt.aifc', [...A, '-c:a', 'pcm_s16le', '-f', 'aiff'], {}],
+  ['adpcm.wav', [...A, '-c:a', 'adpcm_ms'], { err: /ffmpeg -i "adpcm\.wav"/ }], // not plain numbers, and Chrome's whole-file decoder does not know it either
   /* rates and layouts */
   ['22k-mono.m4a', [...A, ...AAC, '-ar', '22050', '-af', 'pan=mono|c0=c0', '-b:a', '64k'], {}],
   ['96k.m4a', [...A, ...AAC, '-ar', '96000'], {}],

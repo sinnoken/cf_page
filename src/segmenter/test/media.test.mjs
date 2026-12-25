@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { app } from './load.mjs';
 
-const X = app(['fragSamples', 'getRange2', 'markHoles', 'findChan', 'listenTo', 'cacheFits', 'UI', 'S', 'project', 'readProject', 'rebase', 'movedNote', 'soundTraks', 'pcmFormat', 'pcmTable', 'pcmPlane', 'pcmTrack', 'soundSrc', 'soundV2', 'openSound', 'needsFfmpeg']);
+const X = app(['fragSamples', 'getRange2', 'markHoles', 'findChan', 'listenTo', 'cacheFits', 'UI', 'S', 'project', 'readProject', 'rebase', 'movedNote', 'soundTraks', 'pcmFormat', 'pcmTable', 'pcmPlane', 'pcmTrack', 'soundSrc', 'soundV2', 'openSound', 'needsFfmpeg', 'openWav', 'wavFormat', 'aiffFormat']);
 /* boxes by hand: box('type', part, …) where a part is bytes, or a number (32 bits), or [number, bits] */
 const bytes = (...parts) =>
   Buffer.concat(
@@ -405,4 +405,83 @@ test('a file that cannot be read: the message ends in a command with the file\'s
   await assert.rejects(X.openSound(f), e => e.cmd === 'ffmpeg -i "錄音 3.aiff" -vn -c:a aac -b:a 192k "錄音 3.m4a"' && /讀不了.*沒有聲音/.test(e.message));
   const big = { name: 'obs.mkv', size: 3e9, slice: () => new Blob(['\x1aE\xdf\xa3........']) };
   await assert.rejects(X.openSound(big), e => e.cmd === 'ffmpeg -i "obs.mkv" -c copy "obs.mp4"' && /1\.5 GB/.test(e.message));
+});
+
+/* ----- WAV and AIFF ----- */
+const le = (v, bits = 32) => { const b = Buffer.alloc(bits / 8); bits === 64 ? b.writeBigUInt64LE(BigInt(v)) : bits === 16 ? b.writeUInt16LE(v) : b.writeUInt32LE(v >>> 0); return b; },
+  chunk = (id, body, size = body.length) => Buffer.concat([Buffer.from(id, 'latin1'), le(size), body, Buffer.alloc(body.length & 1)]),
+  fmt = (tag, ch, rate, bits, ext) => chunk('fmt ', Buffer.concat([le(tag, 16), le(ch, 16), le(rate), le((rate * ch * bits) / 8), le((ch * bits) / 8, 16), le(bits, 16), ...(ext ? [le(22, 16), le(ext[1], 16), le(3), le(ext[0], 16), Buffer.alloc(14)] : [])])),
+  file = (parts, name = 'a.wav') => Object.assign(new Blob(parts), { name });
+// 3 s of 16 kHz stereo, 16 bits: left counts frames, right is its negative
+const tone = (n = 48000) => { const b = Buffer.alloc(n * 4); for (let i = 0; i < n; i++) { b.writeInt16LE(i % 30000, i * 4); b.writeInt16LE(-(i % 30000), i * 4 + 2); } return b; };
+test('WAV: the format chunk', () => {
+  const F = b => plain(X.wavFormat(u8(b.subarray(8))));
+  assert.deepEqual(F(fmt(1, 2, 48000, 24)), { rate: 48000, ch: 2, bits: 24, float: false, be: false });
+  assert.deepEqual(F(fmt(3, 1, 96000, 32)), { rate: 96000, ch: 1, bits: 32, float: true, be: false });
+  assert.deepEqual(F(fmt(0xfffe, 6, 48000, 32, [1, 24])), { rate: 48000, ch: 6, bits: 32, float: false, be: false }); // 24 bits in 4 bytes
+  assert.deepEqual(F(fmt(0xfffe, 2, 48000, 64, [3, 64])), { rate: 48000, ch: 2, bits: 64, float: true, be: false });
+  for (const other of [fmt(2, 2, 44100, 16), fmt(6, 1, 8000, 8), fmt(1, 1, 22050, 8), fmt(0xfffe, 2, 48000, 16, [6, 16])]) assert.equal(F(other), null); // ADPCM, A-law, 8 bits: left to the whole-file decoder
+});
+test('WAV is read piece by piece: chunks around the sound, odd sizes, sizes that were never written, files over 4 GB', async () => {
+  const data = tone(),
+    at = (a, t) => Math.round(a[Math.round(t * 16000)] * 32768),
+    open = async f => { const s = await X.openSound(f); assert.equal(s.kind, 'mp4'); assert.equal(s.cfg.codec, 'pcm'); return s; },
+    riff = (...chunks) => [Buffer.from('RIFF'), le(4 + chunks.reduce((a, c) => a + c.length, 0)), Buffer.from('WAVE'), ...chunks];
+  const hear = async (src, sec = 3) => {
+    assert.equal(src.dur, sec);
+    assert.equal(src.chan, 0);
+    const { a, b } = await X.getRange2(src, 0, sec, 32000);
+    for (const t of [0, 0.3, 1.7, 2.9]) assert.equal(at(a, t), (t * 16000) % 30000, `at ${t} s`);
+    assert.ok(Math.abs(b[32000] * 32768 - 16000) < 1, 'the 32 kHz stream is made from the sound, not from the 16 kHz one');
+  };
+  await hear(await open(file(riff(fmt(1, 2, 16000, 16), chunk('data', data)))));
+  // a broadcast chunk of odd length before, a list after
+  await hear(await open(file(riff(chunk('bext', Buffer.alloc(603)), fmt(1, 2, 16000, 16), chunk('JUNK', Buffer.alloc(28)), chunk('data', data), chunk('LIST', Buffer.alloc(10))))));
+  // the recorder lost power: sizes 0, or all ones
+  await hear(await open(file([Buffer.from('RIFF'), le(0), Buffer.from('WAVE'), fmt(1, 2, 16000, 16), chunk('data', data, 0)])));
+  await hear(await open(file([Buffer.from('RIFF'), le(0xffffffff), Buffer.from('WAVE'), fmt(1, 2, 16000, 16), chunk('data', data, 0xffffffff)])));
+  // RF64: the real sizes are in ds64
+  await hear(await open(file([Buffer.from('RF64'), le(0xffffffff), Buffer.from('WAVE'), chunk('ds64', Buffer.concat([le(data.length + 80, 64), le(data.length, 64), le(48000, 64), le(0)])), fmt(1, 2, 16000, 16), chunk('data', data, 0xffffffff)])));
+  // the size promises more than the file holds (a copy that stopped): what is there is read, and the user is told
+  const said = [];
+  X.UI.notice = m => said.push(m);
+  const cut = await open(file(riff(fmt(1, 2, 16000, 16), chunk('data', data.subarray(0, 32000 * 4), data.length))));
+  assert.equal(cut.dur, 2);
+  assert.match(said[0], /不完整/);
+  // a short piece from the middle has no silence in front
+  const src = await open(file(riff(fmt(1, 2, 16000, 16), chunk('data', data)))),
+    part = (await X.getRange2(src, 1.3, 1.4, 0)).a;
+  assert.equal(at(part, 0), 1.3 * 16000);
+  assert.equal(at(part, 0.099), 1.399 * 16000);
+  // the sound on the right only: the same rule as for every other file
+  const right = Buffer.from(data);
+  for (let i = 0; i < right.length; i += 4) right.writeInt16LE(0, i);
+  assert.equal((await open(file(riff(fmt(1, 2, 16000, 16), chunk('data', right))))).chan, 1);
+});
+test('WAV of a kind that is not read here, and files that only look like WAV, go to the whole-file decoder as before', async () => {
+  let asked = 0;
+  G.OfflineAudioContext = class { decodeAudioData() { asked++; return Promise.reject(new Error('no')); } };
+  const riff = (...c) => file([Buffer.from('RIFF'), le(100), Buffer.from('WAVE'), ...c]);
+  for (const f of [riff(fmt(2, 2, 44100, 16), chunk('data', Buffer.alloc(64))), riff(chunk('data', Buffer.alloc(64))), riff(fmt(1, 2, 16000, 16)), file([Buffer.from('RIFF'), le(100), Buffer.from('AVI LIST')])]) await assert.rejects(X.openSound(f), /ffmpeg -i "a\.wav"/);
+  assert.equal(asked, 4);
+  await assert.rejects(X.openSound(file([Buffer.from('RIFF'), le(36), Buffer.from('WAVE'), fmt(1, 2, 16000, 16), chunk('data', Buffer.alloc(2), 2)])), /音軌是空的/);
+});
+test('AIFF and AIFC: big-endian, little-endian (sowt) and floats', async () => {
+  const be = (v, bits = 32) => { const b = Buffer.alloc(bits / 8); bits === 16 ? b.writeUInt16BE(v) : b.writeUInt32BE(v); return b; },
+    ck = (id, body) => Buffer.concat([Buffer.from(id, 'latin1'), be(body.length), body, Buffer.alloc(body.length & 1)]),
+    rate80 = r => { const b = Buffer.alloc(10), e = Math.floor(Math.log2(r)); b.writeUInt16BE(16383 + e); b.writeUInt32BE(Math.round(r * 2 ** (31 - e)), 2); return b; },
+    comm = (ch, n, bits, rate, how) => ck('COMM', Buffer.concat([be(ch, 16), be(n), be(bits, 16), rate80(rate), ...(how ? [Buffer.from(how), Buffer.from([0, 0])] : [])])),
+    aiff = (kind, ...c) => file([Buffer.from('FORM'), be(4 + c.reduce((a, x) => a + x.length, 0)), Buffer.from(kind), ...c], 'a.aiff');
+  assert.deepEqual(plain(X.aiffFormat(u8(comm(2, 100, 24, 44100).subarray(8)), 'AIFF')), { rate: 44100, ch: 2, bits: 24, float: false, be: true });
+  assert.deepEqual(plain(X.aiffFormat(u8(comm(1, 100, 16, 48000, 'sowt').subarray(8)), 'AIFC')), { rate: 48000, ch: 1, bits: 16, float: false, be: false });
+  assert.deepEqual(plain(X.aiffFormat(u8(comm(2, 100, 32, 96000, 'FL32').subarray(8)), 'AIFC')), { rate: 96000, ch: 2, bits: 32, float: true, be: true });
+  assert.equal(X.aiffFormat(u8(comm(1, 100, 16, 8000, 'ulaw').subarray(8)), 'AIFC'), null);
+  // 2 s of 16 kHz mono, 16 bits big-endian, counting frames; the sound chunk says where it begins
+  const n = 32000,
+    d = Buffer.alloc(n * 2);
+  for (let i = 0; i < n; i++) d.writeInt16BE(i % 30000, i * 2);
+  const src = await X.openSound(aiff('AIFF', comm(1, n, 16, 16000), ck('SSND', Buffer.concat([be(6), be(0), Buffer.alloc(6), d]))));
+  assert.equal(src.dur, 2);
+  const { a } = await X.getRange2(src, 0, 2, 0);
+  for (const t of [0, 0.5, 1.9]) assert.equal(Math.round(a[t * 16000] * 32768), (t * 16000) % 30000);
 });
