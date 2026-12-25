@@ -403,7 +403,7 @@ test('a file that cannot be read: the message ends in a command with the file\'s
   };
   const f = new Blob(['FORM....AIFF']);
   f.name = '錄音 3.aiff';
-  await assert.rejects(X.openSound(f), e => e.cmd === 'ffmpeg -i "錄音 3.aiff" -vn -c:a aac -b:a 192k "錄音 3.m4a"' && /讀不了.*沒有聲音/.test(e.message));
+  await assert.rejects(X.openSound(f), e => e.cmd === 'ffmpeg -i "錄音 3.aiff" -vn -c:a aac -b:a 192k "錄音 3.m4a"' && /無法解碼.*沒有聲音/.test(e.message));
   const big = { name: 'obs.mkv', size: 3e9, slice: () => new Blob(['\x1aE\xdf\xa3........']) };
   await assert.rejects(X.openSound(big), e => e.cmd === 'ffmpeg -i "obs.mkv" -c copy "obs.mp4"' && /1\.5 GB/.test(e.message));
 });

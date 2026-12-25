@@ -17,7 +17,7 @@ const [, , rec, filter = ''] = process.argv,
 ff('-i', rec, '-t', '60', '-vn', '-c:a', 'aac', T('a.m4a'));
 ff('-ss', '60', '-i', rec, '-t', '50', '-vn', '-c:a', 'aac', T('b.m4a'));
 ff('-i', rec, '-t', '1.5', '-vn', '-c:a', 'aac', T('tiny.m4a'));
-ff('-i', rec, '-vn', '-ar', '44100', '-ac', '2', T('slow.wav'));
+ff('-i', rec, '-vn', '-ar', '44100', '-ac', '2', T('slow.flac'));
 ff('-f', 'lavfi', '-i', 'testsrc=s=64x36:r=15:d=60', '-i', T('a.m4a'), '-c:v', 'libx264', '-preset', 'ultrafast', '-c:a', 'copy', '-shortest', T('v15.mp4'));
 fs.writeFileSync(T('note.mp4'), 'not a video');
 // a tone of half a second every ten, from 0:00 of the sound; in late.mp4 the sound starts 2 s after the picture
@@ -202,7 +202,7 @@ await check('a file under 3 seconds is refused in plain words', async () => {
 /* ----- opening files and projects ----- */
 const summary = f => saved(f).then(x => x && x.blocks.map(b => `${b.type}${Math.round(b.s)}-${Math.round(b.e)}:${b.name}`));
 await check('two files in a row, the first one slow: the second one is shown, analysed and stored', async () => {
-  await fresh(); await pick('slow.wav'); await open('b.m4a'); await wait(4000); await idle();
+  await fresh(); await pick('slow.flac'); await open('b.m4a'); await wait(4000); await idle();
   assert.deepEqual(await ev(() => [document.querySelector('#fname').textContent, __S.key.split('|')[0], Math.round(__S.src.dur), Math.round(__S.blocks.at(-1).e)]), ['b.m4a', 'b.m4a', 50, 50]);
 });
 await check('open A from its last result, then B, then A again: A is still A', async () => {
@@ -225,7 +225,7 @@ await check('the first file cannot be read: back to the start page', async () =>
   assert.deepEqual(await ev(() => [document.querySelector('#empty').hidden, document.querySelector('#work').hidden]), [false, true]);
 });
 await check('opening can be cancelled', async () => {
-  await fresh(); await open('a.m4a'); await pick('slow.wav'); await until(() => __S.opening); await click('#bCancel'); await wait(3000);
+  await fresh(); await open('a.m4a'); await pick('slow.flac'); await until(() => __S.opening); await click('#bCancel'); await wait(3000);
   assert.deepEqual(await ev(() => [__S.opening, __S.file.name, document.querySelector('#prog').hidden]), [false, 'a.m4a', true]);
 });
 await check("another show's project closes the video and is not saved under it", async () => {
@@ -298,7 +298,7 @@ await check('a cancelled analysis leaves the show as it was', async () => {
   assert.ok(await ev(() => __S.cur && document.querySelector('#mode').textContent));
 });
 await check('undo after an edit made during a full analysis does not bring back half a show', async () => {
-  await fresh('full'); await pick('slow.wav'); await until(() => __S.busy && __S.blocks.length > 0 && __S.frontier > 0 && __S.frontier < 280); await name('分析中改的名'); await until(() => !__S.busy);
+  await fresh('full'); await pick('slow.flac'); await until(() => __S.busy && __S.blocks.length > 0 && __S.frontier > 0 && __S.frontier < 280); await name('分析中改的名'); await until(() => !__S.busy);
   const n = await blocks(); assert.match(n.join(), /分析中改的名/);
   await ev(() => document.querySelector('#edgeBar [data-x="undo"]').click()); await wait(50); assert.deepEqual(await blocks(), n);
 });

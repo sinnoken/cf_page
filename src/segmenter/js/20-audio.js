@@ -143,6 +143,7 @@ async function openMP4(f) {
   const parts = [],
     moofs = [];
   let pos = 0,
+    media = false,
     moov = false,
     moovB = null;
   while (pos + 8 <= f.size) {
@@ -153,6 +154,7 @@ async function openMP4(f) {
     if (size === 1) size = Number(dv.getBigUint64(8));
     else if (size === 0) size = f.size - pos;
     if (size < 8 || !/^[\x20-\x7e]{4}$/.test(type)) break;
+    if (type === 'mdat') media = true;
     if (type === 'moof') moofs.push([pos, await rb(f, pos, size)]); // fragmented MP4 (YouTube/DASH downloads): the sample table is spread over the moof boxes
     if (type === 'ftyp' || type === 'moov') {
       const b = await rb(f, pos, size);
@@ -164,6 +166,8 @@ async function openMP4(f) {
     }
     pos += size;
   }
+  // the table of where everything lies is written last: without it no program can read the file, so no advice to convert it
+  if (!moov && media) throw new Error('這個影片不完整：沒有下載完，或錄影時中斷了，缺少讀取需要的索引。請重新下載，或先用修復工具（例如 untrunc）處理');
   if (!moov) return null;
   const tot = parts.reduce((a, p) => a + p.length, 0),
     ab = new ArrayBuffer(tot),
@@ -366,7 +370,7 @@ async function openDecoded(f) {
   try {
     buf = await ctx.decodeAudioData(ab);
   } catch (e) {
-    throw needsFfmpeg(f, '瀏覽器讀不了這個檔案的聲音（也可能是它沒有聲音）。有聲音的話，請先轉成 M4A 再開', 'sound');
+    throw needsFfmpeg(f, '瀏覽器無法解碼這個檔案的聲音（也可能是它沒有聲音）。有聲音的話，請先轉成 M4A 再開', 'sound');
   }
   const n = buf.length,
     m = new Float32Array(n),
