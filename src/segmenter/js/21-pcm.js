@@ -169,6 +169,7 @@ function pcmDecoder(src) {
 function pcmTrack(u, T, fragmented, f, how) {
   const P = pcmFormat(u, T),
     no = why => needsFfmpeg(f, `這個檔案的聲音是未壓縮的 ${T.fmt.trim()}，但${why}，這裡讀不了。可以${how === 'keep' ? '只把音軌轉成 AAC、影片不重新編碼' : '先轉成 AAC'}`, how);
+  if (['raw ', 'NONE', 'ulaw', 'alaw'].includes(T.fmt)) throw noCodec(f, T.fmt.trim(), how === 'keep'); // old telephone and game formats
   if (P.bad) throw no(`是少見的存法（${P.bad}）`);
   /* What the description says about width and rate is often not what was written: version 1 says 16 bits for in24 and fl32, a
      version 2 entry has placeholders in the old fields, ffmpeg 6 calls 24-bit ipcm 32-bit, and the old rate field ends at 65535.

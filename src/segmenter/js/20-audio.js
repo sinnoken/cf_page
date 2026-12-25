@@ -191,11 +191,14 @@ async function openMP4(f) {
   mp.flush();
   if (!info) throw needsFfmpeg(f, '讀不懂這個 MP4，檔案可能不完整。可以先重新封裝再開', 'mp4');
   const vt = info.videoTracks[0];
-  if (snd[0] && UNCOMPRESSED.includes(snd[0].fmt)) {
-    // the first sound track decides, as for compressed sound
-    const R = pcmTrack(moovB, snd[0], moofs.length, f, vt ? 'keep' : 'sound');
-    return soundSrc(f, R.sm, { ...R, shift: editShift(R.edits, mp.moov.mvhd.timescale, R.ts), vt });
-  }
+  if (snd[0] && UNCOMPRESSED.includes(snd[0].fmt))
+    // the first sound track decides, as for compressed sound; when it is of a kind that is not read, a later one may do
+    try {
+      const R = pcmTrack(moovB, snd[0], moofs.length, f, vt ? 'keep' : 'sound');
+      return await soundSrc(f, R.sm, { ...R, shift: editShift(R.edits, mp.moov.mvhd.timescale, R.ts), vt });
+    } catch (e) {
+      if (!info.audioTracks[0]) throw e;
+    }
   const at = info.audioTracks[0];
   // a sound track of a kind mp4box does not know (Apple Lossless, …) is still a sound track: name it
   if (!at) throw snd[0] ? noCodec(f, snd[0].fmt.trim(), vt) : new Error('這個檔案沒有音軌');
@@ -258,7 +261,6 @@ function soundSrc(f, sm, o) {
   const last = sm[sm.length - 1],
     dur = (o.full > 0 && !o.frag && !cut ? o.full : (last.cts + (last.duration || 1024)) / ts) + shift;
   if (shift) for (const x of sm) x.cts += shift * ts;
-  if (cut) UI.notice(`這個檔案不完整（可能沒有下載完），只能分析到 ${fmt(dur)}`, true);
   return listenTo({
     kind: 'mp4',
     file: f,
@@ -266,6 +268,7 @@ function soundSrc(f, sm, o) {
     layout,
     frag: o.frag || undefined,
     st: { reads: 0, bytes: 0, ms: 0 },
+    notes: cut ? [`這個檔案不完整（可能沒有下載完），只能分析到 ${fmt(dur)}`] : [], // for the user, once the file is shown
     ts,
     cfg,
     raw: o.raw,
@@ -286,7 +289,7 @@ async function listenTo(src) {
     await readMP4(src, t, t + CHAN.len, null, { energy: o });
     o.e.forEach((e, c) => (E[c] = e / o.n));
   });
-  if (src.chan) chanNote(src.chan, Math.max(src.chan + 1, src.cfg.numberOfChannels));
+  if (src.chan) src.notes.push(chanNote(src.chan, Math.max(src.chan + 1, src.cfg.numberOfChannels)));
   return src;
 }
 /* Packets missing in the middle (a recorder that dropped out, a stream that stalled): mark the sample after each hole of more than
@@ -385,9 +388,8 @@ async function openDecoded(f) {
       E[c] = e / Math.max(1, z - a);
     });
   });
-  if (chan) chanNote(chan, ch.length);
   m.set(ch[chan]); // one channel: the first, or the one findChan chose
-  return { kind: 'pcm', pcm: m, dur: n / SR, fps: null, chan };
+  return { kind: 'pcm', pcm: m, dur: n / SR, fps: null, chan, notes: chan ? [chanNote(chan, ch.length)] : [] };
 }
 class Rs {
   constructor(sr) {
@@ -508,7 +510,7 @@ async function findChan(dur, hear) {
   for (let k = 2; k < wins.length; k++) if ((wins[k] || 0) > (wins[c] || 0)) c = k;
   return c;
 }
-const chanNote = (c, n) => UI.notice(n === 2 ? '左聲道幾乎沒有聲音，改用右聲道' : `第 1 聲道幾乎沒有聲音，改用第 ${c + 1} 聲道`, true);
+const chanNote = (c, n) => (n === 2 ? '左聲道幾乎沒有聲音，改用右聲道' : `第 1 聲道幾乎沒有聲音，改用第 ${c + 1} 聲道`);
 function lb(sm, x) {
   let lo = 0,
     hi = sm.length;

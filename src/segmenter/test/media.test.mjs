@@ -107,7 +107,7 @@ function packets({ sec = 10, ch = 1, value = f => f / 1e6, skip = () => false })
     offset += x.byteLength;
   }
   X.markHoles(sm, 16000);
-  return { kind: 'mp4', file: new Blob(parts), sm, ts: 16000, sr: 16000, dur: sec, cfg: { codec: 'test', sampleRate: 16000, numberOfChannels: ch }, st: { reads: 0, bytes: 0, ms: 0 } };
+  return { kind: 'mp4', file: new Blob(parts), sm, ts: 16000, sr: 16000, dur: sec, cfg: { codec: 'test', sampleRate: 16000, numberOfChannels: ch }, notes: [], st: { reads: 0, bytes: 0, ms: 0 } };
 }
 
 test('where packets are missing', () => {
@@ -138,8 +138,6 @@ test('packets missing in the middle: the sound after the hole stays at its own t
 });
 
 test('which channel to listen to', async t => {
-  const said = [];
-  X.UI.notice = m => said.push(m);
   // loud(place, channel, how many places before) → amplitude; returns the channel and how many places were looked at
   const choose = async (loud, n = 2) => {
     let looked = 0;
@@ -185,22 +183,21 @@ test('which channel to listen to', async t => {
   });
   await t.test('a file with the sound on the right: every reader gets that channel, and the user is told once; again gives the same', async () => {
     for (let i = 0; i < 2; i++) {
-      said.length = 0;
       const src = await X.listenTo(packets({ ch: 2, value: (f, c) => (c ? 0.25 + f / 1e6 : 0) }));
       assert.equal(src.chan, 1);
-      assert.deepEqual(said, ['左聲道幾乎沒有聲音，改用右聲道']);
+      assert.deepEqual(plain(src.notes), ['左聲道幾乎沒有聲音，改用右聲道']);
       const r = await X.getRange2(src, 2, 4, 32000);
       assert.ok(Math.abs(r.a[16000] - (0.25 + 3 * 0.016)) < 1e-6);
       assert.ok(Math.abs(r.b[32000] - (0.25 + 3 * 0.016)) < 1e-3);
     }
-    said.length = 0;
-    assert.equal((await X.listenTo(packets({ ch: 4, value: (f, c) => (c === 2 ? 0.3 : 0.001) }))).chan, 2);
-    assert.deepEqual(said, ['第 1 聲道幾乎沒有聲音，改用第 3 聲道']);
+    const four = await X.listenTo(packets({ ch: 4, value: (f, c) => (c === 2 ? 0.3 : 0.001) }));
+    assert.equal(four.chan, 2);
+    assert.deepEqual(plain(four.notes), ['第 1 聲道幾乎沒有聲音，改用第 3 聲道']);
   });
   await t.test('ordinary files: the first channel, nothing said; one channel is settled at the first place', async () => {
-    said.length = 0;
     const st = await X.listenTo(packets({ ch: 2, value: (f, c) => (c ? -0.2 : 0.2) }));
     assert.equal(st.chan, 0);
+    assert.deepEqual(plain(st.notes), []);
     assert.equal((await X.getRange2(st, 1, 2, 0)).a[100], Math.fround(0.2));
     const mono = packets({ value: () => 0 });
     assert.equal((await X.listenTo(mono)).chan, 0);
@@ -214,7 +211,7 @@ test('which channel to listen to', async t => {
     } finally {
       delete G.AudioDecoder.prototype.configure;
     }
-    assert.deepEqual(said, ['左聲道幾乎沒有聲音，改用右聲道']);
+    assert.deepEqual(plain(ps.notes), ['左聲道幾乎沒有聲音，改用右聲道']);
   });
   await t.test('an analysis made from another channel does not fit', () => {
     const c = { dur: 100 };
@@ -358,11 +355,9 @@ test('uncompressed sound: a camera file is read like any other, holes, a late st
   assert.equal(at(part, 0), (6.3 * 16000 - 8000) % 20000);
   assert.equal(part.length, 1600);
   // the card was pulled: the table promises more than is there
-  const said = [];
-  X.UI.notice = m => said.push(m);
   const cut = await open(data.subarray(0, 100000 * 4));
   assert.equal(cut.dur, 7.75); // 6.25 s of sound, the hole, the late start
-  assert.match(said[0], /不完整/);
+  assert.match(cut.notes[0], /不完整/);
   // what the description gets wrong, the table puts right: version 1 says 16 bits for 24-bit sound, the old rate field cannot hold 96 kHz
   const fix = o2 => { const m = pcmMoov(o2); return plain(X.pcmTrack(m, X.soundTraks(m)[0], 0, { name: 'a.mov' }, 'keep').raw); };
   assert.deepEqual(fix({ fmt: 'ipcm', entry: [...v0(2, 16, 48000), box('pcmC', 0, [1, 8], [32, 8])], stsz: [6, 48000] }).bits, 24); // as ffmpeg 6 writes it
@@ -372,7 +367,7 @@ test('uncompressed sound: a camera file is read like any other, holes, a late st
   // kinds that cannot be read say so
   const bad = pcmMoov({ ...o, fmt: 'raw ', entry: v0(1, 8, 16000) });
   const file = { name: '演出 01.MOV' };
-  assert.throws(() => X.pcmTrack(bad, X.soundTraks(bad)[0], 0, file, 'keep'), e => /raw 8 位元/.test(e.message) && e.cmd === 'ffmpeg -i "演出 01.MOV" -c:v copy -c:a aac -b:a 192k "演出 01_aac.mp4"' && e.message.endsWith(e.cmd));
+  assert.throws(() => X.pcmTrack(bad, X.soundTraks(bad)[0], 0, file, 'keep'), e => /聲音（raw）/.test(e.message) && e.cmd === 'ffmpeg -i "演出 01.MOV" -c:v copy -c:a aac -b:a 192k "演出 01_aac.mp4"' && e.message.endsWith(e.cmd));
   assert.throws(() => X.pcmTrack(bad, X.soundTraks(bad)[0], 0, file, 'sound'), e => e.cmd === 'ffmpeg -i "演出 01.MOV" -vn -c:a aac -b:a 192k "演出 01.m4a"');
   const none = pcmMoov({ ...o, stts: [], stsc: [], stsz: [1, 0], stco: [] });
   assert.throws(() => X.pcmTrack(none, X.soundTraks(none)[0], 0, file, 'keep'), /音軌是空的/);
@@ -444,11 +439,13 @@ test('WAV is read piece by piece: chunks around the sound, odd sizes, sizes that
   // RF64: the real sizes are in ds64
   await hear(await open(file([Buffer.from('RF64'), le(0xffffffff), Buffer.from('WAVE'), chunk('ds64', Buffer.concat([le(data.length + 80, 64), le(data.length, 64), le(48000, 64), le(0)])), fmt(1, 2, 16000, 16), chunk('data', data, 0xffffffff)])));
   // the size promises more than the file holds (a copy that stopped): what is there is read, and the user is told
-  const said = [];
-  X.UI.notice = m => said.push(m);
   const cut = await open(file(riff(fmt(1, 2, 16000, 16), chunk('data', data.subarray(0, 32000 * 4), data.length))));
   assert.equal(cut.dur, 2);
-  assert.match(said[0], /不完整/);
+  assert.match(cut.notes[0], /不完整/);
+  // over 4 GB without ds64 the size has wrapped round: not believed (the file object only says how long it is)
+  const real = new Blob(riff(fmt(1, 2, 16000, 16), chunk('data', data, 1234))),
+    huge = { name: 'a.wav', size: 5e9, slice: (a, b) => real.slice(a, b) };
+  assert.ok(Math.abs((await X.openWav(huge)).dur - 5e9 / 64000) < 1);
   // a short piece from the middle has no silence in front
   const src = await open(file(riff(fmt(1, 2, 16000, 16), chunk('data', data)))),
     part = (await X.getRange2(src, 1.3, 1.4, 0)).a;

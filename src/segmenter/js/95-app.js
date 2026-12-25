@@ -119,12 +119,12 @@ function belongs(p, name, f, src) {
   );
 }
 function showFile(f, src, envi) {
-  cancelText();
   // a project was loaded first and this is its video
   const mine = S.projWait && S.blocks.length && belongs(S, S.projFile, f, src),
     was = mine ? project() : null,
     n = Math.ceil(src.dur * 10);
   if (!mine && !mayDrop()) return openEnd();
+  cancelText();
   S.fragTold = 0;
   S.file = f;
   S.key = f.name + '|' + f.size;
@@ -157,9 +157,10 @@ function showFile(f, src, envi) {
     save();
     renderEnv();
     renderAll();
-    toast('已對應到載入的專案檔' + movedNote(p), !!(p.moved || p.heard));
+    toast(['已對應到載入的專案檔' + movedNote(p), ...src.notes].join('。'), !!(p.moved || p.heard || src.notes.length));
     return;
   }
+  if (src.notes.length) toast(src.notes.join('。'), true);
   docReset({ names: true });
   SAVED.lost = false; // another show
   forgetAnalysis();
@@ -181,17 +182,22 @@ function showFile(f, src, envi) {
     : `找到這支影片上次的分析結果，但讀不出來（${why}）。重新分析會取代它。`;
   $('#bResume').hidden = !sv;
   $('#resume').hidden = false;
-  $('#bResume').onclick = () => {
+  const resume = () => {
     $('#resume').hidden = true;
     keepV1(S.key, raw);
     applyProject(sv);
     renderAll();
-    if (!S.cur) curvesBack();
-    if (sv.moved || sv.heard) toast('已載入' + movedNote(sv), true);
+  };
+  $('#bResume').onclick = async () => {
+    resume();
+    const doc = S.docNo;
+    if (!S.cur) await curvesBack();
+    const note = movedNote(sv);
+    if (note && S.docNo === doc && !S.busy) toast('已載入' + note, true);
   };
   // the last result is loaded first: the new analysis then keeps its names and transcript, and can be undone or cancelled
   $('#bFresh').onclick = () => {
-    if (sv) $('#bResume').onclick();
+    if (sv) resume();
     startAuto();
   };
   renderEnv();

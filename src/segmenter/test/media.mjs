@@ -100,6 +100,8 @@ const FILES = [
   ['pcm-in32.mov', pcmMov('pcm_s32be'), {}],
   ['pcm-ipcm.mp4', [...V, '-c:a', 'pcm_s16le'], {}],
   ['pcm-ipcm-24.mp4', [...V, '-c:a', 'pcm_s24le'], {}], // ffmpeg 6 describes these as 32-bit; ffmpeg itself then reads them wrongly
+  ['u8-then-aac.mov', ['-i', T('m.wav'), '-map', '0:a', '-map', '0:a', '-c:a:0', 'pcm_u8', '-c:a:1', 'aac'], {}], // a first track of a kind that is not read, a second that is
+  ['ulaw.mov', [...V, '-c:a', 'pcm_mulaw'], { err: /（ulaw）.*ffmpeg/ }],
   ['pcm-audio-only.mov', [...A, '-c:a', 'pcm_s16le'], {}],
   ['pcm-xavc.mp4', [...V, '-c:a', 'pcm_s16be', '-f', 'mov', '-brand', 'XAVC'], {}], // Sony: twos in MP4
   ['pcm-4ch.mov', [...V, '-c:a', 'pcm_s24le', '-af', 'pan=4c|c0=c0|c1=c1|c2=0*c0|c3=0*c0'], {}],
@@ -218,11 +220,11 @@ await p.evaluate(() => { const i = document.createElement('input'); i.type = 'fi
 const input = await p.$('#mediaPick');
 // open the file as the page does, then read it twice: all of it in one go (full analysis reads minutes at a time), and three short pieces (quick mode, the waveform)
 const inPage = async spots => {
-  const f = document.querySelector('#mediaPick').files[0], o = { ms: performance.now() }, toast = document.querySelector('#toast');
-  toast.textContent = '';
+  const f = document.querySelector('#mediaPick').files[0], o = { ms: performance.now(), note: '' };
   const b64 = x => { const u = new Uint8Array(x.buffer, x.byteOffset, x.byteLength); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); };
   try {
     const src = await __T.openSound(f);
+    o.note = src.notes.join('。');
     o.via = src.kind === 'mp4' ? 'mp4' : 'decode';
     o.ms = Math.round(performance.now() - o.ms);
     Object.assign(o, { dur: src.dur, codec: src.cfg?.codec, sr: src.sr, shift: src.shift, frag: src.frag, n: src.sm?.length, fps: src.fps, chan: src.chan });
@@ -230,7 +232,6 @@ const inPage = async spots => {
     o.bits = [];
     for (const t of spots) o.bits.push(b64((await __T.getRange2(src, t, t + 4, 0)).a));
   } catch (e) { o.err = e.message; o.cmd = e.cmd; o.ms = Math.round(performance.now() - o.ms); }
-  o.note = toast.textContent;
   return o;
 };
 const un64 = s => f32(Buffer.from(s, 'base64'));

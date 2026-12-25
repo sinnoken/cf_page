@@ -27,8 +27,8 @@ async function openWav(f) {
         a += skip;
         size -= skip;
       } else if (size === 0xffffffff && ds64) size = Number(ds64.getBigUint64(8, true));
-      // a recorder that was cut off never wrote the size: the sound goes to the end of the file
-      if (size <= 0 || size === 0xffffffff) size = f.size - a;
+      // a recorder that was cut off never wrote the size, and over 4 GB the field is too small for it: the sound goes to the end of the file
+      if (size <= 0 || size === 0xffffffff || (!ds64 && f.size > 0xffffffff)) size = f.size - a;
       data = [a, size];
     }
     pos = a + size + (size & 1);

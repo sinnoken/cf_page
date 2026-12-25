@@ -553,8 +553,7 @@ kbd {
   /* fingers */
   .lines .lt,
   .prow .x,
-  .icon,
-  .tlbar details.help > summary {
+  .icon {
     min-height: 40px;
     min-width: 40px;
   }
@@ -725,44 +724,6 @@ th,
 .prmAdv > summary {
   cursor: pointer;
   padding: 4px 0;
-}
-.tlbar details.help {
-  position: relative;
-}
-.tlbar details.help > summary {
-  list-style: none;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  font-weight: 700;
-}
-.tlbar details.help > summary::-webkit-details-marker {
-  display: none;
-}
-.tlbar details.help[open] > div {
-  position: absolute;
-  top: 40px;
-  right: 0;
-  z-index: 6;
-  width: min(600px, 90vw);
-  max-height: 70vh;
-  overflow: auto;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 12px 16px;
-  box-shadow: 0 8px 24px rgb(0 0 0/0.18);
-}
-.help p {
-  margin: 0 0 8px;
-}
-.help p:last-child {
-  margin: 0;
 }
 .keys {
   display: grid;
@@ -1058,8 +1019,8 @@ body.app .work > .prog {
 .mcbox p {
   margin: 0;
 }
-#asrDlg {
-  max-width: 560px;
+.dlg {
+  max-width: 600px;
   width: calc(100% - 32px);
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -1067,10 +1028,10 @@ body.app .work > .prog {
   color: var(--ink);
   padding: 20px 22px;
 }
-#asrDlg::backdrop {
+.dlg::backdrop {
   background: rgb(0 0 0 / 0.5);
 }
-#asrDlg h2 {
+.dlg h2 {
   margin: 0 0 8px;
 }
 .asrinfo {
@@ -1100,7 +1061,7 @@ body.app .work > .prog {
   min-height: 52px;
   padding: 8px 16px;
 }
-#asrDlg .sp {
+.dlg .sp {
   flex: 1;
 }
 .asrbtn small {
@@ -1115,6 +1076,11 @@ body.app .work > .prog {
 .asrbtn .off {
   opacity: 0.5;
   pointer-events: none;
+}
+/* links inside notes and dialogs: the browser's blue is unreadable on dark */
+.note a,
+.dlg a {
+  color: inherit;
 }
 </style>
 </head>
@@ -1147,11 +1113,7 @@ body.app .work > .prog {
     <div class="tlbar">
             <div class="row"><span id="viewLbl" class="mute sm"></span>
         <button class="ghost" id="zIn" aria-label="放大">＋</button><button class="ghost" id="zOut" aria-label="縮小">－</button><button class="ghost" id="zAll">全部</button>
-        <select id="follow" hidden><option value="center">固定在中央</option><option value="page">超出畫面才翻頁</option><option value="off">不跟隨</option></select><span class="cleg" title="時間軸下方曲線：灰色區＝音量，三條線＝模型分數（0～1）"><span><i class="vol"></i>音量</span><span><svg width="22" height="8" aria-hidden="true"><line x1="1" y1="4" x2="21" y2="4" stroke="currentColor" stroke-width="1.6" stroke-dasharray=""/></svg>音樂</span><span><svg width="22" height="8" aria-hidden="true"><line x1="1" y1="4" x2="21" y2="4" stroke="currentColor" stroke-width="1.6" stroke-dasharray="6 3"/></svg>講話</span><span><svg width="22" height="8" aria-hidden="true"><line x1="1" y1="4" x2="21" y2="4" stroke="currentColor" stroke-width="1.6" stroke-dasharray="1.5 3"/></svg>觀眾</span></span><details class="help"><summary title="操作說明" aria-label="操作說明">?</summary><div class="note">
-          <p>歌曲照分段上色，同一段裡深淺交替；講話深灰、觀眾淺灰、安靜最淺。▲ 是不確定的換歌點，✓ 是確認過的接點。</p>
-          <p>按 <kbd>Enter</kbd> 開始逐一檢查接點，每到一個會從前 3 秒開始播放。</p>
-          <dl class="keys"><dt><kbd>Enter</kbd></dt><dd>確認，到下一個接點</dd><dt><kbd>↑</kbd><kbd>↓</kbd></dt><dd>上／下一個接點</dd><dt><kbd>P</kbd></dt><dd>再聽一次</dd><dt><kbd>N</kbd></dt><dd>下一個不確定的換歌點</dd><dt><kbd>←</kbd><kbd>→</kbd></dt><dd>接點移 0.5 秒（<kbd>Shift</kbd> 2 秒、<kbd>Alt</kbd> 0.1 秒）</dd><dt><kbd>I</kbd></dt><dd>接點設在播放位置</dd><dt><kbd>Q</kbd></dt><dd>前合併：這段併進前一段</dd><dt><kbd>E</kbd></dt><dd>後合併：下一段併進這段</dd><dt><kbd>S</kbd></dt><dd>在播放位置切開</dd><dt><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd></dt><dd>改成歌曲、講話、觀眾、安靜</dd><dt><kbd>B</kbd></dt><dd>加上或移除分段點</dd><dt><kbd>[</kbd><kbd>]</kbd></dt><dd>上／下一個段落</dd><dt><kbd>O</kbd></dt><dd>段落結尾設在播放位置</dd><dt><kbd>Space</kbd></dt><dd>播放／暫停</dd><dt><kbd>F</kbd></dt><dd>切換播放線跟隨</dd><dt><kbd>Ctrl</kbd>+<kbd>Z</kbd></dt><dd>復原（再加 <kbd>Shift</kbd> 重做）</dd><dt><kbd>Esc</kbd></dt><dd>結束檢查</dd></dl>
-          <p>點色塊會選取那一段並跳到點的位置（按住 <kbd>Alt</kbd> 只選取）；拖曳接點的把手可以直接移動。</p></div></details><button class="ghost" id="followBtn" title="播放線的跟隨方式（F 切換）"></button></div>
+        <select id="follow" hidden><option value="center">固定在中央</option><option value="page">超出畫面才翻頁</option><option value="off">不跟隨</option></select><span class="cleg" title="時間軸下方曲線：灰色區＝音量，三條線＝模型分數（0～1）"><span><i class="vol"></i>音量</span><span><svg width="22" height="8" aria-hidden="true"><line x1="1" y1="4" x2="21" y2="4" stroke="currentColor" stroke-width="1.6" stroke-dasharray=""/></svg>音樂</span><span><svg width="22" height="8" aria-hidden="true"><line x1="1" y1="4" x2="21" y2="4" stroke="currentColor" stroke-width="1.6" stroke-dasharray="6 3"/></svg>講話</span><span><svg width="22" height="8" aria-hidden="true"><line x1="1" y1="4" x2="21" y2="4" stroke="currentColor" stroke-width="1.6" stroke-dasharray="1.5 3"/></svg>觀眾</span></span><button type="button" class="ghost" id="bHelp" title="操作說明" aria-label="操作說明">?</button><button class="ghost" id="followBtn" title="播放線的跟隨方式（F 切換）"></button></div>
     </div>
     <div class="fig" id="tlFig"><canvas id="tl" role="img" aria-label="時間軸，段落和「段落」清單相同"></canvas></div>
     <div class="ebar" id="edgeBar" hidden></div>
@@ -1188,7 +1150,15 @@ body.app .work > .prog {
   </div>
  </div>
 </main>
-<dialog id="asrDlg" aria-labelledby="asrH">
+<dialog id="helpDlg" class="dlg" aria-labelledby="helpH">
+  <h2 id="helpH">操作說明</h2>
+  <p>歌曲照分段上色，同一段裡深淺交替；講話深灰、觀眾淺灰、安靜最淺。▲ 是不確定的換歌點，✓ 是確認過的接點。</p>
+  <p>按 <kbd>Enter</kbd> 開始逐一檢查接點，每到一個會從前 3 秒開始播放。</p>
+  <dl class="keys"><dt><kbd>Enter</kbd></dt><dd>確認，到下一個接點</dd><dt><kbd>↑</kbd><kbd>↓</kbd></dt><dd>上／下一個接點</dd><dt><kbd>P</kbd></dt><dd>再聽一次</dd><dt><kbd>N</kbd></dt><dd>下一個不確定的換歌點</dd><dt><kbd>←</kbd><kbd>→</kbd></dt><dd>接點移 0.5 秒（<kbd>Shift</kbd> 2 秒、<kbd>Alt</kbd> 0.1 秒）</dd><dt><kbd>I</kbd></dt><dd>接點設在播放位置</dd><dt><kbd>Q</kbd></dt><dd>前合併：這段併進前一段</dd><dt><kbd>E</kbd></dt><dd>後合併：下一段併進這段</dd><dt><kbd>S</kbd></dt><dd>在播放位置切開</dd><dt><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd></dt><dd>改成歌曲、講話、觀眾、安靜</dd><dt><kbd>B</kbd></dt><dd>加上或移除分段點</dd><dt><kbd>[</kbd><kbd>]</kbd></dt><dd>上／下一個段落</dd><dt><kbd>O</kbd></dt><dd>段落結尾設在播放位置</dd><dt><kbd>Space</kbd></dt><dd>播放／暫停</dd><dt><kbd>F</kbd></dt><dd>切換播放線跟隨</dd><dt><kbd>Ctrl</kbd>+<kbd>Z</kbd></dt><dd>復原（再加 <kbd>Shift</kbd> 重做）</dd><dt><kbd>Esc</kbd></dt><dd>結束檢查</dd></dl>
+  <p>點色塊會選取那一段並跳到點的位置（按住 <kbd>Alt</kbd> 只選取）；拖曳接點的把手可以直接移動。</p>
+  <div class="row"><span class="sp"></span><button class="ghost" id="helpClose">關閉</button></div>
+</dialog>
+<dialog id="asrDlg" class="dlg" aria-labelledby="asrH">
   <h2 id="asrH">轉錄需要先載入模型</h2>
   <p>MC 和歌詞都用同一個模型 Qwen3-ASR-0.6B（Apache-2.0）。只需要載入一次，之後離線也能用。</p>
   <ul class="asrinfo"><li id="asrGpu">檢查 GPU 中…</li><li>大小：約 0.88 GB，存在這個瀏覽器的本機空間</li><li id="asrSpace"></li></ul>
@@ -1599,7 +1569,6 @@ const MP4_URL = LOCAL
   ? '/node_modules/mp4box/dist/mp4box.all.min.js'
   : 'https://cdn.jsdelivr.net/npm/mp4box@0.5.2/dist/mp4box.all.min.js';
 const SR = 16000,
-  WIN = 163840,
   TYPES = { song: '歌曲', talk: '講話', crowd: '觀眾', quiet: '安靜' };
 /* The data everything passes around:
    @typedef {{s:number, e:number, t:string, flag?:1, edited?:1, w?:{s:number,e:number,t:string}[]}} Line   a transcribed sentence; flag: may be wrong; w: word times
@@ -2413,6 +2382,7 @@ async function openMP4(f) {
   const parts = [],
     moofs = [];
   let pos = 0,
+    media = false,
     moov = false,
     moovB = null;
   while (pos + 8 <= f.size) {
@@ -2423,6 +2393,7 @@ async function openMP4(f) {
     if (size === 1) size = Number(dv.getBigUint64(8));
     else if (size === 0) size = f.size - pos;
     if (size < 8 || !/^[\x20-\x7e]{4}$/.test(type)) break;
+    if (type === 'mdat') media = true;
     if (type === 'moof') moofs.push([pos, await rb(f, pos, size)]); // fragmented MP4 (YouTube/DASH downloads): the sample table is spread over the moof boxes
     if (type === 'ftyp' || type === 'moov') {
       const b = await rb(f, pos, size);
@@ -2434,6 +2405,8 @@ async function openMP4(f) {
     }
     pos += size;
   }
+  // the table of where everything lies is written last: without it no program can read the file, so no advice to convert it
+  if (!moov && media) throw new Error('這個影片不完整：沒有下載完，或錄影時中斷了，缺少讀取需要的索引。請重新下載，或先用修復工具（例如 untrunc）處理');
   if (!moov) return null;
   const tot = parts.reduce((a, p) => a + p.length, 0),
     ab = new ArrayBuffer(tot),
@@ -2636,7 +2609,7 @@ async function openDecoded(f) {
   try {
     buf = await ctx.decodeAudioData(ab);
   } catch (e) {
-    throw needsFfmpeg(f, '瀏覽器讀不了這個檔案的聲音（也可能是它沒有聲音）。有聲音的話，請先轉成 M4A 再開', 'sound');
+    throw needsFfmpeg(f, '瀏覽器無法解碼這個檔案的聲音（也可能是它沒有聲音）。有聲音的話，請先轉成 M4A 再開', 'sound');
   }
   const n = buf.length,
     m = new Float32Array(n),
@@ -3565,6 +3538,8 @@ async function watchGPU() {
 }
 // was it lost since then? The browser says so a moment after the run that failed
 const gpuGone = async since => (await sleep(200), gpuLostAt > since);
+// what the user is told about something that failed on the GPU
+const gpuWhy = async (e, since) => ((await gpuGone(since)) ? 'GPU 中斷了（驅動程式重新啟動，或電腦休眠過）' : e.message);
 const sha256 = async b =>
   Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b)), x => x.toString(16).padStart(2, '0')).join('');
 async function fetchModel(url, label, sha) {
@@ -4962,7 +4937,7 @@ async function transcribe(ids) {
         TX.queue = [];
       }
       if (e.message !== CANCELLED)
-        UI.notice(`轉錄失敗${e.gpu ? '，已停止（再按一次會重新載入模型並繼續）' : ''}：` + e.message, true);
+        UI.notice(`轉錄失敗${e.gpu ? '，已停止（再按一次會重新載入模型並繼續）' : ''}：` + (e.gpu ? await gpuWhy(e, t0) : e.message), true);
     }
     PERF.lyr.push(L);
     perfSave();
@@ -5005,7 +4980,7 @@ async function lyricSnippet(b, a, z) {
   } catch (e) {
     L.err = String(e.message).slice(0, 200);
     if (e.gpu) dropQwen();
-    if (S.docNo === doc) UI.lyric(e.message === CANCELLED ? '已取消' : '辨識失敗：' + e.message);
+    if (S.docNo === doc) UI.lyric(e.message === CANCELLED ? '已取消' : '辨識失敗：' + (e.gpu ? await gpuWhy(e, t0) : e.message));
   } finally {
     TX.lyric = null;
     PERF.lyr.push(L);
@@ -6020,10 +5995,8 @@ async function runAnalysis() {
     );
   } catch (e) {
     const cancelled = e.message === CANCELLED,
-      why =
-        !cancelled && R.C.dev === 'webgpu' && (await gpuGone(R.t0))
-          ? 'GPU 中斷了（驅動程式重新啟動，或電腦休眠過）。請再分析一次；一直發生的話，到設定把「運算」改成 CPU'
-          : e.message;
+      told = cancelled || R.C.dev !== 'webgpu' ? e.message : await gpuWhy(e, R.t0),
+      why = told + (told === e.message ? '' : '。請再分析一次；一直發生的話，到設定把「運算」改成 CPU');
     R.log.status = cancelled ? 'cancelled' : 'failed: ' + e.message;
     if (!cancelled) {
       console.error(e);
@@ -8627,16 +8600,20 @@ function settle() {
   for (const name in PANELS) if (PANELS[name].late) redraw(name);
 }
 const settleSoon = () => setTimeout(settle, 0); // after the event that ends the waiting has been handled
-/* a redraw replaces the buttons. The one with the keyboard's focus gets it back, told by its data-…; when it is gone or switched off,
-   the first one does (not in the list, where that would be another row's) */
+/* a redraw replaces the buttons. The one with the keyboard's focus gets it back, told by its data-…, or the one that takes its place.
+   In the junction bar the first one will do; elsewhere another button would do something the user did not ask for */
+const TWIN = { txThis: 'txCancel', txCancel: 'txThis' };
 function keepFocus(box, draw) {
   const a = document.activeElement,
     was = a?.tagName === 'BUTTON' && box.contains(a) ? Object.entries(a.dataset) : null;
   draw();
   if (!was) return;
   const B = [...box.querySelectorAll('button:not(:disabled)')],
-    same = B.find(b => was.every(([k, v]) => b.dataset[k] === v));
-  (same || (box.id !== 'rows' && B[0]))?.focus?.({ preventScroll: true });
+    same =
+      B.find(b => was.every(([k, v]) => b.dataset[k] === v)) ||
+      B.find(b => b.dataset.a && b.dataset.a === TWIN[a.dataset.a]) ||
+      (box.id === 'edgeBar' && B[0]);
+  if (same) same.focus({ preventScroll: true });
 }
 function renderList() {
   redraw('list');
@@ -9606,7 +9583,7 @@ async function openProject(f) {
       $('#fname').textContent = (p.file?.name || '專案') + '（尚未開啟影片，開啟同一支影片即可預覽與辨識歌詞）';
     }
     renderAll();
-    toast(closed ? '已載入專案檔。它和剛才的影片不是同一場，影片已關閉' : '已載入專案檔' + movedNote(p), closed || !!p.moved);
+    toast(closed ? '已載入專案檔。它和剛才的影片不是同一場，影片已關閉' : '已載入專案檔' + movedNote(p), closed || !!(p.moved || p.heard));
   } catch (err) {
     toast('無法載入專案檔：' + err.message, true);
   }
@@ -9678,11 +9655,12 @@ $$('[role=tablist]').forEach(list => {
     t.click();
   });
 });
-$('details.help').addEventListener('keydown', e => {
-  if (e.key !== 'Escape' || !e.currentTarget.open) return;
-  e.stopPropagation(); // not the page's Esc
-  e.currentTarget.open = false;
-  e.currentTarget.querySelector('summary').focus();
+// the browser gives a dialog its focus, Esc and the way back; a click beside it closes it too
+$('#bHelp').onclick = () => $('#helpDlg').showModal();
+$('#helpClose').onclick = () => $('#helpDlg').close();
+$('#helpDlg').addEventListener('click', e => {
+  const r = e.currentTarget.getBoundingClientRect();
+  if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) e.currentTarget.close();
 });
 function conTab(k) {
   markTab($(`#console .ctabs [data-ctab=${k}]`));

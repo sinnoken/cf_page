@@ -112,8 +112,8 @@ function rebase(p, src) {
   };
 }
 const movedNote = p =>
-  (p.moved ? `。這支影片的聲音從 ${(S.shift || 0).toFixed(1)} 秒開始，時間已對齊畫面；要調參數或重算請先重新分析` : '') +
-  (p.heard ? '。上次分析聽的是另一個聲道（幾乎沒有聲音），曲線和波形已清掉，請重新分析' : '');
+  (p.moved ? `。這支影片的聲音從 ${(S.shift || 0).toFixed(1)} 秒開始，時間已對齊畫面${S.cur ? '' : '；要調參數或重算請先重新分析'}` : '') +
+  (p.heard && !S.cur ? '。上次分析聽的是另一個聲道（幾乎沒有聲音），曲線和波形已清掉，請重新分析' : '');
 // p: from readProject
 function applyProject(p) {
   cancelText();

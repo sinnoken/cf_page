@@ -85,6 +85,7 @@ async function tryDevices(dev, fn, what, list) {
       return r;
     } catch (e) {
       err = e;
+      if (d === 'webgpu') watchGPU(); // was it lost while the model was loading?
       console.warn('model load failed', d, t, e);
       PERF.loads.push({
         what,
