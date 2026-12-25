@@ -546,8 +546,7 @@ kbd {
   /* fingers */
   .lines .lt,
   .prow .x,
-  .icon,
-  .tlbar details.help > summary {
+  .icon {
     min-height: 40px;
     min-width: 40px;
   }
@@ -718,44 +717,6 @@ th,
 .prmAdv > summary {
   cursor: pointer;
   padding: 4px 0;
-}
-.tlbar details.help {
-  position: relative;
-}
-.tlbar details.help > summary {
-  list-style: none;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  font-weight: 700;
-}
-.tlbar details.help > summary::-webkit-details-marker {
-  display: none;
-}
-.tlbar details.help[open] > div {
-  position: absolute;
-  top: 40px;
-  right: 0;
-  z-index: 6;
-  width: min(600px, 90vw);
-  max-height: 70vh;
-  overflow: auto;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 12px 16px;
-  box-shadow: 0 8px 24px rgb(0 0 0/0.18);
-}
-.help p {
-  margin: 0 0 8px;
-}
-.help p:last-child {
-  margin: 0;
 }
 .keys {
   display: grid;
@@ -1051,8 +1012,8 @@ body.app .work > .prog {
 .mcbox p {
   margin: 0;
 }
-#asrDlg {
-  max-width: 560px;
+.dlg {
+  max-width: 600px;
   width: calc(100% - 32px);
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -1060,10 +1021,10 @@ body.app .work > .prog {
   color: var(--ink);
   padding: 20px 22px;
 }
-#asrDlg::backdrop {
+.dlg::backdrop {
   background: rgb(0 0 0 / 0.5);
 }
-#asrDlg h2 {
+.dlg h2 {
   margin: 0 0 8px;
 }
 .asrinfo {
@@ -1093,7 +1054,7 @@ body.app .work > .prog {
   min-height: 52px;
   padding: 8px 16px;
 }
-#asrDlg .sp {
+.dlg .sp {
   flex: 1;
 }
 .asrbtn small {
@@ -1108,4 +1069,9 @@ body.app .work > .prog {
 .asrbtn .off {
   opacity: 0.5;
   pointer-events: none;
+}
+/* links inside notes and dialogs: the browser's blue is unreadable on dark */
+.note a,
+.dlg a {
+  color: inherit;
 }

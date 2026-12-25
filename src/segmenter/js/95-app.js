@@ -305,11 +305,12 @@ $$('[role=tablist]').forEach(list => {
     t.click();
   });
 });
-$('details.help').addEventListener('keydown', e => {
-  if (e.key !== 'Escape' || !e.currentTarget.open) return;
-  e.stopPropagation(); // not the page's Esc
-  e.currentTarget.open = false;
-  e.currentTarget.querySelector('summary').focus();
+// the browser gives a dialog its focus, Esc and the way back; a click beside it closes it too
+$('#bHelp').onclick = () => $('#helpDlg').showModal();
+$('#helpClose').onclick = () => $('#helpDlg').close();
+$('#helpDlg').addEventListener('click', e => {
+  const r = e.currentTarget.getBoundingClientRect();
+  if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) e.currentTarget.close();
 });
 function conTab(k) {
   markTab($(`#console .ctabs [data-ctab=${k}]`));

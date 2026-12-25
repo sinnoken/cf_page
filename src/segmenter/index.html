@@ -36,11 +36,7 @@
     <div class="tlbar">
             <div class="row"><span id="viewLbl" class="mute sm"></span>
         <button class="ghost" id="zIn" aria-label="放大">＋</button><button class="ghost" id="zOut" aria-label="縮小">－</button><button class="ghost" id="zAll">全部</button>
-        <select id="follow" hidden><option value="center">固定在中央</option><option value="page">超出畫面才翻頁</option><option value="off">不跟隨</option></select><span class="cleg" title="時間軸下方曲線：灰色區＝音量，三條線＝模型分數（0～1）"><span><i class="vol"></i>音量</span><span><svg width="22" height="8" aria-hidden="true"><line x1="1" y1="4" x2="21" y2="4" stroke="currentColor" stroke-width="1.6" stroke-dasharray=""/></svg>音樂</span><span><svg width="22" height="8" aria-hidden="true"><line x1="1" y1="4" x2="21" y2="4" stroke="currentColor" stroke-width="1.6" stroke-dasharray="6 3"/></svg>講話</span><span><svg width="22" height="8" aria-hidden="true"><line x1="1" y1="4" x2="21" y2="4" stroke="currentColor" stroke-width="1.6" stroke-dasharray="1.5 3"/></svg>觀眾</span></span><details class="help"><summary title="操作說明" aria-label="操作說明">?</summary><div class="note">
-          <p>歌曲照分段上色，同一段裡深淺交替；講話深灰、觀眾淺灰、安靜最淺。▲ 是不確定的換歌點，✓ 是確認過的接點。</p>
-          <p>按 <kbd>Enter</kbd> 開始逐一檢查接點，每到一個會從前 3 秒開始播放。</p>
-          <dl class="keys"><dt><kbd>Enter</kbd></dt><dd>確認，到下一個接點</dd><dt><kbd>↑</kbd><kbd>↓</kbd></dt><dd>上／下一個接點</dd><dt><kbd>P</kbd></dt><dd>再聽一次</dd><dt><kbd>N</kbd></dt><dd>下一個不確定的換歌點</dd><dt><kbd>←</kbd><kbd>→</kbd></dt><dd>接點移 0.5 秒（<kbd>Shift</kbd> 2 秒、<kbd>Alt</kbd> 0.1 秒）</dd><dt><kbd>I</kbd></dt><dd>接點設在播放位置</dd><dt><kbd>Q</kbd></dt><dd>前合併：這段併進前一段</dd><dt><kbd>E</kbd></dt><dd>後合併：下一段併進這段</dd><dt><kbd>S</kbd></dt><dd>在播放位置切開</dd><dt><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd></dt><dd>改成歌曲、講話、觀眾、安靜</dd><dt><kbd>B</kbd></dt><dd>加上或移除分段點</dd><dt><kbd>[</kbd><kbd>]</kbd></dt><dd>上／下一個段落</dd><dt><kbd>O</kbd></dt><dd>段落結尾設在播放位置</dd><dt><kbd>Space</kbd></dt><dd>播放／暫停</dd><dt><kbd>F</kbd></dt><dd>切換播放線跟隨</dd><dt><kbd>Ctrl</kbd>+<kbd>Z</kbd></dt><dd>復原（再加 <kbd>Shift</kbd> 重做）</dd><dt><kbd>Esc</kbd></dt><dd>結束檢查</dd></dl>
-          <p>點色塊會選取那一段並跳到點的位置（按住 <kbd>Alt</kbd> 只選取）；拖曳接點的把手可以直接移動。</p></div></details><button class="ghost" id="followBtn" title="播放線的跟隨方式（F 切換）"></button></div>
+        <select id="follow" hidden><option value="center">固定在中央</option><option value="page">超出畫面才翻頁</option><option value="off">不跟隨</option></select><span class="cleg" title="時間軸下方曲線：灰色區＝音量，三條線＝模型分數（0～1）"><span><i class="vol"></i>音量</span><span><svg width="22" height="8" aria-hidden="true"><line x1="1" y1="4" x2="21" y2="4" stroke="currentColor" stroke-width="1.6" stroke-dasharray=""/></svg>音樂</span><span><svg width="22" height="8" aria-hidden="true"><line x1="1" y1="4" x2="21" y2="4" stroke="currentColor" stroke-width="1.6" stroke-dasharray="6 3"/></svg>講話</span><span><svg width="22" height="8" aria-hidden="true"><line x1="1" y1="4" x2="21" y2="4" stroke="currentColor" stroke-width="1.6" stroke-dasharray="1.5 3"/></svg>觀眾</span></span><button type="button" class="ghost" id="bHelp" title="操作說明" aria-label="操作說明">?</button><button class="ghost" id="followBtn" title="播放線的跟隨方式（F 切換）"></button></div>
     </div>
     <div class="fig" id="tlFig"><canvas id="tl" role="img" aria-label="時間軸，段落和「段落」清單相同"></canvas></div>
     <div class="ebar" id="edgeBar" hidden></div>
@@ -77,7 +73,15 @@
   </div>
  </div>
 </main>
-<dialog id="asrDlg" aria-labelledby="asrH">
+<dialog id="helpDlg" class="dlg" aria-labelledby="helpH">
+  <h2 id="helpH">操作說明</h2>
+  <p>歌曲照分段上色，同一段裡深淺交替；講話深灰、觀眾淺灰、安靜最淺。▲ 是不確定的換歌點，✓ 是確認過的接點。</p>
+  <p>按 <kbd>Enter</kbd> 開始逐一檢查接點，每到一個會從前 3 秒開始播放。</p>
+  <dl class="keys"><dt><kbd>Enter</kbd></dt><dd>確認，到下一個接點</dd><dt><kbd>↑</kbd><kbd>↓</kbd></dt><dd>上／下一個接點</dd><dt><kbd>P</kbd></dt><dd>再聽一次</dd><dt><kbd>N</kbd></dt><dd>下一個不確定的換歌點</dd><dt><kbd>←</kbd><kbd>→</kbd></dt><dd>接點移 0.5 秒（<kbd>Shift</kbd> 2 秒、<kbd>Alt</kbd> 0.1 秒）</dd><dt><kbd>I</kbd></dt><dd>接點設在播放位置</dd><dt><kbd>Q</kbd></dt><dd>前合併：這段併進前一段</dd><dt><kbd>E</kbd></dt><dd>後合併：下一段併進這段</dd><dt><kbd>S</kbd></dt><dd>在播放位置切開</dd><dt><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd></dt><dd>改成歌曲、講話、觀眾、安靜</dd><dt><kbd>B</kbd></dt><dd>加上或移除分段點</dd><dt><kbd>[</kbd><kbd>]</kbd></dt><dd>上／下一個段落</dd><dt><kbd>O</kbd></dt><dd>段落結尾設在播放位置</dd><dt><kbd>Space</kbd></dt><dd>播放／暫停</dd><dt><kbd>F</kbd></dt><dd>切換播放線跟隨</dd><dt><kbd>Ctrl</kbd>+<kbd>Z</kbd></dt><dd>復原（再加 <kbd>Shift</kbd> 重做）</dd><dt><kbd>Esc</kbd></dt><dd>結束檢查</dd></dl>
+  <p>點色塊會選取那一段並跳到點的位置（按住 <kbd>Alt</kbd> 只選取）；拖曳接點的把手可以直接移動。</p>
+  <div class="row"><span class="sp"></span><button class="ghost" id="helpClose">關閉</button></div>
+</dialog>
+<dialog id="asrDlg" class="dlg" aria-labelledby="asrH">
   <h2 id="asrH">轉錄需要先載入模型</h2>
   <p>MC 和歌詞都用同一個模型 Qwen3-ASR-0.6B（Apache-2.0）。只需要載入一次，之後離線也能用。</p>
   <ul class="asrinfo"><li id="asrGpu">檢查 GPU 中…</li><li>大小：約 0.88 GB，存在這個瀏覽器的本機空間</li><li id="asrSpace"></li></ul>

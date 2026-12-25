@@ -168,6 +168,19 @@ await check('the time field: left alone it is drawn again without an edit; what 
   await p.keyboard.press('Enter'); await wait(80); assert.deepEqual(await ev(() => [__S.undo.length, document.querySelector('#eT').value]), [0, '5:00.0']);
   await (await p.$('#eT')).click({ count: 3 }); await p.keyboard.type('5:10'); await p.keyboard.press('Enter'); await wait(80); assert.deepEqual(await ev(() => [__S.blocks[3].s, document.querySelector('#eT').value]), [310, '5:10.0']);
 });
+await check('help: all of it on the screen, Esc and a click beside it close it, the keys behind it rest; tabs follow the arrows', async () => {
+  for (const [w, h] of [[1500, 1000], [390, 844]]) {
+    await p.setViewport({ width: w, height: h }); await load(ten); await (await p.$('#bHelp')).click(); await wait(100);
+    const r = await ev(() => { const d = document.querySelector('#helpDlg'), r = d.getBoundingClientRect(); return { open: d.open, in: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, wide: d.scrollWidth <= d.clientWidth }; });
+    assert.deepEqual(r, { open: true, in: true, wide: true }, w + ' px');
+    await p.keyboard.press('q'); assert.equal(await ev(() => __S.blocks.length), 10);
+    await p.keyboard.press('Escape'); assert.equal(await ev(() => document.querySelector('#helpDlg').open), false);
+    await (await p.$('#bHelp')).click(); await wait(50); await p.mouse.click(3, h - 3); assert.equal(await ev(() => document.querySelector('#helpDlg').open), false);
+  }
+  await p.setViewport({ width: 1500, height: 1000 }); await focus('.tabs [data-tab="list"]');
+  const at = () => ev(() => [document.activeElement.dataset.tab, document.querySelector('[data-pane]:not([hidden])').dataset.pane, document.querySelectorAll('.tabs [tabindex="0"]').length].join());
+  await p.keyboard.press('ArrowRight'); assert.equal(await at(), 'setlist,setlist,1'); await p.keyboard.press('End'); assert.equal(await at(), 'exp,exp,1'); await p.keyboard.press('ArrowRight'); assert.equal(await at(), 'list,list,1');
+});
 /* ----- the time line ----- */
 const pointer = `(type, id, x, y) => document.querySelector('#tl').dispatchEvent(new PointerEvent(type, { pointerId: id, clientX: x, clientY: y, bubbles: true, pointerType: 'touch', isPrimary: id === 1, button: 0, buttons: 1 }))`;
 const onEdge = async t => { const c = await (await p.$('#tl')).boundingBox(); return ev((t, c) => { document.querySelector('#tl').setPointerCapture = () => {}; return { x: c.x + ((t - __S.view.t0) / __S.view.span) * c.width, y: c.y + c.height * 0.4 }; }, t, c); };
