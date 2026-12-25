@@ -215,7 +215,8 @@ function eatBytes() {
   return modelBytes('eatModel', '/models/eat_mn10.fp16.onnx');
 }
 async function loadEAT(dev) {
-  const ort = await ortLib();
+  const t0 = ms0(),
+    ort = await ortLib();
   try {
     ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
   } catch (_) {}
@@ -268,7 +269,7 @@ async function loadEAT(dev) {
       try {
         r = await sess.run(feed);
       } catch (e) {
-        if (onCpu) throw e;
+        if (onCpu || (await gpuGone(t0))) throw e;
         perr('EfficientAT GPU run: ' + e.message);
         onCpu = true;
         sess = await ort.InferenceSession.create(bytes, { executionProviders: ['wasm'] });

@@ -46,6 +46,16 @@ addEventListener('unhandledrejection', e => perr('rejection: ' + (e.reason?.mess
   perfSave();
 })();
 const ms0 = () => performance.now();
+// a GPU that is listed but hands out no device freezes ONNX Runtime and the page with it (measured): ask it here first
+async function gpuGives() {
+  try {
+    (await (await navigator.gpu.requestAdapter()).requestDevice()).destroy();
+    return true;
+  } catch (e) {
+    perr('GPU: ' + e.message);
+    return false;
+  }
+}
 async function tryDevices(dev, fn, what, list) {
   const L = (
     list || [
@@ -58,7 +68,9 @@ async function tryDevices(dev, fn, what, list) {
   for (const [d, t] of L) {
     const t0 = ms0();
     try {
+      if (d === 'webgpu' && !(await gpuGives())) throw new Error('the GPU gives no device');
       const r = await fn(d, t);
+      if (d === 'webgpu') watchGPU();
       PERF.loads.push({
         what,
         dev: d,

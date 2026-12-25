@@ -26,6 +26,26 @@ function ortLib() {
     });
   return ORTP;
 }
+/* The GPU can go away under the page: its driver starts over, or the laptop slept. After that this copy of ONNX Runtime never runs
+   anything on the GPU again, and loading a model into it can freeze the page (both measured). So everything made with it is
+   forgotten, and the next use starts a fresh copy, which works. */
+let gpuLostAt = -1; // when it last happened
+const GPUDEVS = new WeakSet(); // devices that are watched
+async function watchGPU() {
+  const p = ORTP,
+    dev = await (await p)?.env.webgpu?.device;
+  if (!dev?.lost || GPUDEVS.has(dev)) return;
+  GPUDEVS.add(dev);
+  const { reason, message } = await dev.lost;
+  gpuLostAt = ms0();
+  perr(`GPU lost: ${reason} ${message}`);
+  if (ORTP !== p) return;
+  ORTP = null;
+  for (const k in FRONT) delete FRONT[k];
+  QWQ = null;
+}
+// was it lost since then? The browser says so a moment after the run that failed
+const gpuGone = async since => (await sleep(200), gpuLostAt > since);
 const sha256 = async b =>
   Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b)), x => x.toString(16).padStart(2, '0')).join('');
 async function fetchModel(url, label, sha) {
@@ -266,7 +286,8 @@ function f16to32(h) {
   return o;
 }
 async function loadYAM(dev) {
-  const ort = await ortLib();
+  const t0 = ms0(),
+    ort = await ortLib();
   try {
     ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
   } catch (_) {}
@@ -281,16 +302,18 @@ async function loadYAM(dev) {
     : document.getElementById('yamModel')
       ? await modelBytes('yamModel')
       : await fetchModel(YAM.url, '聲音分類（YAMNet）', YAM.sha);
-  const sess = await tryDevices(dev, d => ort.InferenceSession.create(bytes, { executionProviders: [d] }), 'YAMNet', [
-    ['webgpu', 'onnx'],
-    ['wasm', 'onnx']
-  ]);
+  const make = d => ort.InferenceSession.create(bytes, { executionProviders: [d] });
+  let sess = await tryDevices(dev, make, 'YAMNet', [
+      ['webgpu', 'onnx'],
+      ['wasm', 'onnx']
+    ]),
+    onCpu = PERF.last.dev !== 'webgpu';
   const inN = sess.inputNames[0],
     outN = sess.outputNames.includes('scores') ? 'scores' : sess.outputNames[0],
     G = { sp: [0, 1, 2, 3], si: [24, 25, 29, 31], mu: [132], cr: [61, 62, 64, 58, 65] };
   let f16 = false,
     front = null;
-  if ((PERF.last && PERF.last.dev === 'webgpu') || FORCEFRONT)
+  if (!onCpu || FORCEFRONT)
     try {
       front = await frontSess('yam');
     } catch (e) {
@@ -329,8 +352,14 @@ async function loadYAM(dev) {
         try {
           r = await runB(d, n);
         } catch (e) {
-          if (f16) throw e;
-          f16 = true;
+          if (!f16 && /expected: \(tensor\(float16\)\)/.test(e.message)) f16 = true;
+          else {
+            if (onCpu || (await gpuGone(t0))) throw e;
+            perr('YAMNet GPU run: ' + e.message);
+            onCpu = true;
+            sess = await make('wasm');
+            UI.notice('YAMNet 在 GPU 上執行失敗，改用 CPU', true);
+          }
           r = await runB(d, n);
         }
         sc.set(r.subarray(0, n * 521), i * 521);

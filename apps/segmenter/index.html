@@ -404,8 +404,7 @@ tr.part td {
 .kv input {
   width: 100%;
 }
-.txt,
-.lyr {
+.txt {
   border-top: 1px solid var(--line);
   margin-top: 12px;
   padding-top: 12px;
@@ -1645,6 +1644,8 @@ if (LOCAL || new URLSearchParams(location.search).has('hooks'))
     parseGT: (...a) => parseGT(...a),
     cfg: () => cfg(),
     labelStats: (...a) => labelStats(...a),
+    openMP4: f => openMP4(f),
+    openDecoded: f => openDecoded(f),
     readPCM: (...a) => readPCM(...a),
     getRange2: (...a) => getRange2(...a),
     transcribe: (...a) => transcribe(...a),
@@ -1696,7 +1697,7 @@ function toast(m, long, act) {
   toastT = setTimeout(() => el.classList.remove('on', 'act'), act ? 6000 : long ? 7000 : 3200);
 }
 /* the core layers report through UI: the web app shows progress, steps and notices as its progress bar and toasts;
-   a native shell can print them instead (ADR-002) */
+   a native shell can print them instead */
 const UI = {
   started: () => ($('#resume').hidden = true),
   // bar: a single progress bar instead of the step list (full analysis)
@@ -2191,8 +2192,19 @@ function applyFix(B) {
   return B;
 }
 /* ---------- audio sources ---------- */
+/* a file that could be read when it was picked and cannot any more: the browser only says so in English and without a way out.
+   It refuses for good once the file was changed, so only picking it again helps */
+function fileGone(e) {
+  return /^(NotReadableError|NotFoundError)$/.test(e?.name)
+    ? new Error('讀不到這個檔案了：它被移動、改過，或所在的磁碟已經退出。請重新開啟這個檔案')
+    : e;
+}
 async function rb(f, p, n) {
-  return new Uint8Array(await f.slice(p, p + n).arrayBuffer());
+  try {
+    return new Uint8Array(await f.slice(p, p + n).arrayBuffer());
+  } catch (e) {
+    throw fileGone(e);
+  }
 }
 function snapFps(f) {
   const L = [23.976, 24, 25, 29.97, 30, 50, 59.94, 60];
@@ -2216,17 +2228,18 @@ function boxes(u, a, b, cb) {
     a += sz;
   }
 }
-function fragSamples(moovB, moofs, tid) {
+/* t0: where the table in moov ends, for a first moof that does not say its time */
+function fragSamples(moovB, moofs, tid, t0 = 0) {
   const D = {};
   const walk = (u, a, b) =>
     boxes(u, a, b, (ty, s, e, dv) => {
-      if (ty === 'mvex') walk(u, s, e);
+      if (ty === 'moov' || ty === 'mvex') walk(u, s, e);
       else if (ty === 'trex' && dv.getUint32(s + 4) === tid)
         ((D.dur = dv.getUint32(s + 12)), (D.size = dv.getUint32(s + 16)));
     });
   walk(moovB, 0, moovB.length);
   const sm = [];
-  let t = 0;
+  let t = t0;
   for (const [pos, u] of moofs)
     boxes(u, 0, u.length, (ty, s, e) => {
       if (ty !== 'moof') return;
@@ -2234,6 +2247,7 @@ function fragSamples(moovB, moofs, tid) {
         if (ty2 !== 'traf') return;
         let ok = false,
           base = pos,
+          next = -1, // where the run before this one ended: a run that names no place goes on from there
           dd = D.dur || 1024,
           ds = D.size || 0;
         boxes(u, s2, e2, (t3, a, b, dv) => {
@@ -2260,7 +2274,7 @@ function fragSamples(moovB, moofs, tid) {
           else if (t3 === 'trun' && ok) {
             const n = dv.getUint32(a + 4);
             let p = a + 8,
-              off = base;
+              off = next < 0 ? base : next;
             if (fl & 1) {
               off = base + dv.getInt32(p);
               p += 4;
@@ -2287,6 +2301,7 @@ function fragSamples(moovB, moofs, tid) {
               off += sz;
               t += du;
             }
+            next = off;
           }
         });
       });
@@ -2344,9 +2359,14 @@ async function openMP4(f) {
   const at = info.audioTracks[0];
   if (!at) throw new Error('這個檔案沒有音軌');
   const trak = mp.getTrackById(at.id);
-  let sm = trak.samples;
-  if ((!sm || !sm.length) && moofs.length) sm = fragSamples(moovB, moofs, at.id);
-  if (!sm || !sm.length) throw new Error('無法解析這個 MP4 的取樣表');
+  let sm = trak.samples || [];
+  if (moofs.length) {
+    // fragmented: the table is in the moof boxes. Some recorders put the first piece in moov (ffmpeg without empty_moov): the rest follows it
+    const z = sm[sm.length - 1],
+      end = z ? z.cts + z.duration : 0;
+    sm = sm.concat(fragSamples(moovB, moofs, at.id, end).filter(x => x.cts >= end));
+  }
+  if (!sm.length) throw new Error('無法解析這個 MP4 的取樣表');
   const dsi = d => {
     if (!d) return null;
     if (d.tag === 5 && d.data) return d.data;
@@ -2388,7 +2408,7 @@ async function openMP4(f) {
     whole = sm.filter(x => x.offset + x.size <= f.size),
     cut = whole.length < sm.length; // the table promises more than the file holds: a download that stopped
   if (!whole.length) throw new Error('這個檔案不完整，沒有可以讀的聲音');
-  sm = whole;
+  sm = markHoles(whole, ts);
   const last = sm[sm.length - 1],
     shift = editShift(trak, mp.moov.mvhd.timescale, ts),
     dur =
@@ -2411,6 +2431,15 @@ async function openMP4(f) {
     w: vt ? vt.track_width : null,
     h: vt ? vt.track_height : null
   };
+}
+/* Packets missing in the middle (a recorder that dropped out, a stream that stalled): mark the sample after each hole of more than
+   0.1 s. A table in moov cannot say "nothing here", it gives the sample before the hole a long duration; fragments just jump. */
+function markHoles(sm, ts) {
+  for (let k = 1; k < sm.length; k++) {
+    const d = sm[k].cts - sm[k - 1].cts;
+    if (d - Math.min(sm[k - 1].duration || d, sm[k].duration || d) > ts / 10) sm[k].hole = 1;
+  }
+  return sm;
 }
 /* Where the player puts the start of the sound, in seconds: the empty edits before it, less what the first real edit skips
    (measured in Chrome: it plays by these). Under 0.1 s it is the encoder's own delay, about 20 ms, and left as it always was. */
@@ -2452,7 +2481,9 @@ async function pickCodec(codec, desc, sr, ch) {
 async function openDecoded(f) {
   if (f.size > 1.6e9)
     throw new Error('這個格式只支援 1.5 GB 以內的檔案。請先轉成 MP4，例如：ffmpeg -i 輸入檔 -c copy 輸出.mp4');
-  const ab = await f.arrayBuffer();
+  const ab = await f.arrayBuffer().catch(e => {
+    throw fileGone(e);
+  });
   const ctx = new OfflineAudioContext(1, SR, SR);
   let buf;
   try {
@@ -2582,7 +2613,8 @@ async function readMP4(src, t0, t1, onChunk, opt) {
     ts = src.ts,
     pre = opt && opt.pre != null ? opt.pre : 3;
   let i = Math.max(0, lb(sm, t0 * ts) - pre);
-  const iEnd = Math.min(sm.length, lb(sm, t1 * ts) + 1);
+  const iEnd = Math.min(sm.length, lb(sm, t1 * ts) + 1),
+    hole = k => k < iEnd && sm[k].hole; // packets are missing before sample k: what follows keeps its own time
   // made when the first sound comes out: HE-AAC decodes to twice the rate its container states
   let rs = null,
     rs2 = null;
@@ -2594,7 +2626,6 @@ async function readMP4(src, t0, t1, onChunk, opt) {
   let tBase = null,
     outN = 0,
     outN2 = 0,
-    err = null,
     pend = 0;
   const q = [];
   const dec = getDec(src);
@@ -2620,7 +2651,7 @@ async function readMP4(src, t0, t1, onChunk, opt) {
         j = i + 1;
       while (j < iEnd) {
         const s = sm[j];
-        if (s.offset < end || s.offset - end > mg || s.offset + s.size - start > 12e6) break;
+        if (hole(j) || s.offset < end || s.offset - end > mg || s.offset + s.size - start > 12e6) break;
         end = s.offset + s.size;
         j++;
       }
@@ -2640,7 +2671,7 @@ async function readMP4(src, t0, t1, onChunk, opt) {
         );
       }
       pend += end - start;
-      if (pend < 6e5 && j < iEnd) {
+      if (pend < 6e5 && j < iEnd && !hole(j)) {
         i = j;
         continue;
       }
@@ -2656,6 +2687,11 @@ async function readMP4(src, t0, t1, onChunk, opt) {
           outN2 += p2.length;
         }
         if (p.length || (p2 && p2.length)) await onChunk(p, t, p2, t2);
+      }
+      if (hole(j)) {
+        // start again at the time of the next sample
+        tBase = rs = rs2 = null;
+        outN = outN2 = 0;
       }
       i = j;
     }
@@ -2833,13 +2869,14 @@ const PERF = (() => {
   } catch (_) {}
   return { fmt: PERF_FMT, v: VER, runs: [], lyr: [], loads: [], errors: [], env: {} };
 })();
+let renderPerf = null; // draws the log in the console; 95-app sets it
 function perfSave() {
   for (const k of ['runs', 'lyr', 'loads']) if (PERF[k].length > 15) PERF[k] = PERF[k].slice(-15);
   if (PERF.errors.length > 30) PERF.errors = PERF.errors.slice(-30);
   try {
     localStorage.setItem('seg:perf', JSON.stringify(PERF));
   } catch (_) {}
-  if (window.renderPerf) renderPerf();
+  renderPerf?.();
 }
 function perr(m) {
   PERF.errors.push(new Date().toLocaleString() + ' ' + String(m).slice(0, 300));
@@ -2869,6 +2906,16 @@ addEventListener('unhandledrejection', e => perr('rejection: ' + (e.reason?.mess
   perfSave();
 })();
 const ms0 = () => performance.now();
+// a GPU that is listed but hands out no device freezes ONNX Runtime and the page with it (measured): ask it here first
+async function gpuGives() {
+  try {
+    (await (await navigator.gpu.requestAdapter()).requestDevice()).destroy();
+    return true;
+  } catch (e) {
+    perr('GPU: ' + e.message);
+    return false;
+  }
+}
 async function tryDevices(dev, fn, what, list) {
   const L = (
     list || [
@@ -2881,7 +2928,9 @@ async function tryDevices(dev, fn, what, list) {
   for (const [d, t] of L) {
     const t0 = ms0();
     try {
+      if (d === 'webgpu' && !(await gpuGives())) throw new Error('the GPU gives no device');
       const r = await fn(d, t);
+      if (d === 'webgpu') watchGPU();
       PERF.loads.push({
         what,
         dev: d,
@@ -3036,6 +3085,26 @@ function ortLib() {
     });
   return ORTP;
 }
+/* The GPU can go away under the page: its driver starts over, or the laptop slept. After that this copy of ONNX Runtime never runs
+   anything on the GPU again, and loading a model into it can freeze the page (both measured). So everything made with it is
+   forgotten, and the next use starts a fresh copy, which works. */
+let gpuLostAt = -1; // when it last happened
+const GPUDEVS = new WeakSet(); // devices that are watched
+async function watchGPU() {
+  const p = ORTP,
+    dev = await (await p)?.env.webgpu?.device;
+  if (!dev?.lost || GPUDEVS.has(dev)) return;
+  GPUDEVS.add(dev);
+  const { reason, message } = await dev.lost;
+  gpuLostAt = ms0();
+  perr(`GPU lost: ${reason} ${message}`);
+  if (ORTP !== p) return;
+  ORTP = null;
+  for (const k in FRONT) delete FRONT[k];
+  QWQ = null;
+}
+// was it lost since then? The browser says so a moment after the run that failed
+const gpuGone = async since => (await sleep(200), gpuLostAt > since);
 const sha256 = async b =>
   Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b)), x => x.toString(16).padStart(2, '0')).join('');
 async function fetchModel(url, label, sha) {
@@ -3276,7 +3345,8 @@ function f16to32(h) {
   return o;
 }
 async function loadYAM(dev) {
-  const ort = await ortLib();
+  const t0 = ms0(),
+    ort = await ortLib();
   try {
     ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
   } catch (_) {}
@@ -3289,18 +3359,20 @@ async function loadYAM(dev) {
         ).arrayBuffer()
       )
     : document.getElementById('yamModel')
-      ? await embBytes('yamModel')
+      ? await modelBytes('yamModel')
       : await fetchModel(YAM.url, '聲音分類（YAMNet）', YAM.sha);
-  const sess = await tryDevices(dev, d => ort.InferenceSession.create(bytes, { executionProviders: [d] }), 'YAMNet', [
-    ['webgpu', 'onnx'],
-    ['wasm', 'onnx']
-  ]);
+  const make = d => ort.InferenceSession.create(bytes, { executionProviders: [d] });
+  let sess = await tryDevices(dev, make, 'YAMNet', [
+      ['webgpu', 'onnx'],
+      ['wasm', 'onnx']
+    ]),
+    onCpu = PERF.last.dev !== 'webgpu';
   const inN = sess.inputNames[0],
     outN = sess.outputNames.includes('scores') ? 'scores' : sess.outputNames[0],
     G = { sp: [0, 1, 2, 3], si: [24, 25, 29, 31], mu: [132], cr: [61, 62, 64, 58, 65] };
   let f16 = false,
     front = null;
-  if ((PERF.last && PERF.last.dev === 'webgpu') || FORCEFRONT)
+  if (!onCpu || FORCEFRONT)
     try {
       front = await frontSess('yam');
     } catch (e) {
@@ -3339,8 +3411,14 @@ async function loadYAM(dev) {
         try {
           r = await runB(d, n);
         } catch (e) {
-          if (f16) throw e;
-          f16 = true;
+          if (!f16 && /expected: \(tensor\(float16\)\)/.test(e.message)) f16 = true;
+          else {
+            if (onCpu || (await gpuGone(t0))) throw e;
+            perr('YAMNet GPU run: ' + e.message);
+            onCpu = true;
+            sess = await make('wasm');
+            UI.notice('YAMNet 在 GPU 上執行失敗，改用 CPU', true);
+          }
           r = await runB(d, n);
         }
         sc.set(r.subarray(0, n * 521), i * 521);
@@ -3560,11 +3638,21 @@ function frontSess(name) {
     }))
   );
 }
+/* a classifier's file, kept once it is here: the hosted page fetches it, and without this every analysis fetched it again,
+   so a page left open could not load its model any more when the network was gone */
+const MODELB = {};
+function modelBytes(id, local) {
+  return (MODELB[id] ||= embBytes(id, local).catch(e => {
+    delete MODELB[id];
+    throw e;
+  }));
+}
 function eatBytes() {
-  return embBytes('eatModel', '/models/eat_mn10.fp16.onnx');
+  return modelBytes('eatModel', '/models/eat_mn10.fp16.onnx');
 }
 async function loadEAT(dev) {
-  const ort = await ortLib();
+  const t0 = ms0(),
+    ort = await ortLib();
   try {
     ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
   } catch (_) {}
@@ -3617,7 +3705,7 @@ async function loadEAT(dev) {
       try {
         r = await sess.run(feed);
       } catch (e) {
-        if (onCpu) throw e;
+        if (onCpu || (await gpuGone(t0))) throw e;
         perr('EfficientAT GPU run: ' + e.message);
         onCpu = true;
         sess = await ort.InferenceSession.create(bytes, { executionProviders: ['wasm'] });
@@ -3643,7 +3731,7 @@ async function loadEAT(dev) {
   return { len: 10, sr2: rate, front: !!front, runW, spec };
 }
 /* Qwen3-ASR-0.6B (Alibaba Qwen, Apache-2.0), ONNX layout v2 by jiangzhuo9357 (q4f16, WebGPU with shader-f16).
-   Pure pipeline: log-mel → encoder → prompt embeddings → greedy decode → text. No DOM here (the CLI and tests load it too). */
+   Pure pipeline: log-mel → encoder → prompt embeddings → greedy decode → text. No DOM here. */
 const QW = {
   repo: 'https://huggingface.co/jiangzhuo9357/Qwen3-ASR-0.6B-ONNX/resolve/4a01b95fafe2c9e3af77e33c18bbb7de349c62f6/', // pinned revision
   files: [
@@ -3800,10 +3888,6 @@ function qwArgmax(lg) {
   }
   return best;
 }
-const qwTokens = T => {
-  const cv = t => Math.floor((t + 1) / 2);
-  return cv(cv(cv(T % 100))) + 13 * Math.floor(T / 100);
-};
 // GPT-2 byte-level BPE: token string → bytes
 const QW_BYTE = (() => {
   const bs = [];
@@ -3899,8 +3983,7 @@ async function qwRun1(Q, pcm, lang, sig, opt, held) {
   const { ort, pc } = Q,
     P = pc.prompt,
     H = QW.H,
-    mel = qwMel(pcm, Q.filt),
-    A = qwTokens(mel.T);
+    mel = qwMel(pcm, Q.filt);
   if (mel.T < 10) return { text: '', finish: 'short', tokens: 0 };
   const ef = await Q.enc.run({ mel: new ort.Tensor('float32', mel.data, [1, 128, mel.T]) }),
     af = ef.audio_features,
@@ -4099,7 +4182,7 @@ function fileErr(e, where) {
     return e;
   return new Error(
     `瀏覽器拒絕讀取${where}。常見原因：檔案在 iCloud／OneDrive 等雲端資料夾、還沒下載到本機；選取後檔案又被移動或修改；或選的資料夾裡檔案太多。` +
-      '請把模型檔放到一個本機的新資料夾（例如「下載」裡），只選那個資料夾或直接選那 10 個檔案；也可以改用「從 Hugging Face 下載」。'
+      `請把模型檔放到一個本機的新資料夾（例如「下載」裡），只選那個資料夾，或直接選那 ${QW.files.length} 個檔案；也可以改用「從 Hugging Face 下載」。`
   );
 }
 async function qwGet(n) {
@@ -4125,6 +4208,7 @@ async function gpuF16() {
     const info = a.info || {},
       name = [info.vendor, info.description || info.architecture].filter(Boolean).join(' ');
     if (!a.features.has('shader-f16')) return { ok: false, name, why: 'GPU 不支援 f16 運算（shader-f16）' };
+    (await a.requestDevice()).destroy(); // see gpuGives
     return { ok: true, name };
   } catch (e) {
     return { ok: false, why: 'GPU 檢查失敗：' + e.message };
@@ -4181,7 +4265,7 @@ async function qwFromFolder(list, onProg, sig) {
   for (const f of list) if (QW.files.some(([n]) => n === f.name)) by[f.name] = f;
   const miss = QW.files.filter(([n, size]) => !by[n] || by[n].size !== size).map(([n]) => n);
   if (miss.length)
-    throw new Error('缺少或大小不對：' + miss.join('、') + '。請選含有這 8 個模型檔的資料夾，或直接選這些檔案。');
+    throw new Error('缺少或大小不對：' + miss.join('、') + '。請選含有這 ' + QW.files.length + ' 個模型檔的資料夾，或直接選這些檔案。');
   try {
     await qwDB();
   } catch (e) {
@@ -4212,7 +4296,7 @@ async function qwFromFolder(list, onProg, sig) {
 }
 /* ---------- transcription: talk blocks → sentences with times, lyric snippets. Reports through UI, no page access ---------- */
 // batch state. ac: stops the block being transcribed; lyric: the same for a lyric run (the two take turns: they share the model)
-const TX = { queue: [], cur: null, ac: null, lyric: null, running: false, done: 0, total: 0 };
+const TX = { queue: [], cur: null, ac: null, lyric: null, running: false, fetching: false, done: 0, total: 0 }; // fetching: the model is being downloaded or copied
 const asrLang = () => {
   try {
     return localStorage.getItem('seg:asrLang') || 'auto';
@@ -4234,6 +4318,7 @@ async function getQwen() {
         u => new Float32Array(u.buffer, u.byteOffset, u.byteLength / 4)
       ),
       Q = await qwLoad(qwGet, ort, ep, await m);
+    if (ep === 'webgpu') watchGPU();
     Q.loadSec = +((ms0() - t0) / 1000).toFixed(1);
     Q.ep = ep;
     return (QWQ = Q);
@@ -4289,7 +4374,6 @@ function toLines(text, a, z, flag) {
     return l;
   });
 }
-// one range of a block → lines
 /* one range of a block → lines. The language is detected on the first clean piece and then kept for the
    rest of the range (a known language goes into the prompt, which the model's README recommends).
    A piece that hit the length limit runs again with twice the limit; one that looped is split at its
@@ -4482,6 +4566,7 @@ const SUB_MAXC = { zh: 16, yue: 16, ja: 13, ko: 16, en: 42, other: 42 },
   SUB_CLOSE = /^[。，、！？」』）),.!?；;：:…]$/, // never starts a line
   SUB_OPEN = /^[「『（(“‘《〈【]$/; // never ends a line
 let SUBM = null; // name → parsed model, or null when not available
+// the tests hand the models in (they have no page to read them from); so would a native shell
 function subSetModels(m) {
   SUBM = {};
   for (const k of ['ja', 'zht']) SUBM[k] = m && m[k] ? subModel(m[k]) : null;
@@ -4494,12 +4579,6 @@ function subModel(raw) {
     for (const x of g[k].values()) tot += x;
   }
   return { g, tot };
-}
-const SUB_WM = new WeakMap(); // raw model object → parsed, for models passed in per call
-function subModelOf(raw) {
-  if (!raw) return null;
-  if (!SUB_WM.has(raw)) SUB_WM.set(raw, subModel(raw));
-  return SUB_WM.get(raw);
 }
 function subGetModel(k) {
   if (!SUBM) SUBM = {};
@@ -4567,12 +4646,12 @@ function subWidth(str, L) {
 }
 const subAlnum = ch => /^[A-Za-z0-9À-ɏ'’]$/.test(ch || '');
 // phrase start indices (into the character array c), always beginning with 0
-function subCuts(c, L, models) {
+function subCuts(c, L) {
   if (!c.length) return [];
   let cuts;
   if (SUB_CJK[L] && L !== 'ko') {
     const k = L === 'ja' ? 'ja' : 'zht',
-      M = models ? subModelOf(models[k]) : subGetModel(k);
+      M = subGetModel(k);
     // without a model: every character is a phrase (Latin words stay whole below)
     cuts = M ? subBudoux(M, c) : c.map((_, i) => i).slice(1);
     // never inside a Latin word or number, never before closing / after opening punctuation, never before a space
@@ -4589,9 +4668,10 @@ function subCuts(c, L, models) {
   }
   return [0, ...cuts];
 }
-function subPhrases(text, L, models) {
+// used by the tests only
+function subPhrases(text, L) {
   const c = Array.from(String(text || '')),
-    cuts = subCuts(c, L, models);
+    cuts = subCuts(c, L);
   return cuts.map((a, j) => c.slice(a, j + 1 < cuts.length ? cuts[j + 1] : c.length).join(''));
 }
 // per-character start/end times: from word/char timing l.w when present, else proportional to width within [s, e]
@@ -4687,7 +4767,7 @@ function subLayout(c, a, b, cuts, L, o) {
   }
   return best ? [S(a, best.k), S(best.k, b)] : null;
 }
-function subCues(lines, lang, opts, models) {
+function subCues(lines, lang, opts) {
   const o = Object.assign({ fps: 30, maxLines: 2, minDur: 5 / 6, maxDur: 7, chainGap: 0.5, gapFrames: 2, pause: 0.5 }, opts || {});
   const gap = o.gapFrames / o.fps,
     r3 = x => Math.round(x * 1000) / 1000,
@@ -4698,7 +4778,7 @@ function subCues(lines, lang, opts, models) {
     const L = subLang(lang, text),
       lo = Object.assign({}, o, { maxChars: (opts && opts.maxChars) || SUB_MAXC[L] }),
       c = Array.from(text),
-      cuts = subCuts(c, L, models),
+      cuts = subCuts(c, L),
       { st, en } = subCharTimes(l, c, L);
     // a phrase wider than a line is split by characters (last resort)
     const ph = [];
@@ -4959,7 +5039,7 @@ function heurP(f) {
   return { sp, si: mu * 0.6 * (1 - sp), mu: mu * (1 - sp * 0.5), cr };
 }
 function plab(p, ref) {
-  return labOf(p.sp, p.si, p.mu, p.cr, p.db, Math.max(-62, ref - PRM.quietDb), ref);
+  return labOf(p.sp, p.si, p.mu, p.cr, p.db, Math.max(-62, ref - PRM.quietDb));
 }
 function ioReport(IO) {
   const best = Math.max(0, ...Object.values(IO.mbps));
@@ -4979,12 +5059,14 @@ function ioReport(IO) {
 const idb = (() => {
   let dbp = null;
   const open = () =>
-    dbp ||
-    (dbp = new Promise((res, rej) => {
+    (dbp ||= new Promise((res, rej) => {
       const r = indexedDB.open('seg-probes', 1);
       r.onupgradeneeded = () => r.result.createObjectStore('p');
       r.onsuccess = () => res(r.result);
       r.onerror = () => rej(r.error);
+    }).catch(e => {
+      dbp = null; // tried again next time
+      throw e;
     }));
   const tx = async (mode, fn) => {
     const db = await open();
@@ -5149,7 +5231,6 @@ async function runFull({ models: MS, dur, src, sig }, FM, cb) {
   const need2 = !!MS.eat,
     R2 = MS.eat ? MS.eat.sr2 : 32000,
     G = FULL.grid,
-    W = WIN / SR,
     st = { read: 0, wait: 0, inf: {} },
     nx = { g: 0, eat: 0 };
   FM.vecModel = MS.eat ? 'eat' : null;
@@ -5292,11 +5373,7 @@ function fuseP(FM) {
       };
     });
   }
-  const ref = pct(
-      G.map(g => g.db),
-      0.75
-    ),
-    vm = FM.vecModel;
+  const vm = FM.vecModel;
   return G.map((g, i) => {
     const o = {
       t: g.t,
@@ -5393,7 +5470,7 @@ function labelStats(c) {
   const ref = pct(c.db, 0.75),
     q = Math.max(-62, ref - PRM.quietDb),
     n = [0, 0, 0, 0];
-  for (let s = 0; s < c.n; s++) n[labOf(c.sp[s], c.si[s], c.mu[s], c.cr[s], c.db[s], q, ref)]++;
+  for (let s = 0; s < c.n; s++) n[labOf(c.sp[s], c.si[s], c.mu[s], c.cr[s], c.db[s], q)]++;
   let sp = 0;
   for (let s = 0; s < c.n; s++) if (c.sp[s] > sp) sp = c.sp[s];
   return {
@@ -5428,8 +5505,8 @@ function rebuild(P, fin, upto) {
   });
   docChanged();
   if (!fin || !C.songs) return '';
-  if (edited) return '。你在分析中手動編輯過，所以沒有套用「歌曲數」，需要的話可到設定按「套用」重切';
-  return songCount(S.blocks) === C.songs ? '' : `。切不出指定的 ${C.songs} 首，這是最接近的結果`;
+  if (edited) return '你在分析中手動編輯過，所以沒有套用「歌曲數」，需要的話可到設定按「重算」';
+  return songCount(S.blocks) === C.songs ? '' : `切不出指定的 ${C.songs} 首，這是最接近的結果`;
 }
 /* ---------- one analysis run ----------
    runAnalysis: settings, models, cache, then analyseFull or analyseQuick (they return the probes), then the final blocks, the
@@ -5449,7 +5526,7 @@ async function runAnalysis() {
     startBlank(R);
     if (await fromCache(R)) return;
     const res = await (R.full ? analyseFull(R) : analyseQuick(R));
-    const note = rebuild(res.P, true);
+    R.note = rebuild(res.P, true);
     S.P = res.P;
     try {
       const { shift, outSr } = R.src;
@@ -5458,23 +5535,34 @@ async function runAnalysis() {
       perr('cache write: ' + e.message);
     }
     logResult(R);
-    const { songs, parts } = R.log;
+    const { songs, parts } = R.log,
+      more = closing(R);
     UI.notice(
       (R.full
         ? `完整分析完成：${songs} 首歌、${parts} 個分段`
         : `分析完成：${songs} 首歌、${parts} 個分段（抽樣 ${R.n.probes} 處）`) +
-        note +
-        kept(R),
-      !!(note || R.before)
+        more,
+      !!more
     );
   } catch (e) {
-    const cancelled = e.message === CANCELLED;
+    const cancelled = e.message === CANCELLED,
+      why =
+        !cancelled && R.C.dev === 'webgpu' && (await gpuGone(R.t0))
+          ? 'GPU 中斷了（驅動程式重新啟動，或電腦休眠過）。請再分析一次；一直發生的話，到設定把「運算」改成 CPU'
+          : e.message;
     R.log.status = cancelled ? 'cancelled' : 'failed: ' + e.message;
     if (!cancelled) {
       console.error(e);
       perr('analysis: ' + e.message);
     }
-    UI.notice((cancelled ? '已取消分析' : '分析失敗：' + e.message) + (R.before || (!R.begun && S.blocks.length) ? '，原本的結果還在' : ''), !cancelled);
+    // a first analysis that stops leaves what it had found on screen: that must not pass for a result
+    const left =
+      R.before || (!R.begun && S.blocks.length)
+        ? '，原本的結果還在'
+        : !cancelled && S.blocks.length
+          ? '。畫面上是分析到一半的段落，請重新分析'
+          : '';
+    UI.notice((cancelled ? '已取消分析' : '分析失敗：' + why) + left, !cancelled);
   } finally {
     stopJob(R.ac); // reads that were started ahead
     RUN = null;
@@ -5495,7 +5583,16 @@ async function runAnalysis() {
     UI.update();
   }
 }
-const kept = R => (R.before ? '。對得上的歌名已保留，按復原可回到上次的結果' : '');
+// what the closing message adds to the numbers
+function closing(R) {
+  const more = [
+    R.note, // the song count the user asked for
+    R.before && '對得上的歌名已保留，按復原可回到上次的結果',
+    // fell back to the rules alone: the last word must not read like a normal result
+    R.noModel && `${MN[R.C.model]} 沒有載入（${R.noModel}），這是簡易模式的結果，比較粗略；排除後請按「重新分析」`
+  ];
+  return more.filter(Boolean).map(x => '。' + x).join('');
+}
 function newRun(C) {
   const f = S.file,
     log = {
@@ -5551,6 +5648,7 @@ async function loadModels(R) {
   } catch (e) {
     console.warn(e);
     perr(m + ' load: ' + e.message);
+    R.noModel = /Failed to fetch|NetworkError|Load failed|HTTP \d/.test(e.message) ? '連不上網路或檔案下載失敗' : e.message;
     UI.notice(`${MN[m]} 載入失敗，改用簡易模式：` + e.message, true);
   }
   const ok = R.models[m];
@@ -5594,11 +5692,12 @@ async function fromCache(R) {
   R.log.cachedProbes = P.length;
   if (!P.length) return false;
   UI.steps(4, 1, `用已儲存的分析結果重算（不讀影片）……`);
-  const note = rebuild(P, true);
+  R.note = rebuild(P, true);
   S.P = P;
   R.log.recomputeOnly = true;
   logResult(R);
-  UI.notice(`已用儲存的分析結果重算：${R.log.songs} 首歌、${R.log.parts} 個分段` + note + kept(R), !!(note || R.before));
+  const more = closing(R);
+  UI.notice(`已用儲存的分析結果重算：${R.log.songs} 首歌、${R.log.parts} 個分段` + more, !!more);
   return true;
 }
 // redraw the blocks from what is known so far
@@ -5982,7 +6081,7 @@ function savePrm() {
     );
   } catch (_) {}
 }
-function labOf(sp, si, mu, cr, db, qth, ref) {
+function labOf(sp, si, mu, cr, db, qth) {
   const P = PRM,
     talk = sp > P.tsp && sp > si * P.spRatio;
   if (db < qth) return talk ? 1 : 3;
@@ -5998,7 +6097,7 @@ function labOf(sp, si, mu, cr, db, qth, ref) {
 }
 /* ---------- segmentation ---------- */
 /* what the decision layer reads besides the curves: the 0.1-s loudness envelope, the show length and an id source.
-   The app passes its own state; tests or a native shell can pass their own (ADR-002). */
+   The app passes its own state; tests or a native shell can pass their own. */
 function coreCtx() {
   return { env: S.env, dur: S.dur, nextId: docId };
 }
@@ -6013,7 +6112,7 @@ function segment(c, C, ctx = coreCtx()) {
       si = c.si[s],
       mu = c.mu[s],
       cr = c.cr[s];
-    lab[s] = labOf(sp, si, mu, cr, c.db[s], qth, ref);
+    lab[s] = labOf(sp, si, mu, cr, c.db[s], qth);
   }
   const sm = new Uint8Array(n),
     SR2 = Math.round(PRM.smooth);
@@ -6158,7 +6257,7 @@ function segment(c, C, ctx = coreCtx()) {
   }
   for (let i = 1; i < out.length; i++)
     if (out[i].type === 'song' && out[i - 1].type === 'song')
-      out[i].conf = Math.round((out[i - 1].confNext ?? 0.5) * 100) / 100;
+      out[i].conf = Math.round(clamp(out[i - 1].confNext ?? 0.5) * 100) / 100;
   out.forEach(b => delete b.confNext);
   if (out.length) {
     out[0].s = 0;
@@ -6516,6 +6615,8 @@ function regionTable(s, e, nov) {
   for (let j = 1; j < J; j++) {
     const inner = j < J - 1;
     for (let i = 0; i < j; i++) {
+      // a cut never leaves a song under half a minute (as in splitB), however many songs were asked for
+      if (P[j].t - P[i].t < 30 && (i > 0 || inner)) continue;
       const base = pr(P[j].t - P[i].t) + (inner ? PRM.novW * (P[j].v - PRM.novTh) : 0);
       for (let m = 0; m <= K; m++) {
         if (dp[i][m] === -Infinity) continue;
@@ -6532,7 +6633,7 @@ function regionTable(s, e, nov) {
   const res = [];
   for (let m = 0; m <= K; m++) {
     if (dp[J - 1][m] === -Infinity) {
-      res.push({ v: -1e9, cuts: [] });
+      res.push({ v: -Infinity, cuts: [] }); // cannot be cut that often
       continue;
     }
     const cuts = [];
@@ -6894,6 +6995,7 @@ const movedNote = p => (p.moved ? `。這支影片的聲音從 ${(S.shift || 0).
 // p: from readProject
 function applyProject(p) {
   cancelText();
+  SAVED.lost = false; // another show
   S.dur = p.dur;
   S.shift = p.shift || 0;
   S.fps = p.fps || S.fps;
@@ -6916,18 +7018,65 @@ function applyProject(p) {
   showMode();
   if (!S.view.span || S.view.t0 + S.view.span > S.dur + 1) S.view = { t0: 0, span: Math.min(S.dur, 900) };
 }
+/* The browser gives a page about 5 MB here and a two-hour show takes 0.3 MB of it, nearly all curves: after some 17 shows
+   nothing more could be saved. So when it is full, the show saved longest ago gives up its curves. Its segments, names and
+   text stay; the curves come back from the stored analysis when it is opened again (curvesBack). False: nothing left to drop. */
+function makeRoom(keep) {
+  let old = null;
+  for (const k of Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i))) {
+    if (k === keep || !/^seg:.*\|\d+$/.test(k)) continue;
+    try {
+      const p = JSON.parse(localStorage.getItem(k));
+      if (p?.cur && Array.isArray(p.blocks) && (!old || String(p.saved) < String(old.p.saved))) old = { k, p };
+    } catch (_) {} // not a show
+  }
+  if (!old) return false;
+  localStorage.setItem(old.k, JSON.stringify({ ...old.p, cur: null }));
+  return true;
+}
+function store(k, v) {
+  for (;;)
+    try {
+      return localStorage.setItem(k, v);
+    } catch (e) {
+      if (!/quota/i.test(e.name) || !makeRoom(k)) throw e;
+    }
+}
+// a saved show that gave up its curves: build them again from its stored analysis, if the browser still has it
+async function curvesBack() {
+  const doc = S.docNo,
+    P = await ensureP();
+  if (!P || S.docNo !== doc || S.busy || S.cur) return;
+  useCurves(P);
+  UI.update();
+}
+const SAVED = {
+  lost: false, // the show on screen has edits that are stored nowhere: the browser refused, or it is a project file without its video
+  told: false // the user was told that the browser refuses
+};
 function save() {
-  if (!S.key || !S.blocks.length || S.busy) return;
+  if (!S.blocks.length || S.busy) return;
+  if (!S.key) return void (SAVED.lost = true);
   try {
-    localStorage.setItem('seg:' + S.key, JSON.stringify(project()));
+    store('seg:' + S.key, JSON.stringify(project()));
+    SAVED.lost = false;
   } catch (e) {
+    SAVED.lost = true;
     perr('save: ' + e.message);
-    if (!save.warned) {
-      save.warned = 1;
-      toast('無法儲存編輯（瀏覽器儲存空間不足或被停用），請用「匯出專案檔」', true);
+    if (!SAVED.told) {
+      SAVED.told = true;
+      toast('無法儲存編輯（瀏覽器儲存空間不足或被停用）。離開前請到「匯出」分頁下載專案檔', true);
     }
   }
 }
+/* closing or reloading the tab would lose something: an analysis, a transcription or a model download that is running, or edits
+   stored nowhere. Then the browser asks first; in every other case it must not */
+const leaveLoses = () => S.busy || TX.running || TX.fetching || SAVED.lost;
+addEventListener('beforeunload', e => {
+  if (!leaveLoses()) return;
+  e.preventDefault();
+  e.returnValue = true; // older browsers ask only for this
+});
 // the transcript as an older version stored it, kept once beside the show before it is saved in the new form
 function keepV1(k, p) {
   const T = p.v >= 2 ? [] : p.blocks.filter(b => b.text).map(({ s, e, text }) => ({ s, e, text }));
@@ -7267,7 +7416,6 @@ function paint() {
     g.strokeRect(tx(b.s) + 1.25, by + 1.25, tx(b.e) - tx(b.s) - 2.5, bh - 2.5);
   }
   const FR = S.frontier;
-  let hatch = null;
   if (FR != null) {
     const pc = document.createElement('canvas');
     pc.width = pc.height = 8;
@@ -7278,8 +7426,7 @@ function paint() {
     q.moveTo(0, 8);
     q.lineTo(8, 0);
     q.stroke();
-    hatch = g.createPattern(pc, 'repeat');
-    g.fillStyle = hatch;
+    g.fillStyle = g.createPattern(pc, 'repeat');
     g.fillRect(ox(FR), oy, W - ox(FR), oh);
     const fx = tx(FR);
     if (fx < W) {
@@ -7354,16 +7501,15 @@ function paint() {
   S.parts.forEach((t, i) => {
     const x = tx(t);
     if (x < -40 || x > W + 40) return;
-    const pc0 = partColor(i + 1);
+    const pc = partColor(i + 1);
     g.fillStyle = C.ink;
     g.fillRect(x - 2, ry, 4, cy + ch - ry);
-    g.fillStyle = pc0;
+    g.fillStyle = pc;
     g.fillRect(x - 1, ry, 2, cy + ch - ry);
     const lbl = `⋮⋮ 第 ${i + 2} 段`;
     g.font = '600 12px system-ui,"Microsoft JhengHei UI","PingFang TC",sans-serif';
     const tw = g.measureText(lbl).width + 12;
-    const lx = Math.min(W - tw, x + 3),
-      pc = partColor(i + 1);
+    const lx = Math.min(W - tw, x + 3);
     g.fillStyle = pc;
     g.fillRect(lx, ry + 2, tw, rh - 4);
     g.fillStyle = inkOn(pc);
@@ -8131,21 +8277,6 @@ function renderSel() {
 <button class="ghost" data-a="cut"${i ? '' : ' disabled'}>${cut ? '移除這裡的分段點' : '從這裡開始新的一段'} <kbd>B</kbd></button></div>
   ${textSection(i)}`;
 }
-$('#sel').addEventListener('change', e => {
-  const i = S.sel,
-    b = S.blocks[i];
-  if (!b) return;
-  const id = e.target.id;
-  if (id === 'sType') setType(i, e.target.value);
-  else if (id === 'sName') docEdit(() => opName(i, e.target.value));
-  else if (id === 'sStart' || id === 'sEnd') {
-    const t = parseT(e.target.value);
-    if (isNaN(t)) return renderSel();
-    const j = id === 'sStart' ? i : i + 1;
-    if (j < 1 || j >= S.blocks.length) return;
-    setEdge(j, t);
-  }
-});
 function setType(i, ty) {
   const b = S.blocks[i];
   if (!b || b.type === ty) return;
@@ -8157,41 +8288,11 @@ $('#sel').addEventListener('click', e => {
     setType(S.sel, tb.dataset.type);
     return;
   }
-  const nb = e.target.closest('[data-n]'),
-    ne = e.target.closest('.nud');
-  if (nb && ne) {
-    nudgeEdge(+ne.dataset.e, +nb.dataset.n);
-    return;
-  }
   const a = e.target.closest('[data-a]')?.dataset.a,
     i = S.sel,
     b = S.blocks[i];
   if (!a || !b) return;
-  if (ne && a === 'toPlay') {
-    setEdge(+ne.dataset.e, vid.currentTime);
-    return;
-  }
-  if (ne && a === 'hear') {
-    S.edge = +ne.dataset.e;
-    hearEdge(S.edge);
-    renderAll();
-    return;
-  }
-  if (a === 'eS' || a === 'eE') {
-    S.edge = a === 'eS' ? i : i + 1;
-    renderAll();
-    return;
-  }
-  if (a === 'play') {
-    seek(b.s);
-    vid.play().catch(() => {});
-  } else if (a === 'edge') {
-    seek(b.s - 5);
-    vid.play().catch(() => {});
-  } else if (a === 'split') splitAt(vid.currentTime);
-  else if (a === 'prev') mergeNext(i - 1);
-  else if (a === 'next') mergeNext(i);
-  else if (a === 'cut') togglePart(i);
+  if (a === 'cut') togglePart(i);
   else if (a === 'lyr' || a === 'lyrHere' || a === 'lyrAll')
     recogniseLyric(i, { lyr: 'mid', lyrHere: 'here', lyrAll: 'all' }[a]);
   else if (a === 'txThis') transcribe([b.id]);
@@ -8274,6 +8375,7 @@ function modelCard() {
       sig = ac.signal;
     const run = async f => {
       lock(true);
+      TX.fetching = true;
       try {
         await f();
         res();
@@ -8281,6 +8383,8 @@ function modelCard() {
       } catch (e) {
         $('#asrErr').textContent = e.message;
         lock(false);
+      } finally {
+        TX.fetching = false;
       }
     };
     $('#asrDl').onclick = () => run(() => qwDownload(prog, sig));
@@ -8507,8 +8611,11 @@ function fmtH(t) {
   t = Math.round(t);
   return `${Math.floor(t / 3600)}:${pad(Math.floor((t % 3600) / 60))}:${pad(t % 60)}`;
 }
-function tc(t, fps, df, hour) {
-  let f = Math.round(t * fps);
+// frames per second as editing programs count them: 29.97 is 30000/1001, so a mark three hours in still lands on its frame
+const realFps = fps => ({ 23.976: 24000 / 1001, 29.97: 30000 / 1001, 59.94: 60000 / 1001 })[fps] || fps,
+  frameAt = (t, fps) => Math.round(t * realFps(fps));
+const tc = (t, fps, df, hour) => tcOf(frameAt(t, fps), fps, df, hour);
+function tcOf(f, fps, df, hour) {
   const nom = Math.round(fps);
   if (df) {
     const d = fps > 40 ? 4 : 2,
@@ -8529,12 +8636,12 @@ function edl(a, b, talk, fps, df, hour) {
   const ev = [];
   let n = 1;
   const add = (t, len, colr, lbl) => {
-    const x = t - a,
-      i1 = tc(x, fps, df, hour),
-      i2 = tc(x + 1 / fps, fps, df, hour),
+    const f = frameAt(t - a, fps), // the event is one frame long, whatever the rounding
+      i1 = tcOf(f, fps, df, hour),
+      i2 = tcOf(f + 1, fps, df, hour),
       num = String(n++).padStart(3, '0');
     ev.push(
-      `${num}  001      V     C        ${i1} ${i2} ${i1} ${i2}  \n |C:${colr} |M:${lbl.replace(/\|/g, '/')} |D:${Math.max(1, Math.round(len * fps))}`
+      `${num}  001      V     C        ${i1} ${i2} ${i1} ${i2}  \n |C:${colr} |M:${lbl.replace(/\|/g, '/')} |D:${Math.max(1, frameAt(len, fps))}`
     );
   };
   const marks = [
@@ -8562,7 +8669,7 @@ function fcp(a, b, talk, fps) {
     59.94: [1001, 60000],
     60: [100, 6000]
   }[fps] || [100, Math.round(fps * 100)];
-  const R = t => `${Math.round(t * fps) * FD[0]}/${FD[1]}s`,
+  const R = t => `${frameAt(t, fps) * FD[0]}/${FD[1]}s`,
     x = s => esc(s).replace(/'/g, '&apos;'),
     nm = S.file?.name || S.projFile?.name || 'concert.mp4',
     dur = b - a;
@@ -8614,7 +8721,7 @@ function csv(a, b, fps) {
   const q = s => `"${String(s).replace(/"/g, '""')}"`,
     r = [['類型', '歌曲編號', '名稱', '開始', '結束', '長度', '開始時間碼', '信心', '歌詞片段'].map(q).join(',')];
   let k = 0;
-  S.blocks.forEach((x, i) => {
+  S.blocks.forEach(x => {
     if (x.type === 'song') k++;
     if (x.e <= a + 1 || x.s >= b - 1) return;
     const s = Math.max(a, x.s) - a,
@@ -8764,6 +8871,7 @@ $('#xDl').onclick = () => {
   document.body.appendChild(a);
   a.click();
   a.remove();
+  if (expCache.mime === 'application/json') SAVED.lost = false; // the edits are in the downloaded project file
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 };
 /* ---------- file open / tabs / keys ---------- */
@@ -8819,7 +8927,6 @@ async function startAuto() {
       if (S.docNo !== doc) return; // another file was opened meanwhile
       if (c && c.FM && cacheFits(c, S.src)) {
         $('#cMode').value = 'full';
-        applyMode();
         toast('這支影片做過完整分析，直接用那份結果重算');
       }
     }
@@ -8933,6 +9040,7 @@ function showFile(f, src, envi) {
     return;
   }
   docReset({ names: true });
+  SAVED.lost = false; // another show
   S.cur = null;
   S.P = null;
   S.FM = null;
@@ -8958,6 +9066,7 @@ function showFile(f, src, envi) {
     keepV1(S.key, raw);
     applyProject(sv);
     renderAll();
+    if (!S.cur) curvesBack();
     if (sv.moved) toast('已載入' + movedNote(sv), true);
   };
   // the last result is loaded first: the new analysis then keeps its names and transcript, and can be undone or cancelled
@@ -9187,6 +9296,7 @@ document.addEventListener('click', e => {
 function composing(e) {
   return e.isComposing || e.keyCode === 229;
 }
+const HELD_OK = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', '[', ']'];
 document.addEventListener('keydown', e => {
   if (composing(e) || e.target.isContentEditable || e.target.closest('input,textarea,select,dialog,#console')) return;
   const k = e.key;
@@ -9208,6 +9318,11 @@ document.addEventListener('keydown', e => {
   }
   if (e.ctrlKey || e.metaKey) return; // the browser's own (Ctrl+S, Ctrl+F…)
   if (!S.blocks.length) return;
+  // a key that is held down repeats about 30 times a second: moving and stepping may, what merges, cuts, retypes or confirms may not
+  if (e.repeat && !HELD_OK.includes(k)) {
+    if (k === ' ') e.preventDefault(); // or the page scrolls
+    return;
+  }
   if (k === ' ') {
     e.preventDefault();
     vid.paused ? vid.play().catch(() => {}) : vid.pause();
@@ -9266,7 +9381,7 @@ function perfText() {
   for (const x of PERF.errors) o.push(x);
   return o.join('\n');
 }
-window.renderPerf = () => {
+renderPerf = () => {
   const r = PERF.runs[PERF.runs.length - 1],
     E = PERF.env,
     g = E.gpu && typeof E.gpu === 'object' ? [E.gpu.vendor, E.gpu.arch].filter(Boolean).join(' ') : E.gpu || '無';
@@ -9441,7 +9556,7 @@ $('#tuReset').onclick = () => {
     el.dispatchEvent(new Event('change'));
   }
   $('#cFresh').checked = false;
-  applyMode();
+  renderEnv();
   renderPrm();
   if (S.src) retune('已全部恢復預設');
   else toast('已全部恢復預設');
@@ -9491,7 +9606,7 @@ $('#tuAuto').onclick = async () => {
   try {
     for (let round = 0; round < 3; round++) {
       let improved = false;
-      for (const [k, l, d, mn, mx, st] of PRM_DEF.filter(
+      for (const [k, , , mn, mx, st] of PRM_DEF.filter(
         x => PRM_BASIC.includes(x[0]) && !(songOnlyGT && TALK_PRM.includes(x[0]))
       )) {
         for (const m of [-3, -2, -1, 1, 2, 3]) {
@@ -9545,12 +9660,9 @@ function cfg() {
   };
 }
 const CFG_IDS = ['cMode', 'cDev', 'cMin', 'cMax'];
-/* two modes: quick = YAMNet sampling + a loudness scan; full = EfficientAT over the whole file (retired options: docs/候選模型與參考.md) */
-function applyMode() {
-  if (S.envi) renderEnv();
-}
+// two modes: quick = YAMNet on samples of the show plus a loudness scan; full = EfficientAT over the whole file
 $('#cMode').addEventListener('change', () => {
-  applyMode();
+  renderEnv();
   showMode();
 });
 $('#modeSw').addEventListener('click', () => {
@@ -9566,7 +9678,6 @@ if (!['quick', 'full'].includes($('#cMode').value)) $('#cMode').value = 'quick';
 try {
   if (!localStorage.getItem('seg:cfg') && navigator.gpu) $('#cMode').value = 'full';
 } catch (_) {}
-applyMode();
 CFG_IDS.forEach(id =>
   $('#' + id).addEventListener('change', () => {
     try {
@@ -10366,7 +10477,7 @@ AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
 <script id="yamModel" type="application/octet-stream" data-src="models/yamModel.bin"></script>
 <!-- EfficientAT mn10_as (github.com/fschmid56/EfficientAT, MIT) as ONNX fp16, base64; SHA-256 b320741648a67aca3f83b9f0b05d9fc67ea8d53cae563a696f3fc0899dd48c6d -->
 <script id="eatModel" type="application/octet-stream" data-src="models/eatModel.bin"></script>
-<!-- GPU spectrogram frontend eat_front32 (tools/build_front.py), base64; SHA-256 450011215e9913fc381b70b608c62db0330ca162bfb381a3f8e9f6b14123fc6f -->
+<!-- GPU spectrogram frontend eat_front32, base64; SHA-256 450011215e9913fc381b70b608c62db0330ca162bfb381a3f8e9f6b14123fc6f -->
 <script id="front_eat32" type="application/octet-stream">
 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
@@ -10733,7 +10844,7 @@ AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABpM2c9QUwSPoycaj72XqE+SljNPls6+T6gghI/ilwoP/YqPj/x7VM/h6VpP8RRfz9MDWs/nndVPybtPz/YbSo/qfkUPxoh/z7yZNQ+w76pPu1cfj7sZyk+rTypPQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACoPCAEQAUIDZXBzSgSsxSc3
 Kg8IARABQgNhNDVKBAAAkEAqDggBEAFCAmQ1SgTNzEw+KhIIARAHQgJMY0oIAQIAAAAAAAAqEwgBEAdCA0wyY0oIAgQAAAAAAABaGAoEd2F2ZRIQCg4IARIKCgMSAWIKAxIBbmIhCghzcGVjX291dBIVChMIARIPCgMSAWIKAwiAAQoDEgFmQgQKABAR
 </script>
-<!-- GPU spectrogram frontend eat_front48 (tools/build_front.py), base64; SHA-256 d37d565bfdf9d2535e9e2a7b1e34ff99fe5a29271e165536217c8f9d86c16b40 -->
+<!-- GPU spectrogram frontend eat_front48, base64; SHA-256 d37d565bfdf9d2535e9e2a7b1e34ff99fe5a29271e165536217c8f9d86c16b40 -->
 <script id="front_eat48" type="application/octet-stream">
 CAg6ktQQCh8KBHdhdmUKBnJzX2F4MRIEcnNfdSIJVW5zcXVlZXplCi4KBHJzX3UKBnJzX3BhZBIEcnNfcCIDUGFkKhMKBG1vZGUiCGNvbnN0YW50oAEDCicKBHJzX3AKA3JzVxIEcnNfYyIEQ29udioOCgdzdHJpZGVzQAOgAQcKKAoEcnNfYxIEcnNfdCIJVHJhbnNwb3NlKg8KBHBlcm1AAEACQAGgAQcKHgoEcnNfdAoIcnNfc2hhcGUSA3czMiIHUmVzaGFwZQoSCgJlawoCZW4SA2VrbiIDTXVsChUKA2VrbgoFZWludk4SAmVxIgNNdWwKEAoCZXESA2VxZiIFRmxvb3IKEwoCZXEKA2VxZhIDZWZyIgNTdWIKGAoDZWZyCgZldHdvcGkSBGVhbmciA011bAoQCgRlYW5nEgNlYzAiA0NvcwoQCgRlYW5nEgNlczAiA1NpbgoVCgNlYzAKBGV3aW4SA2VjdyIDTXVsChUKA2VzMAoEZXdpbhIDZXN3IgNNdWwKJAoDZWN3CgNlc3cSA2VXMiIGQ29uY2F0KgsKBGF4aXMYAKABAgoaCgNlVzIKBGVheDESAmVXIglVbnNxdWVlemUKHgoDdzMyCgJzMQoEc2JpZwoCYXgSAngxIgVTbGljZQodCgN3MzIKAnMwCgNzbTEKAmF4EgJ4MCIFU2xpY2UKEgoCeDAKAnBlEgN4MHAiA011bAoRCgJ4MQoDeDBwEgF5IgNTdWIKFgoBeQoCczESAnl1IglVbnNxdWVlemUKKAoCeXUKBHJwYWQSA3lwMCIDUGFkKhIKBG1vZGUiB3JlZmxlY3SgAQMKHwoDeXAwCgJ3bwoEd29fZQoDYXgyEgJ5cCIFU2xpY2UKJQoCeXAKAmVXEgRzcGVjIgRDb252Kg8KB3N0cmlkZXNAwAKgAQcKHQoEc3BlYwoCczAKAkxjCgJzMRICcmUiBVNsaWNlCh4KBHNwZWMKAkxjCgNMMmMKAnMx
 EgJpbSIFU2xpY2UKEgoCcmUKAnJlEgNyZTIiA011bAoSCgJpbQoCaW0SA2ltMiIDTXVsChMKA3JlMgoDaW0yEgJwdyIDQWRkChUKA21lbAoCcHcSAm1wIgZNYXRNdWwKEwoCbXAKA2VwcxIDbXBlIgNBZGQKDgoDbXBlEgJsZyIDTG9nChMKAmxnCgNhNDUSA2xnMiIDQWRkChgKA2xnMgoCZDUSCHNwZWNfb3V0IgNNdWwSCWVhdF9mcm9udCrYAQgCCAEIGRABQgNyc1dKyAElAyo53bLPOkSSmbuzZNq54WSBPCPBlLxmg4W8qml0PT6PCL0gSdm97q6TPvZtID/urpM+IEnZvT6PCL2qaXQ9ZoOFvCPBlLzhZIE8s2TauUSSmbvdss86JQMqOQAAAIAAAAAAAAAAAO4flrhse5I63JMEuh1UzbvZoy08U02fO4IfBL3YqNY8JgMrPdm15L2vrBw9hioHP4YqBz+vrBw92bXkvSYDKz3YqNY8gh8EvVNNnzvZoy08HVTNu9yTBLpse5I67h+WuCoWCAEQB0IGcnNfYXgxSggBAAAAAAAAACo+CAYQB0IGcnNfcGFkSjAAAAAAAAAAAAAAAAAAAAAACwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADgAAAAAAAAAqIAgCEAdCCHJzX3NoYXBlShAAAAAAAAAAAP//////////KhIIARAHQgJ3b0oIcAAAAAAAAAAqFAgBEAdCBHdvX2VKCJD/////////KhMIARAHQgNheDJKCAIAAAAAAAAAKpIQCIEECAEQAUICZWtKhBAAAAAAAACAPwAAAEAAAEBAAACAQAAAoEAAAMBAAADgQAAAAEEAABBBAAAgQQAAMEEAAEBBAABQQQAAYEEAAHBBAACAQQAAiEEAAJBBAACYQQAAoEEAAKhBAACwQQAAuEEAAMBBAADIQQAA0EEAANhBAADgQQAA6EEAAPBBAAD4QQAAAEIAAARCAAAI
@@ -11100,7 +11211,7 @@ AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAaTNnPUFMEj6MnGo+9l6hPkpYzT5bOvk+oIISP4pcKD/2Kj4/8e1TP4elaT/EUX8/TA1rP553VT8m7T8/2G0qP6n5FD8aIf8+8mTUPsO+qT7tXH4+7GcpPq08qT0AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAqDwgBEAFCA2Vwc0oErMUnNyoPCAEQAUIDYTQ1SgQAAJBAKg4IARABQgJkNUoEzcxMPioSCAEQB0ICTGNKCAECAAAAAAAAKhMIARAHQgNMMmNKCAIEAAAAAAAAWhgKBHdhdmUSEAoOCAESCgoDEgFiCgMSAW5iIQoIc3BlY19vdXQSFQoTCAESDwoDEgFiCgMIgAEKAxIBZkIECgAQEQ==
 </script>
-<!-- GPU spectrogram frontend yam_front (tools/build_front.py), base64; SHA-256 7ca0e06ed9d8594ad171c18af5a3937c7f841eec16e0541ebbf66e1329413524 -->
+<!-- GPU spectrogram frontend yam_front, base64; SHA-256 7ca0e06ed9d8594ad171c18af5a3937c7f841eec16e0541ebbf66e1329413524 -->
 <script id="front_yam" type="application/octet-stream">
 CAg6z6oEChIKAnlrCgJ5bhIDeWtuIgNNdWwKFQoDeWtuCgV5aW52ThICeXEiA011bAoQCgJ5cRIDeXFmIgVGbG9vcgoTCgJ5cQoDeXFmEgN5ZnIiA1N1YgoYCgN5ZnIKBnl0d29waRIEeWFuZyIDTXVsChAKBHlhbmcSA3ljMCIDQ29zChAKBHlhbmcSA3lzMCIDU2luChUKA3ljMAoEeXdpbhIDeWN3IgNNdWwKFQoDeXMwCgR5d2luEgN5c3ciA011bAokCgN5Y3cKA3lzdxIDeVcyIgZDb25jYXQqCwoEYXhpcxgAoAECChoKA3lXMgoEeWF4MRICeVciCVVuc3F1ZWV6ZQoZCgR3YXZlCgJzMRICeHUiCVVuc3F1ZWV6ZQooCgJ4dQoEcnBhZBICeHAiA1BhZCoTCgRtb2RlIghjb25zdGFudKABAwolCgJ4cAoCeVcSBHNwZWMiBENvbnYqDwoHc3RyaWRlc0CgAaABBwodCgRzcGVjCgJzMAoCTGMKAnMxEgJyZSIFU2xpY2UKHgoEc3BlYwoCTGMKA0wyYwoCczESAmltIgVTbGljZQoSCgJyZQoCcmUSA3JlMiIDTXVsChIKAmltCgJpbRIDaW0yIgNNdWwKEwoDcmUyCgNpbTISAnB3IgNBZGQKDwoCcHcSA21hZyIEU3FydAoWCgNtZWwKA21hZxICbW0iBk1hdE11bAoTCgJtbQoDZXBzEgNtbWUiA0FkZAoOCgNtbWUSAmxnIgNMb2cKKAoCbGcSBmZyYW1lcyIJVHJhbnNwb3NlKg8KBHBlcm1AAEACQAGgAQcSCXlhbV9mcm9udCqSCAiBAggBEAFCAnlrSoQIAAAAAAAAgD8AAABAAABAQAAAgEAAAKBAAADAQAAA4EAAAABBAAAQQQAAIEEAADBBAABAQQAAUEEAAGBBAABwQQAAgEEAAIhBAACQQQAAmEEAAKBBAACoQQAAsEEAALhBAADAQQAAyEEAANBB
 AADYQQAA4EEAAOhBAADwQQAA+EEAAABCAAAEQgAACEIAAAxCAAAQQgAAFEIAABhCAAAcQgAAIEIAACRCAAAoQgAALEIAADBCAAA0QgAAOEIAADxCAABAQgAAREIAAEhCAABMQgAAUEIAAFRCAABYQgAAXEIAAGBCAABkQgAAaEIAAGxCAABwQgAAdEIAAHhCAAB8QgAAgEIAAIJCAACEQgAAhkIAAIhCAACKQgAAjEIAAI5CAACQQgAAkkIAAJRCAACWQgAAmEIAAJpCAACcQgAAnkIAAKBCAACiQgAApEIAAKZCAACoQgAAqkIAAKxCAACuQgAAsEIAALJCAAC0QgAAtkIAALhCAAC6QgAAvEIAAL5CAADAQgAAwkIAAMRCAADGQgAAyEIAAMpCAADMQgAAzkIAANBCAADSQgAA1EIAANZCAADYQgAA2kIAANxCAADeQgAA4EIAAOJCAADkQgAA5kIAAOhCAADqQgAA7EIAAO5CAADwQgAA8kIAAPRCAAD2QgAA+EIAAPpCAAD8QgAA/kIAAABDAAABQwAAAkMAAANDAAAEQwAABUMAAAZDAAAHQwAACEMAAAlDAAAKQwAAC0MAAAxDAAANQwAADkMAAA9DAAAQQwAAEUMAABJDAAATQwAAFEMAABVDAAAWQwAAF0MAABhDAAAZQwAAGkMAABtDAAAcQwAAHUMAAB5DAAAfQwAAIEMAACFDAAAiQwAAI0MAACRDAAAlQwAAJkMAACdDAAAoQwAAKUMAACpDAAArQwAALEMAAC1DAAAuQwAAL0MAADBDAAAxQwAAMkMAADNDAAA0QwAANUMAADZDAAA3QwAAOEMAADlDAAA6QwAAO0MAADxDAAA9QwAAPkMAAD9DAABAQwAAQUMAAEJDAABDQwAAREMAAEVDAABGQwAAR0MAAEhDAABJQwAASkMAAEtDAABMQwAATUMAAE5DAABPQwAAUEMAAFFDAABSQwAAU0MAAFRDAABVQwAA

@@ -35,7 +35,11 @@ async function runAnalysis() {
       !!more
     );
   } catch (e) {
-    const cancelled = e.message === CANCELLED;
+    const cancelled = e.message === CANCELLED,
+      why =
+        !cancelled && R.C.dev === 'webgpu' && (await gpuGone(R.t0))
+          ? 'GPU 中斷了（驅動程式重新啟動，或電腦休眠過）。請再分析一次；一直發生的話，到設定把「運算」改成 CPU'
+          : e.message;
     R.log.status = cancelled ? 'cancelled' : 'failed: ' + e.message;
     if (!cancelled) {
       console.error(e);
@@ -48,7 +52,7 @@ async function runAnalysis() {
         : !cancelled && S.blocks.length
           ? '。畫面上是分析到一半的段落，請重新分析'
           : '';
-    UI.notice((cancelled ? '已取消分析' : '分析失敗：' + e.message) + left, !cancelled);
+    UI.notice((cancelled ? '已取消分析' : '分析失敗：' + why) + left, !cancelled);
   } finally {
     stopJob(R.ac); // reads that were started ahead
     RUN = null;

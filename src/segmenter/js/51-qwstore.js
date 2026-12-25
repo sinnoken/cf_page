@@ -86,6 +86,7 @@ async function gpuF16() {
     const info = a.info || {},
       name = [info.vendor, info.description || info.architecture].filter(Boolean).join(' ');
     if (!a.features.has('shader-f16')) return { ok: false, name, why: 'GPU 不支援 f16 運算（shader-f16）' };
+    (await a.requestDevice()).destroy(); // see gpuGives
     return { ok: true, name };
   } catch (e) {
     return { ok: false, why: 'GPU 檢查失敗：' + e.message };

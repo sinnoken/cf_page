@@ -22,6 +22,7 @@ async function getQwen() {
         u => new Float32Array(u.buffer, u.byteOffset, u.byteLength / 4)
       ),
       Q = await qwLoad(qwGet, ort, ep, await m);
+    if (ep === 'webgpu') watchGPU();
     Q.loadSec = +((ms0() - t0) / 1000).toFixed(1);
     Q.ep = ep;
     return (QWQ = Q);
