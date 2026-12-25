@@ -206,7 +206,7 @@ async function transcribe(ids) {
         TX.queue = [];
       }
       if (e.message !== CANCELLED)
-        UI.notice(`轉錄失敗${e.gpu ? '，已停止（再按一次會重新載入模型並繼續）' : ''}：` + e.message, true);
+        UI.notice(`轉錄失敗${e.gpu ? '，已停止（再按一次會重新載入模型並繼續）' : ''}：` + (e.gpu ? await gpuWhy(e, t0) : e.message), true);
     }
     PERF.lyr.push(L);
     perfSave();
@@ -249,7 +249,7 @@ async function lyricSnippet(b, a, z) {
   } catch (e) {
     L.err = String(e.message).slice(0, 200);
     if (e.gpu) dropQwen();
-    if (S.docNo === doc) UI.lyric(e.message === CANCELLED ? '已取消' : '辨識失敗：' + e.message);
+    if (S.docNo === doc) UI.lyric(e.message === CANCELLED ? '已取消' : '辨識失敗：' + (e.gpu ? await gpuWhy(e, t0) : e.message));
   } finally {
     TX.lyric = null;
     PERF.lyr.push(L);

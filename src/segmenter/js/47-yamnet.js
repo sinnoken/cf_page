@@ -46,6 +46,8 @@ async function watchGPU() {
 }
 // was it lost since then? The browser says so a moment after the run that failed
 const gpuGone = async since => (await sleep(200), gpuLostAt > since);
+// what the user is told about something that failed on the GPU
+const gpuWhy = async (e, since) => ((await gpuGone(since)) ? 'GPU 中斷了（驅動程式重新啟動，或電腦休眠過）' : e.message);
 const sha256 = async b =>
   Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b)), x => x.toString(16).padStart(2, '0')).join('');
 async function fetchModel(url, label, sha) {

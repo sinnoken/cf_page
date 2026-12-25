@@ -36,10 +36,8 @@ async function runAnalysis() {
     );
   } catch (e) {
     const cancelled = e.message === CANCELLED,
-      why =
-        !cancelled && R.C.dev === 'webgpu' && (await gpuGone(R.t0))
-          ? 'GPU 中斷了（驅動程式重新啟動，或電腦休眠過）。請再分析一次；一直發生的話，到設定把「運算」改成 CPU'
-          : e.message;
+      told = cancelled || R.C.dev !== 'webgpu' ? e.message : await gpuWhy(e, R.t0),
+      why = told + (told === e.message ? '' : '。請再分析一次；一直發生的話，到設定把「運算」改成 CPU');
     R.log.status = cancelled ? 'cancelled' : 'failed: ' + e.message;
     if (!cancelled) {
       console.error(e);

@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { app } from './load.mjs';
-const X = app(['S', 'UI', 'TX', 'docReset', 'docLoad', 'docEdit', 'docPatch', 'undo', 'opName', 'textState', 'textOf', 'transcribe', 'cancelText', 'lyricSnippet', 'readProject', 'applyProject', 'pMap', 'readPCM', 'QWQ: () => QWQ', 'setModel: (q, run) => { QWQ = q; qwRun = run; }', 'setHave: f => (getQwen = f)', 'stopJob']),
+const X = app(['S', 'UI', 'TX', 'docReset', 'docLoad', 'docEdit', 'docPatch', 'undo', 'opName', 'textState', 'textOf', 'transcribe', 'cancelText', 'lyricSnippet', 'readProject', 'applyProject', 'pMap', 'readPCM', 'QWQ: () => QWQ', 'setModel: (q, run) => { QWQ = q; qwRun = run; }', 'setHave: f => (getQwen = f)', 'stopJob', 'gpuLost: () => (gpuLostAt = performance.now() + 1)']),
   plain = v => JSON.parse(JSON.stringify(v));
 let notes = [], runs = 0;
 Object.assign(X.UI, { save() {}, update() {}, edited() {}, notice: m => notes.push(m), progress() {}, done() {}, mode() {}, started() {}, lyric: m => notes.push('lyric ' + m), fps: () => 30, soundCues: () => false });
@@ -48,6 +48,13 @@ test('a failing model stops the batch once, frees its sessions and is loaded aga
   start(k => { if (k === 1) throw Object.assign(new Error('device lost'), { gpu: true }); }); await X.transcribe([1, 2, 3, 4]);
   assert.equal(runs, 1); assert.equal(released, 3); assert.equal(X.QWQ(), null);
   assert.equal(notes.length, 1); assert.match(notes[0], /device lost/);
+});
+test('the GPU went away meanwhile: said in plain words, for a batch and for a lyric', async () => {
+  const dies = k => { if (k === 1) { X.gpuLost(); throw Object.assign(new Error('failed to call OrtRun(). ERROR_CODE: 1'), { gpu: true }); } };
+  start(dies); await X.transcribe([1, 2]);
+  assert.equal(notes.length, 1); assert.match(notes[0], /^轉錄失敗，已停止（再按一次會重新載入模型並繼續）：GPU 中斷了/); assert.doesNotMatch(notes[0], /OrtRun/);
+  start(dies); assert.equal(await X.lyricSnippet(X.S.blocks[0], 0, 30), false);
+  assert.match(notes.at(-1), /^lyric 辨識失敗：GPU 中斷了/); assert.equal(X.QWQ(), null);
 });
 test('lyrics and the batch take turns; a cancelled lyric run leaves the lyric alone', async () => {
   start(async k => { if (k === 1) assert.equal(await X.lyricSnippet(X.S.blocks[3], 90, 120), undefined); }); await X.transcribe([1]);

@@ -40,7 +40,8 @@ export function app(names) {
     location: { search: '', href: 'file:///test', protocol: 'file:', hash: '' },
     navigator: { userAgent: 'node', hardwareConcurrency: 2 },
     console, performance, URL, URLSearchParams, TextDecoder, TextEncoder, Blob, Response, DecompressionStream, atob, btoa, crypto, AbortController, AbortSignal,
-    setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {}, requestAnimationFrame: () => 0,
+    // short waits are part of what is tested; timers that only tidy up the page (toasts) never fire
+    setTimeout: (f, ms = 0) => (ms > 0 && ms < 1000 && setTimeout(f, ms), 0), clearTimeout() {}, setInterval: () => 0, clearInterval() {}, requestAnimationFrame: () => 0,
     addEventListener() {}, removeEventListener() {}, matchMedia: () => inert(), getComputedStyle: () => inert(),
     indexedDB: Inert, caches: Inert, ResizeObserver: Inert, MutationObserver: Inert, IntersectionObserver: Inert, Option: Inert, fetch: () => Promise.reject(new Error('no network in tests'))
   };

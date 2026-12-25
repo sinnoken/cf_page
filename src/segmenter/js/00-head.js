@@ -5,7 +5,6 @@ const MP4_URL = LOCAL
   ? '/node_modules/mp4box/dist/mp4box.all.min.js'
   : 'https://cdn.jsdelivr.net/npm/mp4box@0.5.2/dist/mp4box.all.min.js';
 const SR = 16000,
-  WIN = 163840,
   TYPES = { song: '歌曲', talk: '講話', crowd: '觀眾', quiet: '安靜' };
 /* The data everything passes around:
    @typedef {{s:number, e:number, t:string, flag?:1, edited?:1, w?:{s:number,e:number,t:string}[]}} Line   a transcribed sentence; flag: may be wrong; w: word times
