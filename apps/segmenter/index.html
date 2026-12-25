@@ -177,7 +177,7 @@ h1 {
   margin: 0 0 10px;
   text-wrap: balance;
 }
-h3 {
+h2 {
   font-size: 18px;
   margin: 0 0 8px;
 }
@@ -487,6 +487,10 @@ kbd {
   display: grid;
   gap: 8px;
 }
+.ebar.on .lbl,
+.ebar.on .mute {
+  color: var(--ink);
+}
 .ebar.on {
   background: color-mix(in srgb, var(--warn) 16%, var(--soft));
 }
@@ -543,8 +547,16 @@ kbd {
 }
 @media (pointer: coarse) {
   .ebar kbd,
-  .nud kbd {
+  #sel kbd {
     display: none;
+  }
+  /* fingers */
+  .lines .lt,
+  .prow .x,
+  .icon,
+  .tlbar details.help > summary {
+    min-height: 40px;
+    min-width: 40px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -732,25 +744,42 @@ th,
 .tlbar details.help > summary::-webkit-details-marker {
   display: none;
 }
-.tlbar details.help[open] > p,
-.tlbar details.help[open] > p + p {
+.tlbar details.help[open] > div {
   position: absolute;
+  top: 40px;
   right: 0;
   z-index: 6;
-  width: min(560px, 86vw);
+  width: min(600px, 90vw);
+  max-height: 70vh;
+  overflow: auto;
   background: var(--panel);
   border: 1px solid var(--line);
-  margin: 0;
-  padding: 10px 14px;
+  border-radius: 10px;
+  padding: 12px 16px;
   box-shadow: 0 8px 24px rgb(0 0 0/0.18);
 }
-.tlbar details.help[open] > p {
-  top: 40px;
-  border-radius: 10px 10px 0 0;
+.help p {
+  margin: 0 0 8px;
 }
-.tlbar details.help[open] > p + p {
-  top: auto;
-  border-radius: 0 0 10px 10px;
+.help p:last-child {
+  margin: 0;
+}
+.keys {
+  display: grid;
+  grid-template-columns: max-content 1fr max-content 1fr;
+  gap: 5px 10px;
+  margin: 0 0 8px;
+}
+.keys dt {
+  white-space: nowrap;
+}
+.keys dd {
+  margin: 0;
+}
+@media (max-width: 640px) {
+  .keys {
+    grid-template-columns: max-content 1fr;
+  }
 }
 .ebar .row {
   gap: 6px;
@@ -833,7 +862,7 @@ body.audio video {
   body.app video {
     min-height: 120px;
   }
-  body.app #sel h3 {
+  body.app #sel h2 {
     font-size: 16px;
     margin: 0 0 6px;
   }
@@ -955,8 +984,8 @@ body.app .work > .prog {
 }
 
 /* text (MC transcription, lyric snippets) */
-.txt h4,
-.mcbox h4 {
+.txt h3,
+.mcbox h2 {
   margin: 0;
   font-size: 15px;
 }
@@ -1041,7 +1070,7 @@ body.app .work > .prog {
 #asrDlg::backdrop {
   background: rgb(0 0 0 / 0.5);
 }
-#asrDlg h3 {
+#asrDlg h2 {
   margin: 0 0 8px;
 }
 .asrinfo {
@@ -1062,6 +1091,7 @@ body.app .work > .prog {
   gap: 10px;
 }
 .asrbtn > * {
+  white-space: normal;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -1098,55 +1128,59 @@ body.app .work > .prog {
   </div>
 </header>
 
-<section id="empty" class="band">
+<main id="empty" class="band">
   <div class="empty">
     <div class="drop" id="drop">
       <h1>把演出錄影拖進來</h1>
       <p>自動找出歌曲、講話和觀眾聲，排出 20～30 分鐘的分段點，再匯出 YouTube 章節或剪輯軟體的標記。影片只在你的電腦上處理，不會上傳。</p>
       <div class="strip" aria-hidden="true"><i style="flex:9;background:var(--song)"></i><i style="flex:1;background:var(--crowd)"></i><i style="flex:8;background:var(--song2)"></i><i style="flex:3;background:var(--talk)"></i><i style="flex:10;background:var(--song)"></i><i style="flex:1;background:var(--crowd)"></i><i style="flex:7;background:var(--song2)"></i></div>
-      <p class="mute sm">MP4／MOV／M4A 不限大小；其他格式限 1.5 GB 以內。需要較新的 Chrome、Edge 或 Firefox。</p>
+      <p class="mute sm">MP4、MOV、M4A、WAV 不限大小；MKV、MP3 等其他格式限 1.5 GB 以內。建議用 Chrome 或 Edge；Firefox 和 Safari 要用最新版。</p>
     </div>
   </div>
-</section>
+</main>
 
 <main id="work" class="band" hidden><h1 class="vh">編輯</h1>
  <div class="work">
-  <div class="card prog" id="prog" hidden><b id="progTxt">準備中…</b><div class="bar" id="progBarW"><i id="progBar"></i></div><div class="steps" id="steps" hidden><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i></div><button class="ghost" id="bCancel">取消</button></div>
+  <div class="card prog" id="prog" hidden><b id="progTxt">準備中…</b><div class="bar" id="progBarW" role="progressbar" aria-labelledby="progTxt" aria-valuemin="0" aria-valuemax="100"><i id="progBar"></i></div><div class="steps" id="steps" aria-hidden="true" hidden><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i></div><button class="ghost" id="bCancel">取消</button></div>
   <div class="card resume" id="resume" hidden><span id="resumeTxt"></span><button id="bResume">載入上次結果</button><button class="ghost" id="bFresh">重新分析</button></div>
   <div class="card tlc">
     <div class="tlbar">
             <div class="row"><span id="viewLbl" class="mute sm"></span>
         <button class="ghost" id="zIn" aria-label="放大">＋</button><button class="ghost" id="zOut" aria-label="縮小">－</button><button class="ghost" id="zAll">全部</button>
-        <select id="follow" hidden><option value="center">固定在中央</option><option value="page">超出畫面才翻頁</option><option value="off">不跟隨</option></select><span class="cleg" title="時間軸下方曲線：灰色區＝音量，三條線＝模型分數（0～1）"><span><i class="vol"></i>音量</span><span><svg width="22" height="8" aria-hidden="true"><line x1="1" y1="4" x2="21" y2="4" stroke="currentColor" stroke-width="1.6" stroke-dasharray=""/></svg>音樂</span><span><svg width="22" height="8" aria-hidden="true"><line x1="1" y1="4" x2="21" y2="4" stroke="currentColor" stroke-width="1.6" stroke-dasharray="6 3"/></svg>講話</span><span><svg width="22" height="8" aria-hidden="true"><line x1="1" y1="4" x2="21" y2="4" stroke="currentColor" stroke-width="1.6" stroke-dasharray="1.5 3"/></svg>觀眾</span></span><details class="help"><summary title="操作說明" aria-label="操作說明">?</summary><p class="note">顏色：歌曲依所屬分段上色、同段深淺交替；深灰講話、淺灰觀眾、最淺安靜；▲＝不確定的換歌點。逐一檢查：按 <kbd>Enter</kbd> 從第一個未確認的接點開始，每到一個接點會自動從前 3 秒試聽。<kbd>Enter</kbd> 確認並到下一個、<kbd>↑</kbd><kbd>↓</kbd> 上／下一個接點、<kbd>Q</kbd> 前合併（這段併進前一段）、<kbd>E</kbd> 後合併（下一段併進這段）、<kbd>S</kbd> 在播放位置切開（漏切時用）、<kbd>←</kbd><kbd>→</kbd> 移動接點 0.5 秒（<kbd>Shift</kbd> 2 秒、<kbd>Alt</kbd> 0.1 秒）、<kbd>I</kbd> 接點設為播放位置、<kbd>P</kbd> 再聽一次、<kbd>N</kbd> 下一個不確定、<kbd>Ctrl</kbd>+<kbd>Z</kbd> 復原、<kbd>Esc</kbd> 結束。已確認的接點在時間軸上有 ✓。點色塊會選取那一段並把播放頭移到點的位置（按住 <kbd>Alt</kbd> 只選取）；拖曳接點把手可直接調整。</p><p class="note">類型：<kbd>1</kbd> 歌曲 <kbd>2</kbd> 講話 <kbd>3</kbd> 觀眾 <kbd>4</kbd> 安靜　<kbd>B</kbd> 在選取段落開頭新增／移除分段點　<kbd>F</kbd> 切換播放線跟隨　<kbd>Space</kbd> 播放／暫停</p></details><button class="ghost" id="followBtn" title="播放線的跟隨方式（F 切換）"></button></div>
+        <select id="follow" hidden><option value="center">固定在中央</option><option value="page">超出畫面才翻頁</option><option value="off">不跟隨</option></select><span class="cleg" title="時間軸下方曲線：灰色區＝音量，三條線＝模型分數（0～1）"><span><i class="vol"></i>音量</span><span><svg width="22" height="8" aria-hidden="true"><line x1="1" y1="4" x2="21" y2="4" stroke="currentColor" stroke-width="1.6" stroke-dasharray=""/></svg>音樂</span><span><svg width="22" height="8" aria-hidden="true"><line x1="1" y1="4" x2="21" y2="4" stroke="currentColor" stroke-width="1.6" stroke-dasharray="6 3"/></svg>講話</span><span><svg width="22" height="8" aria-hidden="true"><line x1="1" y1="4" x2="21" y2="4" stroke="currentColor" stroke-width="1.6" stroke-dasharray="1.5 3"/></svg>觀眾</span></span><details class="help"><summary title="操作說明" aria-label="操作說明">?</summary><div class="note">
+          <p>歌曲照分段上色，同一段裡深淺交替；講話深灰、觀眾淺灰、安靜最淺。▲ 是不確定的換歌點，✓ 是確認過的接點。</p>
+          <p>按 <kbd>Enter</kbd> 開始逐一檢查接點，每到一個會從前 3 秒開始播放。</p>
+          <dl class="keys"><dt><kbd>Enter</kbd></dt><dd>確認，到下一個接點</dd><dt><kbd>↑</kbd><kbd>↓</kbd></dt><dd>上／下一個接點</dd><dt><kbd>P</kbd></dt><dd>再聽一次</dd><dt><kbd>N</kbd></dt><dd>下一個不確定的換歌點</dd><dt><kbd>←</kbd><kbd>→</kbd></dt><dd>接點移 0.5 秒（<kbd>Shift</kbd> 2 秒、<kbd>Alt</kbd> 0.1 秒）</dd><dt><kbd>I</kbd></dt><dd>接點設在播放位置</dd><dt><kbd>Q</kbd></dt><dd>前合併：這段併進前一段</dd><dt><kbd>E</kbd></dt><dd>後合併：下一段併進這段</dd><dt><kbd>S</kbd></dt><dd>在播放位置切開</dd><dt><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd></dt><dd>改成歌曲、講話、觀眾、安靜</dd><dt><kbd>B</kbd></dt><dd>加上或移除分段點</dd><dt><kbd>[</kbd><kbd>]</kbd></dt><dd>上／下一個段落</dd><dt><kbd>O</kbd></dt><dd>段落結尾設在播放位置</dd><dt><kbd>Space</kbd></dt><dd>播放／暫停</dd><dt><kbd>F</kbd></dt><dd>切換播放線跟隨</dd><dt><kbd>Ctrl</kbd>+<kbd>Z</kbd></dt><dd>復原（再加 <kbd>Shift</kbd> 重做）</dd><dt><kbd>Esc</kbd></dt><dd>結束檢查</dd></dl>
+          <p>點色塊會選取那一段並跳到點的位置（按住 <kbd>Alt</kbd> 只選取）；拖曳接點的把手可以直接移動。</p></div></details><button class="ghost" id="followBtn" title="播放線的跟隨方式（F 切換）"></button></div>
     </div>
-    <div class="fig" id="tlFig"><canvas id="tl"></canvas></div>
+    <div class="fig" id="tlFig"><canvas id="tl" role="img" aria-label="時間軸，段落和「段落」清單相同"></canvas></div>
     <div class="ebar" id="edgeBar" hidden></div>
   </div>
   <div class="grid">
     <div class="left">
       <video id="vid" controls playsinline preload="metadata" aria-label="影片"></video>
-      <div class="card" id="sel"><p class="mute">在時間軸或清單點一個段落：改類型、新增分段點、轉錄 MC 或辨識歌詞。</p></div>
+      <div class="card" id="sel"></div>
     </div>
     <div class="card">
-      <nav class="tabs" role="tablist">
-        <button role="tab" data-tab="list" aria-controls="tp-list" aria-selected="true">段落</button>
-        <button role="tab" data-tab="setlist" aria-controls="tp-setlist" aria-selected="false">歌單</button>
-        <button role="tab" data-tab="exp" aria-controls="tp-exp" aria-selected="false">匯出</button>
+      <nav class="tabs" role="tablist" aria-label="段落、歌單、匯出">
+        <button role="tab" id="tab-list" data-tab="list" aria-controls="tp-list" aria-selected="true">段落</button>
+        <button role="tab" id="tab-setlist" data-tab="setlist" aria-controls="tp-setlist" aria-selected="false">歌單</button>
+        <button role="tab" id="tab-exp" data-tab="exp" aria-controls="tp-exp" aria-selected="false">匯出</button>
       </nav>
-      <div data-pane="list" id="tp-list" role="tabpanel"><div class="row" style="margin-bottom:8px"><span id="sum" class="mute sm"></span></div><div class="list"><table><thead><tr><th>段落</th><th>名稱</th><th class="n">開始</th><th class="n">長度</th></tr></thead><tbody id="rows"></tbody></table></div></div>
-      <div data-pane="setlist" id="tp-setlist" role="tabpanel" hidden>
+      <div data-pane="list" id="tp-list" role="tabpanel" aria-labelledby="tab-list"><div class="row" style="margin-bottom:8px"><span id="sum" class="mute sm"></span></div><div class="list"><table><thead><tr><th>段落</th><th>名稱</th><th class="n">開始</th><th class="n">長度</th></tr></thead><tbody id="rows"></tbody></table></div></div>
+      <div data-pane="setlist" id="tp-setlist" role="tabpanel" aria-labelledby="tab-setlist" hidden>
         <p class="note" style="margin:0 0 8px">一行一首，依演出順序貼上（可從 setlist.fm 等網站複製）。</p>
-        <textarea id="slText" placeholder="第一首歌名&#10;第二首歌名&#10;…"></textarea>
+        <textarea id="slText" aria-label="歌單" placeholder="第一首歌名&#10;第二首歌名&#10;…"></textarea>
         <div class="row" style="margin-top:8px"><button id="slApply">依序套用到歌曲</button><button class="ghost" id="slSplit">用這個歌曲數重新切歌</button></div>
         <p class="note" id="slInfo"></p>
       </div>
-      <div data-pane="exp" id="tp-exp" role="tabpanel" hidden>
-        <section class="mcbox" aria-labelledby="mcH"><h4 id="mcH">MC 文字</h4><p class="sm" id="mcInfo"></p>
+      <div data-pane="exp" id="tp-exp" role="tabpanel" aria-labelledby="tab-exp" hidden>
+        <section class="mcbox" aria-labelledby="mcH"><h2 id="mcH">MC 文字</h2><p class="sm" id="mcInfo"></p>
           <div class="row"><button id="mcGo">轉錄全部</button><button class="ghost" id="mcCancel" hidden>取消</button><label class="sm">語言 <select id="mcLang"><option value="auto">自動偵測</option><option value="zh">中文（轉台灣繁體）</option><option value="ja">日文</option><option value="en">英文</option><option value="ko">韓文</option><option value="yue">粵語（轉香港繁體）</option></select></label><span class="sm mute" id="mcRun"></span></div>
           <p class="note">用 Qwen3-ASR-0.6B 在你的 GPU 上轉錄判成講話的段落，第一次使用要載入模型（約 0.9 GB）。轉錄時可以照常檢查接點。</p></section>
         <div class="row"><label class="sm">範圍 <select id="xScope"></select></label><label class="sm">格式 <select id="xFmt"><option value="yt">YouTube 章節</option><option value="edl">EDL（DaVinci Resolve 標記）</option><option value="fcp">FCPXML（Final Cut Pro，實驗性）</option><option value="rsv">Resolve 標記（貼到腳本）</option><option value="csv">CSV 表格</option><option value="txt">MC 逐字稿（TXT）</option><option value="srt">MC 字幕（SRT）</option><option value="vtt">MC 字幕（WebVTT）</option><option value="seg">分段標示（SRT，剪輯用）</option><option value="json">專案檔（JSON）</option></select></label></div>
         <div class="row sm" style="margin:8px 0"><label class="xtk"><input type="checkbox" id="xTalk" checked>列出講話</label><label class="xsn" hidden><input type="checkbox" id="xSound">標出歌曲和掌聲</label><label class="xtc">影格率 <select id="xFps"><option>23.976</option><option>24</option><option>25</option><option>29.97</option><option>30</option><option>50</option><option>59.94</option><option>60</option></select></label><label class="xtc"><input type="checkbox" id="xDf">Drop-frame</label><label class="xtc"><input type="checkbox" id="x1h" checked>時間碼從 01:00:00:00 起</label></div>
-        <textarea id="xOut" readonly spellcheck="false"></textarea>
+        <textarea id="xOut" aria-label="匯出內容" readonly spellcheck="false"></textarea>
         <div class="row" style="margin-top:8px"><button id="xCopy">複製</button><button class="ghost" id="xDl">下載檔案</button><span id="xWarn" class="warn sm"></span></div>
         <p class="note" id="xNote"></p>
       </div>
@@ -1155,23 +1189,23 @@ body.app .work > .prog {
  </div>
 </main>
 <dialog id="asrDlg" aria-labelledby="asrH">
-  <h3 id="asrH">轉錄需要先載入模型</h3>
+  <h2 id="asrH">轉錄需要先載入模型</h2>
   <p>MC 和歌詞都用同一個模型 Qwen3-ASR-0.6B（Apache-2.0）。只需要載入一次，之後離線也能用。</p>
   <ul class="asrinfo"><li id="asrGpu">檢查 GPU 中…</li><li>大小：約 0.88 GB，存在這個瀏覽器的本機空間</li><li id="asrSpace"></li></ul>
   <div class="asrbtn">
     <button id="asrDl">從 Hugging Face 下載<small>需要連線一次，約 0.88 GB</small></button>
-    <label class="btn ghost" id="asrDir">從資料夾載入<small>已經有模型檔，或連不上 Hugging Face 時。全程不聯網</small><input type="file" id="asrDirIn" class="vh" webkitdirectory multiple></label>
+    <label class="btn ghost" id="asrDir">從資料夾載入<small>已經有模型檔，或連不上 Hugging Face 時。全程不用連線</small><input type="file" id="asrDirIn" class="vh" webkitdirectory multiple></label>
     <label class="btn ghost" id="asrFiles">直接選模型檔<small>資料夾讀取失敗時，選那 8 個檔案（可多選）</small><input type="file" id="asrFilesIn" class="vh" multiple></label>
   </div>
   <div id="asrProg" hidden><div class="row sm"><span id="asrProgT"></span></div><div class="bar"><i id="asrBar"></i></div></div>
   <p class="warn sm" id="asrErr"></p>
-  <p class="note">資料夾要有這 8 個檔案：encoder.fp16.onnx、decoder_init.q4f16.onnx、decoder_step.q4f16.onnx、decoder_weights.q4f16.data、embed_tokens.int8.bin、embed_scales.f32.bin、vocab.json、prompt_config.json。可以用隨附的下載腳本取得，或直接選離線轉錄器的 model\webgpu 資料夾。瀏覽器清理空間時可能刪掉模型，到時再載入一次即可。</p>
+  <p class="note">資料夾要有這 8 個檔案：encoder.fp16.onnx、decoder_init.q4f16.onnx、decoder_step.q4f16.onnx、decoder_weights.q4f16.data、embed_tokens.int8.bin、embed_scales.f32.bin、vocab.json、prompt_config.json。可以到 <a href="https://huggingface.co/jiangzhuo9357/Qwen3-ASR-0.6B-ONNX/tree/4a01b95fafe2c9e3af77e33c18bbb7de349c62f6" target="_blank" rel="noopener">Hugging Face 的檔案頁</a>逐一下載，或直接選離線轉錄器的 model\webgpu 資料夾。瀏覽器清理空間時可能刪掉模型，到時再載入一次即可。</p>
   <div class="row"><span class="sp"></span><button class="ghost" id="asrClose">關閉</button></div>
 </dialog>
 <div id="console" class="float" hidden role="dialog" aria-label="控制台">
-  <div class="fhead"><nav class="ctabs" role="tablist"><button role="tab" data-ctab="cfg" aria-controls="cfgTab" aria-selected="true">設定</button><button role="tab" data-ctab="tune" aria-controls="cp-tune" aria-selected="false">正解</button><button role="tab" data-ctab="perf" aria-controls="cp-perf" aria-selected="false">效能</button></nav><span class="sp"></span><button class="ghost icon" id="conClose" title="關閉（Esc）" aria-label="關閉控制台">×</button></div>
+  <div class="fhead"><nav class="ctabs" role="tablist" aria-label="設定、正解、效能"><button role="tab" id="ctab-cfg" data-ctab="cfg" aria-controls="cfgTab" aria-selected="true">設定</button><button role="tab" id="ctab-tune" data-ctab="tune" aria-controls="cp-tune" aria-selected="false">正解</button><button role="tab" id="ctab-perf" data-ctab="perf" aria-controls="cp-perf" aria-selected="false">效能</button></nav><span class="sp"></span><button class="ghost icon" id="conClose" title="關閉（Esc）" aria-label="關閉控制台">×</button></div>
   <div class="fbody">
-      <div data-cpane="cfg" id="cfgTab" role="tabpanel"><form id="cfg" class="form" onsubmit="return false">
+      <div data-cpane="cfg" id="cfgTab" role="tabpanel" aria-labelledby="ctab-cfg"><form id="cfg" class="form" onsubmit="return false">
         <div class="two">
           <label class="f"><span>分析方式</span><select id="cMode"><option value="quick" selected>快速（抽樣）</option><option value="full">完整（讀完整個檔，較準）</option></select></label>
           <label class="f"><span>運算</span><select id="cDev"><option value="webgpu" selected>GPU</option><option value="wasm">CPU（較慢）</option></select></label>
@@ -1535,18 +1569,18 @@ Apache License
 
 </pre></details>
       </form></div>
-      <div data-cpane="tune" id="cp-tune" role="tabpanel" hidden>
+      <div data-cpane="tune" id="cp-tune" role="tabpanel" aria-labelledby="ctab-tune" hidden>
         <p class="note" id="tuP" style="margin:0 0 10px"></p>
 
         <b>正解</b>
-        <textarea id="gtText" placeholder="一行一個段落的開始時間和類型，例如：&#10;0:00 歌&#10;4:00 觀眾&#10;4:08 歌&#10;8:38 歌（直接接歌就連寫兩行「歌」）&#10;12:48 講話&#10;也可以貼上本工具匯出的 CSV。" style="min-height:120px;margin-top:6px"></textarea>
+        <textarea id="gtText" aria-label="正解" placeholder="一行一個段落的開始時間和類型，例如：&#10;0:00 歌&#10;4:00 觀眾&#10;4:08 歌&#10;8:38 歌（直接接歌就連寫兩行「歌」）&#10;12:48 講話&#10;也可以貼上本工具匯出的 CSV。" style="min-height:120px;margin-top:6px"></textarea>
         <div class="row" style="margin:8px 0"><button class="ghost" id="gtFromBlocks">用目前段落當正解</button><button id="gtScore">評分</button></div>
         <div id="scoreOut"></div>
         <div class="row" style="margin:14px 0 8px"><b>自動調參</b><span class="sp" style="flex:1"></span><button id="tuAuto">用這份正解找最佳參數</button></div>
         <div id="tuOut"></div>
         <p class="note">找到的參數會顯示在「設定 › 判斷參數」。只對這一場有效，最好用 2～3 場不同演出的正解確認。</p>
       </div>
-      <div data-cpane="perf" id="cp-perf" role="tabpanel" hidden>
+      <div data-cpane="perf" id="cp-perf" role="tabpanel" aria-labelledby="ctab-perf" hidden>
         <p class="note" style="margin:0 0 8px">每次分析的速度、GPU／CPU 與錯誤。按「複製報告」貼給 Claude；不含影片內容。</p>
         <div id="perfSum"></div>
         <div class="row" style="margin:8px 0"><button id="perfCopy">複製報告</button><button class="ghost" id="perfDl">下載報告</button><button class="ghost" id="perfClr">清除紀錄</button></div>
@@ -1581,21 +1615,37 @@ const SR = 16000,
               one classified sample: s its start, t its middle
    S.blocks and what belongs to them change only in 15-doc. */
 const S = {
-  hoverEdge: -1,
+  /* the open video */
   file: null,
-  src: null,
-  key: '',
+  src: null, // its sound (20-audio)
+  key: '', // name|size: what its show is stored under
   dur: 0,
   shift: 0, // where its sound starts, in seconds (0 for nearly every file)
+  chan: 0, // the channel a show loaded without its file was analysed from (with a file: S.src.chan)
   fps: 29.97,
   vw: 1920,
   vh: 1080,
-  cur: null,
-  mode: '',
+  env: null, // the waveform: loudness ten times a second, NaN where nothing was read yet
+  envi: null, // what envCheck found out about this computer and the file
+  fragTold: 0, // the user was told that the sound lies in small pieces
+  projFile: null, // name and size of the video a project belongs to, while that is not open
+  projWait: false, // a project waits for its video
+  gt: null, // the correct list the result is scored against
+  /* the analysis on screen; all but the curves and the mode go with forgetAnalysis() */
+  mode: '', // which one: 'yam', 'basic', or 'F:…' for a full one
+  cur: null, // the curves
+  P: null, // the probes, read again from the browser's store when needed (ensureP)
+  FM: null, // a full analysis: what P is made from
+  novScale: 1,
+  frontier: null, // how far a running full analysis has come, in seconds
+  /* the document (15-doc) */
   blocks: [],
   text: { ranges: [], lines: [] },
   base: [], // during an analysis: the blocks from before it, for names and lyrics
   parts: [],
+  pn: {}, // names of the parts
+  partsManual: false, // the user has set the parts
+  fix: null, // edits made while an analysis runs
   /* the selected block and the junction being checked (the cut before a block; -1: none). Kept by id, because an analysis in
      progress, a merge or an undo renumbers the blocks */
   selId: null,
@@ -1612,6 +1662,7 @@ const S = {
   set edge(i) {
     this.edgeId = (i > 0 && this.blocks[i]?.id) || null;
   },
+  hoverEdge: -1,
   view: { t0: 0, span: 600 },
   undo: [],
   redo: [],
@@ -1644,8 +1695,7 @@ if (LOCAL || new URLSearchParams(location.search).has('hooks'))
     parseGT: (...a) => parseGT(...a),
     cfg: () => cfg(),
     labelStats: (...a) => labelStats(...a),
-    openMP4: f => openMP4(f),
-    openDecoded: f => openDecoded(f),
+    openSound: f => openSound(f),
     readPCM: (...a) => readPCM(...a),
     getRange2: (...a) => getRange2(...a),
     transcribe: (...a) => transcribe(...a),
@@ -1701,7 +1751,10 @@ function toast(m, long, act) {
   }
   el.classList.add('on');
   clearTimeout(toastT);
-  toastT = setTimeout(() => el.classList.remove('on', 'act'), act ? 6000 : long ? 7000 : 3200);
+  toastT = setTimeout(() => {
+    el.classList.remove('on', 'act');
+    toastT = setTimeout(() => (el.innerHTML = ''), 400); // once it has faded: its button must not stay behind
+  }, act ? act.ms || 6000 : long ? 7000 : 3200); // act.ms: for a button that needs more than a glance
 }
 /* the core layers report through UI: the web app shows progress, steps and notices as its progress bar and toasts;
    a native shell can print them instead */
@@ -1743,6 +1796,7 @@ function pct(a, q) {
 function setProg(f, txt) {
   $('#prog').hidden = false;
   $('#progBar').style.width = (clamp(f) * 100).toFixed(1) + '%';
+  $('#progBarW').setAttribute('aria-valuenow', Math.round(clamp(f) * 100));
   if (txt) $('#progTxt').textContent = txt;
 }
 function hideProg() {
@@ -2222,6 +2276,26 @@ function fileGone(e) {
     ? new Error('讀不到這個檔案了：它被移動、改過，或所在的磁碟已經退出。請重新開啟這個檔案')
     : e;
 }
+/* A file whose sound cannot be read: say what it is and give the ffmpeg line that makes one that can, with the file's own name.
+   The line is also in .cmd, so that the page can offer to copy it. how: 'keep' the picture (copied) and make the sound AAC,
+   'sound' only as M4A, 'mp4' everything as it is into an MP4. Names in double quotes work in PowerShell, cmd and a Unix shell,
+   except with " $ or ` in them: then a stand-in name is shown. */
+function shellName(f) {
+  const ext = (f.name.match(/\.[^.]+$/) || [''])[0],
+    name = /["$`]/.test(f.name) ? '輸入檔' + ext : f.name;
+  return { name, base: name.slice(0, name.length - ext.length), ext: ext.toLowerCase() };
+}
+function needsFfmpeg(f, why, how) {
+  const { name, base, ext } = shellName(f),
+    cmd =
+      `ffmpeg -i "${name}" ` +
+      {
+        keep: `-c:v copy -c:a aac -b:a 192k "${base}_aac.mp4"`,
+        sound: `-vn -c:a aac -b:a 192k "${base}${ext === '.m4a' ? '_aac' : ''}.m4a"`,
+        mp4: `-c copy "${base}${ext === '.mp4' ? '_new' : ''}.mp4"` // never onto itself
+      }[how];
+  return Object.assign(new Error(`${why}：${cmd}`), { cmd });
+}
 async function rb(f, p, n) {
   try {
     return new Uint8Array(await f.slice(p, p + n).arrayBuffer());
@@ -2363,10 +2437,13 @@ async function openMP4(f) {
   if (!moov) return null;
   const tot = parts.reduce((a, p) => a + p.length, 0),
     ab = new ArrayBuffer(tot),
-    u = new Uint8Array(ab);
+    u = new Uint8Array(ab),
+    snd = soundTraks(moovB);
   let o = 0;
   for (const p of parts) {
     u.set(p, o);
+    // uncompressed sound is read by 21-pcm; mp4box would make an object for every audio frame, so it gets to see a `free` box instead
+    if (p === moovB) for (const T of snd) if (UNCOMPRESSED.includes(T.fmt)) u.set([102, 114, 101, 101], o + T.at);
     o += p.length;
   }
   ab.fileStart = 0;
@@ -2378,9 +2455,16 @@ async function openMP4(f) {
   mp.onError = () => {};
   mp.appendBuffer(ab);
   mp.flush();
-  if (!info) throw new Error('無法解析這個 MP4 的結構');
+  if (!info) throw needsFfmpeg(f, '讀不懂這個 MP4，檔案可能不完整。可以先重新封裝再開', 'mp4');
+  const vt = info.videoTracks[0];
+  if (snd[0] && UNCOMPRESSED.includes(snd[0].fmt)) {
+    // the first sound track decides, as for compressed sound
+    const R = pcmTrack(moovB, snd[0], moofs.length, f, vt ? 'keep' : 'sound');
+    return soundSrc(f, R.sm, { ...R, shift: editShift(R.edits, mp.moov.mvhd.timescale, R.ts), vt });
+  }
   const at = info.audioTracks[0];
-  if (!at) throw new Error('這個檔案沒有音軌');
+  // a sound track of a kind mp4box does not know (Apple Lossless, …) is still a sound track: name it
+  if (!at) throw snd[0] ? noCodec(f, snd[0].fmt.trim(), vt) : new Error('這個檔案沒有音軌');
   const trak = mp.getTrackById(at.id);
   let sm = trak.samples || [];
   if (moofs.length) {
@@ -2389,7 +2473,7 @@ async function openMP4(f) {
       end = z ? z.cts + z.duration : 0;
     sm = sm.concat(fragSamples(moovB, moofs, at.id, end).filter(x => x.cts >= end));
   }
-  if (!sm.length) throw new Error('無法解析這個 MP4 的取樣表');
+  if (!sm.length) throw moofs.length ? needsFfmpeg(f, '讀不懂這個 MP4，檔案可能不完整。可以先重新封裝再開', 'mp4') : new Error('這個檔案的音軌是空的');
   const dsi = d => {
     if (!d) return null;
     if (d.tag === 5 && d.data) return d.data;
@@ -2405,13 +2489,19 @@ async function openMP4(f) {
       if (e.esds) desc = dsi(e.esds.esd);
     } catch (_) {}
   }
-  if (!('AudioDecoder' in window)) throw new Error('這個瀏覽器不支援 WebCodecs，請改用 Chrome 或 Edge');
-  const cfg = await pickCodec(at.codec || 'mp4a', desc, at.audio.sample_rate, at.audio.channel_count);
-  if (!cfg)
-    throw new Error(
-      `瀏覽器無法解碼這支影片的音訊（${at.codec}）。可以只把音軌轉成 AAC、影片不重新編碼，幾分鐘就好：ffmpeg -i 輸入.mp4 -c:v copy -c:a aac -b:a 192k 輸出.mp4`
-    );
-  const vt = info.videoTracks[0];
+  if (!('AudioDecoder' in window)) throw new Error('這個瀏覽器讀不了影片的聲音，請改用 Chrome 或 Edge');
+  // QuickTime's version 2 description keeps the real rate and channels where mp4box does not look
+  const v2 = soundV2(moovB, snd.find(T => T.id === at.id)),
+    cfg = await pickCodec(at.codec || 'mp4a', desc, v2?.rate || at.audio.sample_rate, v2?.ch || at.audio.channel_count);
+  if (!cfg) throw noCodec(f, at.codec, vt);
+  const ts = trak.mdia.mdhd.timescale;
+  return soundSrc(f, sm, { ts, cfg, shift: editShift(trak, mp.moov.mvhd.timescale, ts), full: at.duration > 0 ? at.duration / at.timescale : 0, frag: moofs.length, vt });
+}
+/* The part of opening that compressed and uncompressed sound share: how the sound lies in the file, what is missing at its end,
+   where it starts. o: ts, cfg, shift, full (the length the file states, 0 = unknown), frag (number of moof boxes), vt (the picture),
+   raw (uncompressed: its format; its holes are already marked) */
+function soundSrc(f, sm, o) {
+  const { ts, cfg, shift, vt } = o;
   let runs = 0,
     gap = 0,
     end = -1;
@@ -2423,37 +2513,47 @@ async function openMP4(f) {
     end = x.offset + x.size;
   }
   const layout = {
-    audioRunSec: +((sm[sm.length - 1].cts + 1024) / trak.mdia.mdhd.timescale / runs).toFixed(3),
+    audioRunSec: +((sm[sm.length - 1].cts + 1024) / ts / runs).toFixed(3),
     gapKB: +(gap / Math.max(1, runs - 1) / 1024).toFixed(0),
     runs
   };
-  const ts = trak.mdia.mdhd.timescale,
-    whole = sm.filter(x => x.offset + x.size <= f.size),
-    cut = whole.length < sm.length; // the table promises more than the file holds: a download that stopped
+  const whole = sm.filter(x => x.offset + x.size <= f.size),
+    cut = whole.length < sm.length; // the table promises more than the file holds: a download that stopped, a card pulled too early
   if (!whole.length) throw new Error('這個檔案不完整，沒有可以讀的聲音');
-  sm = markHoles(whole, ts);
+  sm = o.raw ? whole : markHoles(whole, ts);
   const last = sm[sm.length - 1],
-    shift = editShift(trak, mp.moov.mvhd.timescale, ts),
-    dur =
-      (at.duration > 0 && !moofs.length && !cut ? at.duration / at.timescale : (last.cts + (last.duration || 1024)) / ts) + shift;
+    dur = (o.full > 0 && !o.frag && !cut ? o.full : (last.cts + (last.duration || 1024)) / ts) + shift;
   if (shift) for (const x of sm) x.cts += shift * ts;
   if (cut) UI.notice(`這個檔案不完整（可能沒有下載完），只能分析到 ${fmt(dur)}`, true);
-  return {
+  return listenTo({
     kind: 'mp4',
     file: f,
     sm,
     layout,
-    frag: moofs.length ? moofs.length : undefined,
+    frag: o.frag || undefined,
     st: { reads: 0, bytes: 0, ms: 0 },
     ts,
     cfg,
+    raw: o.raw,
     sr: cfg.sampleRate,
     dur,
     shift,
     fps: vt && vt.duration ? vt.nb_samples / (vt.duration / vt.timescale) : null,
     w: vt ? vt.track_width : null,
     h: vt ? vt.track_height : null
-  };
+  });
+}
+// src.chan: the channel every reader takes (0 = the first). Asked once, when the file is opened
+async function listenTo(src) {
+  // the number of channels is counted in what the decoder puts out: HE-AAC v2 states one and gives two
+  src.chan = 0;
+  src.chan = await findChan(src.dur, async (t, E) => {
+    const o = { e: [], n: 0 };
+    await readMP4(src, t, t + CHAN.len, null, { energy: o });
+    o.e.forEach((e, c) => (E[c] = e / o.n));
+  });
+  if (src.chan) chanNote(src.chan, Math.max(src.chan + 1, src.cfg.numberOfChannels));
+  return src;
 }
 /* Packets missing in the middle (a recorder that dropped out, a stream that stalled): mark the sample after each hole of more than
    0.1 s. A table in moov cannot say "nothing here", it gives the sample before the hole a long duration; fragments just jump. */
@@ -2501,9 +2601,33 @@ async function pickCodec(codec, desc, sr, ch) {
     }
   return null;
 }
+// .codec: openSound may still try to decode the whole file
+const noCodec = (f, codec, vt) =>
+  Object.assign(needsFfmpeg(f, `瀏覽器無法解碼這個檔案的聲音（${codec}）。可以${vt ? '只把音軌轉成 AAC、影片不重新編碼' : '先轉成 AAC'}，幾分鐘就好`, vt ? 'keep' : 'sound'), { codec });
+/* The sound of a file, whatever it is: MP4/MOV and WAV/AIFF piece by piece, anything else decoded whole. So is a small MP4 whose sound the
+   piecewise decoder refuses but the whole-file one may know (AAC at 96 kHz, Apple Lossless, FLAC); when that fails too, the first
+   reason is the one to tell. Not for the rest (AC-3, DTS): a big video would be read into memory only to fail. */
+async function openSound(f, onWhole) {
+  let src,
+    first = null;
+  try {
+    src = await openMP4(f);
+  } catch (e) {
+    if (!/^(mp4a|alac|flac)/i.test(e.codec || '') || f.size > 5e8) throw e;
+    first = e;
+  }
+  if (!src && !first) src = await openWav(f);
+  if (src) return src;
+  onWhole?.();
+  try {
+    return await openDecoded(f);
+  } catch (e) {
+    throw first || e;
+  }
+}
 async function openDecoded(f) {
   if (f.size > 1.6e9)
-    throw new Error('這個格式只支援 1.5 GB 以內的檔案。請先轉成 MP4，例如：ffmpeg -i 輸入檔 -c copy 輸出.mp4');
+    throw needsFfmpeg(f, '這個格式只支援 1.5 GB 以內的檔案。請先換成 MP4（不重新編碼，很快）', 'mp4');
   const ab = await f.arrayBuffer().catch(e => {
     throw fileGone(e);
   });
@@ -2512,12 +2636,24 @@ async function openDecoded(f) {
   try {
     buf = await ctx.decodeAudioData(ab);
   } catch (e) {
-    throw new Error('瀏覽器無法解碼這個檔案的音訊，請先轉成 MP4');
+    throw needsFfmpeg(f, '瀏覽器讀不了這個檔案的聲音（也可能是它沒有聲音）。有聲音的話，請先轉成 M4A 再開', 'sound');
   }
   const n = buf.length,
-    m = new Float32Array(n);
-  m.set(buf.getChannelData(0)); // first channel only
-  return { kind: 'pcm', pcm: m, dur: n / SR, fps: null };
+    m = new Float32Array(n),
+    ch = [];
+  for (let c = 0; c < buf.numberOfChannels; c++) ch.push(buf.getChannelData(c));
+  const chan = await findChan(n / SR, (t, E) => {
+    const a = Math.round(t * SR),
+      z = Math.min(n, a + CHAN.len * SR);
+    ch.forEach((x, c) => {
+      let e = 0;
+      for (let k = a; k < z; k++) e += x[k] * x[k];
+      E[c] = e / Math.max(1, z - a);
+    });
+  });
+  if (chan) chanNote(chan, ch.length);
+  m.set(ch[chan]); // one channel: the first, or the one findChan chose
+  return { kind: 'pcm', pcm: m, dur: n / SR, fps: null, chan };
 }
 class Rs {
   constructor(sr) {
@@ -2601,6 +2737,44 @@ class Rs2 {
     return out;
   }
 }
+/* Which channel to listen to. Only the first one was ever read, and a clip-on microphone recorded on the right channel alone
+   left the whole show silent. So once per file: how loud is each channel at 12 places of half a second spread over the file
+   (`hear(t, E)` puts each channel's mean power there into E)? Places where every channel is silent say nothing. Another channel is
+   taken only when the first is more than 20 dB under the loudest in at least three of four places that say something, and there
+   are four or more; then the one that is loudest most often. Counting places, not adding up loudness: one pop on an empty channel
+   must not win, and a quieter safety copy (−12 dB) is no reason to move. Every file whose first channel carries sound is read
+   exactly as before. The places are fixed and taken in an order that jumps around, so the same file always gets the same answer,
+   and the looking ends as soon as the first channel cannot lose any more. */
+const CHAN = { n: 12, len: 0.5, under: 20, silent: -60 };
+async function findChan(dur, hear) {
+  const dB = e => 10 * Math.log10((e || 0) + 1e-12),
+    wins = [];
+  let said = 0,
+    under = 0;
+  for (let k = 0; k < CHAN.n; k++) {
+    const spot = (k * 5) % CHAN.n,
+      E = [];
+    try {
+      await hear(Math.max(0, Math.min(dur - CHAN.len, ((spot + 0.5) / CHAN.n) * dur - CHAN.len / 2)), E);
+    } catch (_) {
+      continue; // a place that cannot be read says nothing, and never stops the file from opening
+    }
+    if (E.length === 1) return 0; // what comes out of the decoder has one channel
+    let best = 0;
+    for (let c = 1; c < E.length; c++) if (E[c] > E[best]) best = c;
+    if (!E.length || dB(E[best]) <= CHAN.silent) continue;
+    said++;
+    if (dB(E[best]) - dB(E[0]) > CHAN.under) {
+      under++;
+      wins[best] = (wins[best] || 0) + 1;
+    } else if (said - under > CHAN.n / 4) return 0;
+  }
+  if (said < 4 || under < (said * 3) / 4) return 0;
+  let c = 1;
+  for (let k = 2; k < wins.length; k++) if ((wins[k] || 0) > (wins[c] || 0)) c = k;
+  return c;
+}
+const chanNote = (c, n) => UI.notice(n === 2 ? '左聲道幾乎沒有聲音，改用右聲道' : `第 1 聲道幾乎沒有聲音，改用第 ${c + 1} 聲道`, true);
 function lb(sm, x) {
   let lo = 0,
     hi = sm.length;
@@ -2615,6 +2789,7 @@ function getDec(src) {
   const p = src.pool || (src.pool = []);
   let d = p.pop();
   if (d && d.state === 'configured') return d;
+  if (src.raw) return pcmDecoder(src);
   const o = { h: null, err: null };
   d = new AudioDecoder({
     output: ad => {
@@ -2629,12 +2804,13 @@ function getDec(src) {
   d.configure(src.cfg);
   return d;
 }
-// opt: sr2 (a second stream at that rate), pre (samples read ahead of t0 for the decoder), sig (AbortSignal)
+// opt: sr2 (a second stream at that rate), pre (samples read ahead of t0 for the decoder), sig (AbortSignal),
+//      energy ({e: [], n: 0}: only add up each channel's squares and the number of frames, see findChan)
 async function readMP4(src, t0, t1, onChunk, opt) {
   const mg = src.layout && src.layout.audioRunSec < 0.1 ? 2e6 : 65536,
     sm = src.sm,
     ts = src.ts,
-    pre = opt && opt.pre != null ? opt.pre : 3;
+    pre = opt && opt.pre != null ? opt.pre : src.raw ? 1 : 3; // uncompressed: only the piece that holds t0
   let i = Math.max(0, lb(sm, t0 * ts) - pre);
   const iEnd = Math.min(sm.length, lb(sm, t1 * ts) + 1),
     hole = k => k < iEnd && sm[k].hole; // packets are missing before sample k: what follows keeps its own time
@@ -2658,7 +2834,18 @@ async function readMP4(src, t0, t1, onChunk, opt) {
     try {
       const n = ad.numberOfFrames,
         m = new Float32Array(n);
-      ad.copyTo(m, { planeIndex: 0, format: 'f32-planar' }); // first channel only
+      if (opt?.energy) {
+        // findChan: how loud is each channel here? Nothing is handed on
+        for (let c = 0; c < ad.numberOfChannels; c++) {
+          ad.copyTo(m, { planeIndex: c, format: 'f32-planar' });
+          let e = 0;
+          for (let k = 0; k < n; k++) e += m[k] * m[k];
+          opt.energy.e[c] = (opt.energy.e[c] || 0) + e;
+        }
+        opt.energy.n += n;
+        return;
+      }
+      ad.copyTo(m, { planeIndex: Math.min(src.chan || 0, ad.numberOfChannels - 1), format: 'f32-planar' }); // one channel: the first, or the one findChan chose
       if (!rs) resamplers(ad.sampleRate);
       if (tBase === null) tBase = ad.timestamp / 1e6;
       q.push([rs.push(m), rs2 ? rs2.push(m) : null]);
@@ -2685,13 +2872,8 @@ async function readMP4(src, t0, t1, onChunk, opt) {
       src.st.bytes += end - start;
       for (let k = i; k < j; k++) {
         const s = sm[k];
-        dec.decode(
-          new EncodedAudioChunk({
-            type: 'key',
-            timestamp: Math.round((s.cts * 1e6) / ts),
-            data: buf.subarray(s.offset - start, s.offset - start + s.size)
-          })
-        );
+        const pk = { type: 'key', timestamp: Math.round((s.cts * 1e6) / ts), data: buf.subarray(s.offset - start, s.offset - start + s.size) };
+        dec.decode(src.raw ? pk : new EncodedAudioChunk(pk));
       }
       pend += end - start;
       if (pend < 6e5 && j < iEnd && !hole(j)) {
@@ -2776,6 +2958,261 @@ async function getRange2(src, t0, t1, sr2, sig) {
 // mono 16 kHz audio of [t0, t1)
 async function getRange(src, t0, t1, sig) {
   return (await getRange2(src, t0, t1, 0, sig)).a;
+}
+/* ---------- uncompressed sound in MOV/MP4 ----------
+   Cameras and recorders (Sony XAVC S, Panasonic, Fuji, Nikon, anything set to "LPCM") store the sound as plain numbers. mp4box does
+   not count such a track as sound, and it makes one object per audio frame (3 GB for ten minutes), so these tracks are hidden from
+   it and read here: the description (stsd), the table (stts, stsc, stco/co64, stsz) and the numbers themselves. What comes out has
+   the shape of a compressed track (src.sm) and a stand-in for the decoder, so that reading, holes and cut-off files work as for AAC. */
+const UNCOMPRESSED = ['sowt', 'twos', 'in24', 'in32', 'fl32', 'fl64', 'lpcm', 'ipcm', 'fpcm', 'raw ', 'NONE', 'ulaw', 'alaw'];
+const four = (u, a) => String.fromCharCode(u[a], u[a + 1], u[a + 2], u[a + 3]);
+/* every sound track of a moov, in the order of the file: { at: where the word "trak" stands, id, fmt, ts, len, elst, stsd, stts, … }
+   (the boxes as [start, end) of their content) */
+function soundTraks(u) {
+  const dv = new DataView(u.buffer, u.byteOffset, u.byteLength),
+    L = [],
+    into = (a, b, want, cb) => boxes(u, a, b, (ty, s, e) => (want === '*' || ty === want) && cb(s, e, ty));
+  into(0, u.length, 'moov', (ms, me) =>
+    into(ms, me, 'trak', (s, e) => {
+      const T = { at: s - 4 };
+      into(s, e, 'tkhd', x => (T.id = dv.getUint32(x + (u[x] ? 20 : 12))));
+      into(s, e, 'edts', (a, b) => into(a, b, 'elst', (x, y) => (T.elst = [x, y])));
+      into(s, e, 'mdia', (a, b) => {
+        into(a, b, 'hdlr', x => (T.hdlr = four(u, x + 8)));
+        into(a, b, 'mdhd', x => {
+          T.ts = dv.getUint32(x + (u[x] ? 20 : 12));
+          T.len = u[x] ? Number(dv.getBigUint64(x + 24)) : dv.getUint32(x + 16);
+        });
+        into(a, b, 'minf', (x, y) => into(x, y, 'stbl', (p, q) => into(p, q, '*', (g, h, ty) => (T[ty] = [g, h]))));
+      });
+      if (T.hdlr !== 'soun' || !T.stsd || T.stsd[1] - T.stsd[0] < 16) return;
+      T.fmt = four(u, T.stsd[0] + 12);
+      L.push(T);
+    })
+  );
+  return L;
+}
+// rate and channels of a description of version 2 (any codec), else null
+function soundV2(u, T) {
+  if (!T) return null;
+  const dv = new DataView(u.buffer, u.byteOffset, u.byteLength),
+    a = T.stsd[0] + 8;
+  return T.fmt !== 'ipcm' && T.fmt !== 'fpcm' && a + 72 <= T.stsd[1] && dv.getUint16(a + 16) === 2 ? { rate: dv.getFloat64(a + 40), ch: dv.getUint32(a + 48) } : null;
+}
+/* How the numbers are stored: { rate, ch, bits, float, be }, or { bad: why } for a kind that is not read here.
+   QuickTime has three versions of the description; in version 2 the real values stand behind the old header. Byte order: the name
+   says it (sowt little, twos big), or `enda` inside `wave` (in24, in32, fl32, fl64), or the flags (lpcm), or `pcmC` (ipcm, fpcm). */
+function pcmFormat(u, T) {
+  const dv = new DataView(u.buffer, u.byteOffset, u.byteLength),
+    a = T.stsd[0] + 8,
+    end = Math.min(T.stsd[1], a + dv.getUint32(a)),
+    fmt = T.fmt,
+    iso = fmt === 'ipcm' || fmt === 'fpcm',
+    ver = iso ? 0 : dv.getUint16(a + 16),
+    P = { rate: dv.getUint32(a + 32) / 65536, ch: dv.getUint16(a + 24), bits: dv.getUint16(a + 26), float: fmt[0] === 'f', be: true };
+  let p = a + 36 + (ver === 1 ? 16 : 0),
+    flags = 0,
+    enda = 0,
+    pcmC = null;
+  if (ver === 2) {
+    P.v2 = true;
+    P.rate = dv.getFloat64(a + 40);
+    P.ch = dv.getUint32(a + 48);
+    P.bits = dv.getUint32(a + 56);
+    flags = dv.getUint32(a + 60);
+    p = a + 72;
+  }
+  const walk = (s, e) =>
+    boxes(u, s, e, (ty, x, y) => {
+      if (ty === 'wave') walk(x, y);
+      else if (ty === 'enda') enda = dv.getUint16(x);
+      else if (ty === 'pcmC') pcmC = [u[x + 4], u[x + 5]];
+    });
+  walk(p, end);
+  if (fmt === 'sowt') P.be = false;
+  else if (fmt === 'lpcm') {
+    P.float = !!(flags & 1);
+    P.be = !!(flags & 2);
+    if (flags & 32) return { bad: '各聲道分開存放' };
+  } else if (iso) {
+    if (!pcmC) return { bad: '缺少格式說明' };
+    P.be = !(pcmC[0] & 1);
+    P.bits = pcmC[1];
+  } else if (/^(in|fl)\d\d$/.test(fmt)) {
+    // in24, in32, fl32, fl64: the name says how wide
+    P.be = enda !== 1;
+    P.bits = +fmt.slice(2);
+  } else if (fmt !== 'twos') return { bad: `${fmt.trim()} ${P.bits} 位元` }; // 8-bit, µ-law and the like: old telephone and game formats
+  if (!P.bits || !(P.float ? [32, 64] : [16, 24, 32]).includes(P.bits)) return { bad: fmt.trim() + (P.bits ? ` ${P.bits} 位元` : '') };
+  if (!(P.rate >= 1000) || !P.ch) return { bad: '取樣率或聲道數不明' };
+  return P;
+}
+/* The table of an uncompressed track as pieces of at most a quarter of a second: { offset, size, cts, duration, hole? }, times in the
+   track's own units. Read as ffmpeg reads it: when stts is one run of length 1, a sample is one frame (whatever stsz says: old
+   QuickTime writes 1 there). Otherwise a sample is a packet: its bytes from stsz, its time from stts; when it lasts longer than
+   its frames, sound is missing after it. */
+function pcmTable(u, T, P) {
+  const dv = new DataView(u.buffer, u.byteOffset, u.byteLength),
+    n32 = (b, k) => dv.getUint32(b[0] + k),
+    co = T.co64 || T.stco;
+  if (!T.stts || !T.stsc || !co || !T.stsz) return [];
+  const runs = []; // [how many samples, how long each]
+  for (let k = 0, n = n32(T.stts, 4); k < n; k++) runs.push([n32(T.stts, 8 + 8 * k), n32(T.stts, 12 + 8 * k)]);
+  const frame = (P.bits >> 3) * P.ch,
+    sizes = n32(T.stsz, 4) ? null : T.stsz[0] + 12, // a size for each sample, else all alike
+    B = (runs.length === 1 && runs[0][1] === 1) || n32(T.stsz, 4) === 1 ? frame : n32(T.stsz, 4);
+  if (!runs.length || (!sizes && B % frame)) return [];
+  const total = n32(T.stsz, 8),
+    chunks = n32(co, 4),
+    sm = [];
+  let t = 0,
+    ri = 0,
+    left = runs[0][0], // samples left in this stts run
+    k = 0, // samples done
+    hole = 0;
+  for (let e = 0, ne = n32(T.stsc, 4); e < ne; e++) {
+    const c0 = n32(T.stsc, 8 + 12 * e),
+      c1 = e + 1 < ne ? n32(T.stsc, 8 + 12 * (e + 1)) : chunks + 1,
+      each = n32(T.stsc, 12 + 12 * e);
+    for (let c = c0; c < c1 && c <= chunks; c++) {
+      let offset = T.co64 ? Number(dv.getBigUint64(co[0] + 8 * c)) : n32(co, 4 + 4 * c);
+      for (let n = Math.min(each, total - k); n > 0; ) {
+        while (!left && ri + 1 < runs.length) left = runs[++ri][0];
+        if (!left) return sm; // stts has no time for the rest
+        const len = runs[ri][1],
+          one = sizes ? dv.getUint32(sizes + 4 * k) : B,
+          real = (one / frame / P.rate) * T.ts, // how long the sound of one sample is
+          m = sizes || Math.abs(len - real) > 0.5 ? 1 : Math.min(n, left, Math.max(1, Math.floor(T.ts / 4 / len))),
+          x = { offset, size: one * m, cts: t, duration: Math.round(real * m) };
+        if (hole) x.hole = 1;
+        hole = len - real > T.ts / 10;
+        sm.push(x);
+        offset += x.size;
+        t += len * m;
+        k += m;
+        n -= m;
+        left -= m;
+      }
+    }
+  }
+  return sm;
+}
+// one channel of interleaved numbers as floats: only the channel that is listened to is converted
+function pcmPlane(u, P, c, m) {
+  const B = P.bits >> 3,
+    step = B * P.ch,
+    le = !P.be,
+    dv = new DataView(u.buffer, u.byteOffset, u.byteLength),
+    n = m.length;
+  let p = c * B;
+  if (P.float) for (let k = 0; k < n; k++, p += step) m[k] = B === 4 ? dv.getFloat32(p, le) : dv.getFloat64(p, le);
+  else if (B === 2) for (let k = 0; k < n; k++, p += step) m[k] = dv.getInt16(p, le) / 32768;
+  else if (B === 4) for (let k = 0; k < n; k++, p += step) m[k] = dv.getInt32(p, le) / 2147483648;
+  else if (le) for (let k = 0; k < n; k++, p += step) m[k] = (((u[p] | (u[p + 1] << 8) | (u[p + 2] << 16)) << 8) >> 8) / 8388608;
+  else for (let k = 0; k < n; k++, p += step) m[k] = ((((u[p] << 16) | (u[p + 1] << 8) | u[p + 2]) << 8) >> 8) / 8388608;
+}
+/* in place of an AudioDecoder (see getDec): a "packet" is a piece of the table, what comes out looks like AudioData */
+function pcmDecoder(src) {
+  const P = src.raw,
+    o = { h: null, err: null };
+  return {
+    o,
+    state: 'configured',
+    decode({ timestamp, data }) {
+      const n = Math.floor(data.length / ((P.bits >> 3) * P.ch));
+      o.h?.({ numberOfFrames: n, numberOfChannels: P.ch, sampleRate: P.rate, timestamp, copyTo: (m, { planeIndex }) => pcmPlane(data, P, planeIndex, m), close() {} });
+    },
+    async flush() {},
+    close() {}
+  };
+}
+/* what openMP4 needs of an uncompressed track: { sm, ts, cfg, raw, full, edits }; throws when it is a kind that cannot be read */
+function pcmTrack(u, T, fragmented, f, how) {
+  const P = pcmFormat(u, T),
+    no = why => needsFfmpeg(f, `這個檔案的聲音是未壓縮的 ${T.fmt.trim()}，但${why}，這裡讀不了。可以${how === 'keep' ? '只把音軌轉成 AAC、影片不重新編碼' : '先轉成 AAC'}`, how);
+  if (P.bad) throw no(`是少見的存法（${P.bad}）`);
+  /* What the description says about width and rate is often not what was written: version 1 says 16 bits for in24 and fl32, a
+     version 2 entry has placeholders in the old fields, ffmpeg 6 calls 24-bit ipcm 32-bit, and the old rate field ends at 65535.
+     The table knows: the size of a frame when stsz gives one, and with one frame per sample the track's time base is the rate. */
+  const dv = new DataView(u.buffer, u.byteOffset, u.byteLength),
+    wide = T.stsz ? dv.getUint32(T.stsz[0] + 4) / P.ch : 0,
+    perFrame = T.stts && dv.getUint32(T.stts[0] + 4) === 1 && dv.getUint32(T.stts[0] + 12) === 1;
+  if ((P.float ? [4, 8] : [2, 3, 4]).includes(wide)) P.bits = wide * 8;
+  if (perFrame && !P.v2) P.rate = T.ts;
+  const sm = pcmTable(u, T, P);
+  if (!sm.length && !fragmented && T.stsz && !dv.getUint32(T.stsz[0] + 8)) throw new Error('這個檔案的音軌是空的');
+  if (!sm.length) throw no(fragmented ? '存成一小段一小段' : '取樣表的寫法很少見');
+  const entries = [];
+  if (T.elst)
+    for (let k = 0, v = u[T.elst[0]], p = T.elst[0] + 8, n = dv.getUint32(T.elst[0] + 4); k < n && p + (v ? 20 : 12) <= T.elst[1]; k++, p += v ? 20 : 12)
+      entries.push(v ? { segment_duration: Number(dv.getBigUint64(p)), media_time: Number(dv.getBigInt64(p + 8)) } : { segment_duration: dv.getUint32(p), media_time: dv.getInt32(p + 4) });
+  return { sm, ts: T.ts, raw: P, full: T.len / T.ts, edits: { edts: { elst: { entries } } }, cfg: { codec: 'pcm', sampleRate: P.rate, numberOfChannels: P.ch } };
+}
+/* ---------- WAV and AIFF ----------
+   Plain numbers behind a short header, so they are read piece by piece like a camera's uncompressed sound (21-pcm): no size limit,
+   nothing kept in memory, and the full model gets its real 32 kHz instead of 16 kHz stretched. Decoding the whole file took 3 GB
+   for 40 minutes of 24-bit sound. Returns null for what this does not read (ADPCM, A-law, 8-bit, …): the whole-file decoder may. */
+async function openWav(f) {
+  const h = await rb(f, 0, 12),
+    kind = four(h, 8),
+    wav = ['RIFF', 'RF64', 'BW64'].includes(four(h, 0)) && kind === 'WAVE',
+    le = wav;
+  if (!wav && !(four(h, 0) === 'FORM' && (kind === 'AIFF' || kind === 'AIFC'))) return null;
+  let P = null,
+    data = null,
+    ds64 = null;
+  // the chunks, in whatever order: the format, the sound, and for files over 4 GB the real sizes
+  for (let pos = 12; pos + 8 <= f.size && !(P && data); ) {
+    const c = await rb(f, pos, 8),
+      ty = four(c, 0);
+    let size = new DataView(c.buffer).getUint32(4, le),
+      a = pos + 8;
+    if (ty === 'ds64') ds64 = new DataView((await rb(f, a, 24)).buffer);
+    else if (ty === 'fmt ' || ty === 'COMM') {
+      P = (wav ? wavFormat : aiffFormat)(await rb(f, a, Math.min(size, 40)), kind);
+      if (!P) return null;
+    } else if (ty === 'data' || ty === 'SSND') {
+      if (!wav) {
+        const skip = 8 + new DataView((await rb(f, a, 4)).buffer).getUint32(0);
+        a += skip;
+        size -= skip;
+      } else if (size === 0xffffffff && ds64) size = Number(ds64.getBigUint64(8, true));
+      // a recorder that was cut off never wrote the size: the sound goes to the end of the file
+      if (size <= 0 || size === 0xffffffff) size = f.size - a;
+      data = [a, size];
+    }
+    pos = a + size + (size & 1);
+  }
+  if (!P || !data) return null;
+  const frame = (P.bits >> 3) * P.ch,
+    frames = Math.floor(data[1] / frame),
+    step = Math.round(P.rate / 4),
+    sm = [];
+  for (let k = 0; k < frames; k += step) {
+    const n = Math.min(step, frames - k);
+    sm.push({ offset: data[0] + k * frame, size: n * frame, cts: k, duration: n });
+  }
+  if (!sm.length) throw new Error('這個檔案的音軌是空的');
+  return soundSrc(f, sm, { ts: P.rate, raw: P, shift: 0, full: frames / P.rate, cfg: { codec: 'pcm', sampleRate: P.rate, numberOfChannels: P.ch } });
+}
+// `fmt `: whole numbers (1), floats (3), or "extensible" (0xFFFE), which names one of the two further on. The width is that of the
+// container (24 bits may sit in 4 bytes)
+function wavFormat(b) {
+  const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  if (b.length < 16) return null;
+  let tag = dv.getUint16(0, true);
+  if (tag === 0xfffe && b.length >= 26) tag = dv.getUint16(24, true);
+  const ch = dv.getUint16(2, true),
+    P = { rate: dv.getUint32(4, true), ch, bits: ch ? (dv.getUint16(12, true) / ch) * 8 : 0, float: tag === 3, be: false };
+  return (tag === 1 || tag === 3) && P.rate >= 1000 && (P.float ? [32, 64] : [16, 24, 32]).includes(P.bits) ? P : null;
+}
+// `COMM`: big-endian unless AIFC says `sowt`; the rate is an 80-bit float
+function aiffFormat(b, kind) {
+  const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  if (b.length < 18) return null;
+  const how = kind === 'AIFC' && b.length >= 22 ? four(b, 18).toLowerCase() : 'none',
+    P = { rate: (dv.getUint32(10) * 2 ** 32 + dv.getUint32(14)) * 2 ** ((dv.getUint16(8) & 0x7fff) - 16446), ch: dv.getUint16(0), bits: Math.ceil(dv.getUint16(6) / 8) * 8, float: how[0] === 'f', be: how !== 'sowt' };
+  return ['none', 'twos', 'sowt', 'fl32', 'fl64'].includes(how) && P.ch && P.rate >= 1000 && (P.float ? [32, 64] : [16, 24, 32]).includes(P.bits) ? P : null;
 }
 /* ---------- features: rms (10 Hz), flatness + chroma (2 Hz) ---------- */
 const N = 4096,
@@ -2882,7 +3319,7 @@ class Feat {
   }
 }
 /* ---------- performance log (local only; user copies it back to Claude) ---------- */
-const VER = '2026-12-25b';
+const VER = '2026-12-25c';
 // the log survives version updates (the time estimates calibrate on it); PERF_FMT changes only when its shape changes
 const PERF_FMT = 1;
 const PERF = (() => {
@@ -3016,7 +3453,7 @@ async function envCheck(src, f) {
       mid = src.dur / 2,
       len = Math.min(6, src.dur);
     await readPCM(src, Math.max(0, mid - len / 2), Math.max(0, mid - len / 2) + len, async () => {});
-    E.decodeX = Math.round(len / Math.max(0.001, (ms0() - t1 - (src.st.ms - r0)) / 1000));
+    E.decodeX = src.raw ? 1e6 : Math.round(len / Math.max(0.001, (ms0() - t1 - (src.st.ms - r0)) / 1000)); // uncompressed: nothing to decode
     E.disk = E.latMs < 2 && E.seqMBps > 250 ? 'ssd' : E.latMs >= 4 || E.seqMBps < 250 ? 'hdd' : '?';
   } else {
     E.disk = 'mem';
@@ -3144,7 +3581,7 @@ async function fetchModel(url, label, sha) {
       }
     } catch (_) {}
   const res = await fetch(url);
-  if (!res.ok) throw new Error('模型下載失敗（HTTP ' + res.status + '）');
+  if (!res.ok) throw new Error('模型下載失敗（HTTP ' + res.status + '），請確認網路後再試一次');
   const total = +res.headers.get('content-length') || 0,
     rd = res.body.getReader(),
     parts = [];
@@ -3633,7 +4070,7 @@ function embBytes(id, local) {
   // hosted copy: big blocks are files next to the page (models/*.bin)
   if (el?.dataset.src)
     return fetch(new URL(el.dataset.src, location.href)).then(r => {
-      if (!r.ok) throw new Error(`無法下載 ${el.dataset.src}（HTTP ${r.status}）`);
+      if (!r.ok) throw new Error(`無法下載 ${el.dataset.src}（HTTP ${r.status}），請確認網路後再試一次`);
       return r.arrayBuffer().then(b => new Uint8Array(b));
     });
   const t = el ? el.textContent.replace(/\s+/g, '') : '';
@@ -4160,7 +4597,7 @@ function qwDB() {
     q.onupgradeneeded = () => q.result.createObjectStore('f');
     q.onsuccess = () => res(q.result);
     q.onerror = () => rej(q.error);
-    q.onblocked = () => rej(new Error('資料庫被另一個分頁占用'));
+    q.onblocked = () => rej(new Error('另一個分頁正在用這個工具，請先關掉它再試'));
   }).catch(e => {
     QWDB = null;
     throw e;
@@ -5118,12 +5555,15 @@ const idb = (() => {
     del: k => tx('readwrite', st => st.delete(k))
   };
 })();
-// a stored analysis fits the open file: same length, and read on the same time base and at the rate it really has
+// a stored analysis fits the open file: same length, and read on the same time base, at the rate it really has, from the same channel
 // (analyses from before 2026-12-24d did not know about either)
 const cacheFits = (c, src) =>
   Math.abs(c.dur - src.dur) < 1 &&
   Math.abs((c.shift || 0) - (src.shift || 0)) < 0.02 &&
-  (!src.outSr || src.outSr === src.sr || c.outSr === src.outSr);
+  (!src.outSr || src.outSr === src.sr || c.outSr === src.outSr) &&
+  (c.chan || 0) === (src.chan || 0); // made from another channel (before 2026-12-25 always the first, even when it was silent)
+// the analysis of the show before; the curves and the mode are set by whoever shows the next one
+const forgetAnalysis = () => Object.assign(S, { P: null, FM: null, novScale: 1, frontier: null });
 async function ensureP() {
   if (S.P) return S.P;
   if (!S.key || !S.mode) return null;
@@ -5563,8 +6003,8 @@ async function runAnalysis() {
     R.note = rebuild(res.P, true);
     S.P = res.P;
     try {
-      const { shift, outSr } = R.src;
-      await idb.set(R.key, { ...res.store, dur: R.dur, mode: R.mode, env: S.env, at: Date.now(), shift, outSr });
+      const { shift, outSr, chan } = R.src;
+      await idb.set(R.key, { ...res.store, dur: R.dur, mode: R.mode, env: S.env, at: Date.now(), shift, outSr, chan: chan || undefined });
     } catch (e) {
       perr('cache write: ' + e.message);
     }
@@ -5638,6 +6078,7 @@ function newRun(C) {
         codec: S.src.cfg?.codec,
         sr: S.src.sr,
         ch: S.src.cfg?.numberOfChannels,
+        chan: S.src.chan || undefined,
         durMin: +(S.src.dur / 60).toFixed(1)
       },
       cfg: C,
@@ -5698,8 +6139,8 @@ function startBlank(R) {
   R.io0 = S.src.st ? { ...S.src.st } : null;
   R.key = S.key + '|' + R.mode;
   R.prev = { mode: S.mode, cur: S.cur };
-  S.novScale = 1;
-  S.cur = S.P = S.FM = S.frontier = null;
+  forgetAnalysis();
+  S.cur = null;
   S.mode = R.mode;
   R.before = docBegin();
   R.begun = true;
@@ -7175,6 +7616,8 @@ function project() {
     dur: S.dur,
     // seconds between the start of the sound and 0:00 (left out when none): the times above and below count from 0:00
     shift: S.shift || undefined,
+    // the channel the analysis listened to (left out for the first, which is nearly always)
+    chan: (S.src ? S.src.chan : S.chan) || undefined,
     fps: S.fps,
     mode: S.mode,
     blocks: blocksOut(),
@@ -7213,6 +7656,7 @@ function readProject(p) {
     blocks,
     dur: num(p.dur) && p.dur > 0 ? p.dur : blocks.at(-1).e,
     shift: num(p.shift) ? p.shift : 0,
+    chan: num(p.chan) ? p.chan : 0,
     fps: num(p.fps) && p.fps > 0 ? p.fps : 0,
     parts: (Array.isArray(p.parts) ? p.parts : []).filter(num),
     pn: Object.fromEntries(Object.entries(p.pn || {}).filter(([, v]) => typeof v === 'string')),
@@ -7222,8 +7666,11 @@ function readProject(p) {
 /* the same show on the time base of the open file: a video whose sound starts late, or the sound taken out of it, count
    differently. Every time moves along; the curves (whole seconds) cannot and have to be analysed again */
 function rebase(p, src) {
-  const d = (src.shift || 0) - (p.shift || 0);
-  if (Math.abs(d) < 0.02) return p;
+  const d = (src.shift || 0) - (p.shift || 0),
+    // made while listening to another channel (before 2026-12-25 always the first, even when it was silent): the curves and the
+    // waveform show that channel, the segments and the transcript are still the user's
+    heard = (p.chan || 0) !== (src.chan || 0) || undefined;
+  if (Math.abs(d) < 0.02) return heard ? { ...p, chan: src.chan || 0, cur: null, heard } : p;
   const r = t => Math.round((t + d) * 1000) / 1000,
     r1 = t => Math.round((t + d) * 10) / 10, // cuts and parts are kept to a tenth
     mv = x => ({ ...x, s: r(x.s), e: r(x.e) }),
@@ -7241,24 +7688,29 @@ function rebase(p, src) {
     blocks,
     dur: src.dur,
     shift: src.shift,
+    chan: src.chan || 0,
+    heard,
     parts: p.parts.map(r1),
     pn: Object.fromEntries(Object.entries(p.pn).map(([k, v]) => [+k ? pk(r(+k)) : k, v])),
     cur: null,
     moved: d
   };
 }
-const movedNote = p => (p.moved ? `。這支影片的聲音從 ${(S.shift || 0).toFixed(1)} 秒開始，時間已對齊畫面；要調參數或重算請先重新分析` : '');
+const movedNote = p =>
+  (p.moved ? `。這支影片的聲音從 ${(S.shift || 0).toFixed(1)} 秒開始，時間已對齊畫面；要調參數或重算請先重新分析` : '') +
+  (p.heard ? '。上次分析聽的是另一個聲道（幾乎沒有聲音），曲線和波形已清掉，請重新分析' : '');
 // p: from readProject
 function applyProject(p) {
   cancelText();
   SAVED.lost = false; // another show
   S.dur = p.dur;
   S.shift = p.shift || 0;
+  S.chan = p.chan || 0;
   S.fps = p.fps || S.fps;
   setFps(S.fps);
   S.mode = p.mode || '';
   docLoad(p);
-  S.P = S.FM = null; // of the show before; ensureP finds this one's
+  forgetAnalysis(); // ensureP finds this one's
   S.projFile = null;
   if (p.cur) {
     const c = { n: p.cur.n, db: Float32Array.from(p.cur.db) };
@@ -7270,7 +7722,6 @@ function applyProject(p) {
     for (const f of QF) if (p.cur[f]) c[f] = Float32Array.from(p.cur[f], v => v / 100);
     S.cur = c;
   } else S.cur = null;
-  S.frontier = null;
   showMode();
   if (!S.view.span || S.view.t0 + S.view.span > S.dur + 1) S.view = { t0: 0, span: Math.min(S.dur, 900) };
 }
@@ -7429,7 +7880,8 @@ function select(i, go) {
     const b = S.blocks[i];
     if (go) seek(b.s);
     const v = S.view;
-    if ((!centered() && b.s < v.t0) || b.e > v.t0 + v.span) {
+    // with the play line fixed in the centre the view follows the play head instead
+    if (!centered() && (b.s < v.t0 || b.e > v.t0 + v.span)) {
       if (b.e - b.s < v.span) v.t0 = clamp(b.s - v.span * 0.1, 0, Math.max(0, S.dur - v.span));
       else v.t0 = clamp(b.s, 0, Math.max(0, S.dur - v.span));
     }
@@ -7442,14 +7894,20 @@ const cv = $('#tl'),
 let W = 0,
   H = 0,
   dpr = 1;
-new ResizeObserver(() => {
-  dpr = devicePixelRatio || 1;
+function fit() {
+  if (!fig.clientWidth) return; // not on screen: times are worked out from the width
+  dpr = window.devicePixelRatio || 1;
   W = fig.clientWidth;
   H = fig.clientHeight;
   cv.width = Math.round(W * dpr);
   cv.height = Math.round(H * dpr);
   draw();
-}).observe(fig);
+}
+new ResizeObserver(fit).observe(fig);
+// moved to a screen of another density: sharp again, though the size stays the same
+(function watch() {
+  matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`).addEventListener('change', () => (fit(), watch()), { once: true });
+})();
 const LY = { ov: [2, 18], ru: [30, 20], bl: [52, 64], cu: [120, 48] };
 const tx = t => ((t - S.view.t0) / S.view.span) * W,
   tAt = x => S.view.t0 + (x / W) * S.view.span;
@@ -8429,7 +8887,7 @@ function drawList() {
   const n = songCount(S.blocks),
     t = S.blocks.filter(b => b.type === 'talk').length;
   $('#sum').textContent = S.blocks.length
-    ? `${S.busy ? '（分析中）' : ''}${n} 首歌　${t} 段講話　分成 ${ps.length + 1} 段　全長 ${fmt(S.dur)}`
+    ? `${S.busy ? '（分析中）' : ''}${n} 首歌　${t} 段講話　${ps.length + 1} 個分段　全長 ${fmt(S.dur)}`
     : '';
   const sel = $('#rows tr.sel');
   if (sel && at !== shownSel) showRow(sel);
@@ -8536,12 +8994,12 @@ function drawSel() {
     i = S.sel,
     b = S.blocks[i];
   if (!b) {
-    el.innerHTML = '<p class="mute" style="margin:0">點選段落以編輯。</p>';
+    el.innerHTML = '<p class="mute" style="margin:0">在時間軸或清單點一個段落，就能改類型、加分段點、轉錄或辨識歌詞。</p>';
     return;
   }
   const cut = S.parts.some(t => Math.abs(t - b.s) < 1),
     song = b.type === 'song';
-  el.innerHTML = `<div class="row"><h3 style="margin:0 8px 0 0">${esc(labelOf(i))}</h3><span class="row" role="group" aria-label="類型">${Object.entries(
+  el.innerHTML = `<div class="row"><h2 style="margin:0 8px 0 0">${esc(labelOf(i))}</h2><span class="row" role="group" aria-label="類型">${Object.entries(
     TYPES
   )
     .map(
@@ -8551,7 +9009,7 @@ function drawSel() {
     .join('')}</span></div>
   <div class="row" style="margin-top:6px"><span class="sm">${fmtP(b.s)}–${fmtP(b.e)}（${fmt(b.e - b.s)}）</span>
   ${song && i > 0 && S.blocks[i - 1].type === 'song' ? `<p class="note">和上一首直接相接（中間沒有講話或觀眾聲），接點信心 ${Math.round(b.conf * 100)}%。</p>` : ''}
-<button class="ghost" data-a="cut"${i ? '' : ' disabled'}>${cut ? '移除這裡的分段點' : '從這裡開始新的一段'} <kbd>B</kbd></button></div>
+<button class="ghost" data-a="cut"${i ? '' : ' disabled'}>${cut ? '移除這裡的分段點' : '在這裡加分段點'} <kbd>B</kbd></button></div>
   ${textSection(i)}`;
 }
 function setType(i, ty) {
@@ -8611,7 +9069,7 @@ $('#slApply').onclick = () => {
   toast('已套用歌名');
 };
 $('#slSplit').onclick = () => {
-  if (S.busy) return toast('分析完成後才能依歌曲數重切');
+  if (S.busy) return toast('分析完成後才能重新切歌');
   const L = $('#slText')
     .value.split('\n')
     .map(s => s.trim())
@@ -8740,7 +9198,7 @@ function textSection(i) {
   const b = S.blocks[i];
   if (b.type === 'song') {
     const has = b.lyric && !/^（/.test(b.lyric);
-    return `<section class="txt" aria-label="文字"><div class="row"><h4>文字</h4><span class="chip">歌詞片段</span></div>
+    return `<section class="txt" aria-label="文字"><div class="row"><h3>文字</h3><span class="chip">歌詞片段</span></div>
   <div class="row"><button data-a="lyr">辨識中段 30 秒</button><button class="ghost" data-a="lyrHere">從播放位置起 30 秒</button><button class="ghost" data-a="lyrAll">整首</button></div>
   <div id="lyrOut" class="out"${b.lyric ? '' : ' hidden'}>${esc(b.lyric || '')}</div>
   ${has ? `<div class="row"><a class="btn ghost" target="_blank" rel="noopener" href="https://www.google.com/search?q=${encodeURIComponent(b.lyric.replace(/\s+/g, ' ').slice(0, 38) + ' 歌詞')}">用這段歌詞搜尋歌名</a></div>` : ''}
@@ -8763,12 +9221,12 @@ function textSection(i) {
         : `<button${st === 'none' ? '' : ' class="ghost"'} data-a="txThis">${st === 'none' ? '轉錄這段' : '重新轉錄'}</button>${L.length ? '<button class="ghost" data-a="txCopy">複製全文</button>' : ''}`;
   selLines = L;
   selDoc = S.docNo;
-  return `<section class="txt" aria-label="文字"><div class="row"><h4>文字</h4>${chip}<span class="sp"></span>${btn}</div>
+  return `<section class="txt" aria-label="文字"><div class="row"><h3>文字</h3>${chip}<span class="sp"></span>${btn}</div>
   ${
     L.length
       ? `<ol class="lines">${L.map(
           (l, k) =>
-            `<li data-k="${k}"><button class="lt" data-a="txSeek" data-t="${l.s}" aria-label="跳到 ${fmt(l.s)}">${fmt(l.s)}</button>${l.flag ? '<span class="unc" title="可能漏字或重複"><i>▲</i></span>' : '<span class="fl"></span>'}<span class="lx" contenteditable="plaintext-only" spellcheck="false">${esc(l.t)}</span></li>`
+            `<li data-k="${k}"><button class="lt" data-a="txSeek" data-t="${l.s}" aria-label="跳到 ${fmt(l.s)}">${fmt(l.s)}</button>${l.flag ? '<span class="unc" title="可能漏字或重複"><i>▲</i></span>' : '<span class="fl"></span>'}<span class="lx" role="textbox" aria-label="${fmt(l.s)} 的句子" contenteditable="plaintext-only" spellcheck="false">${esc(l.t)}</span></li>`
         ).join('')}</ol><p class="note">點時間跳到那一句；點文字可直接修改，改過的句子會保留。▲ 可能漏字或重複。</p>`
       : st === 'none'
         ? `<p class="note">只轉錄這一段（${fmt(b.e - b.s)}）。全部 MC 一次轉錄：「匯出」分頁。</p>`
@@ -8941,9 +9399,8 @@ function renderEnv() {
   }
   $('#fragTip').hidden = !frag;
   if (frag) {
-    const nm = S.file.name,
-      out = nm.replace(/\.[^.]+$/, '') + '_音訊.m4a',
-      cmd = `ffmpeg -i "${nm}" -vn -c:a copy "${out}"`;
+    const { name, base } = shellName(S.file),
+      cmd = `ffmpeg -i "${name}" -vn -c:a copy "${base}_音訊.${S.src.raw ? 'mov' : 'm4a'}"`; // uncompressed sound cannot be copied into an .m4a
     $('#fragCmd').textContent = cmd;
     $('#fragWhy').textContent =
       `這支影片的聲音每 ${L.audioRunSec} 秒就夾著約 ${L.gapKB} KB 的畫面，兩種模式都得讀進大半個檔（${(S.file.size / 1e9).toFixed(1)} GB）。先抽出聲音（約 ${fmtD(S.file.size / 1e6 / Math.max(1, S.envi.seqMBps) + 3)}，只做一次），之後開那個檔分析只要幾十秒：`;
@@ -9003,17 +9460,13 @@ async function openFile(f) {
   let src,
     envi = null;
   try {
-    src = await openMP4(f);
+    src = await openSound(f, () => no === openNo && setProg(0.02, '解碼音訊中（非 MP4 格式會比較慢）…'));
     if (no !== openNo) return;
-    if (!src) {
-      setProg(0.02, '解碼音訊中（非 MP4 格式會比較慢）…');
-      src = await openDecoded(f);
-      if (no !== openNo) return;
-    }
   } catch (e) {
     if (no !== openNo) return;
     openEnd();
-    return toast(e.message, true);
+    // a message that ends in an ffmpeg line: it can be copied, and stays long enough for that
+    return toast(e.message, true, e.cmd && { label: '複製指令', ms: 30000, fn: () => navigator.clipboard.writeText(e.cmd).then(() => toast('已複製指令'), () => toast(e.cmd, true)) });
   }
   try {
     setProg(0.5, '檢測環境（GPU、硬碟、音訊解碼）…');
@@ -9072,18 +9525,18 @@ function showFile(f, src, envi) {
   loadGT();
   if (mine) {
     const p = rebase(was, src);
-    if (p.moved) applyProject(readProject(p));
+    if (p.heard) S.env.fill(NaN); // the waveform of the other channel
+    if (p.moved || p.heard) applyProject(readProject(p));
     save();
     renderEnv();
     renderAll();
-    toast('已對應到載入的專案檔' + movedNote(p), !!p.moved);
+    toast('已對應到載入的專案檔' + movedNote(p), !!(p.moved || p.heard));
     return;
   }
   docReset({ names: true });
   SAVED.lost = false; // another show
+  forgetAnalysis();
   S.cur = null;
-  S.P = null;
-  S.FM = null;
   S.mode = '';
   showMode();
   renderAll();
@@ -9107,7 +9560,7 @@ function showFile(f, src, envi) {
     applyProject(sv);
     renderAll();
     if (!S.cur) curvesBack();
-    if (sv.moved) toast('已載入' + movedNote(sv), true);
+    if (sv.moved || sv.heard) toast('已載入' + movedNote(sv), true);
   };
   // the last result is loaded first: the new analysis then keeps its names and transcript, and can be undone or cancelled
   $('#bFresh').onclick = () => {
@@ -9205,8 +9658,34 @@ function conSave() {
     localStorage.setItem('seg:con', JSON.stringify({ x: r.left, y: r.top, w: r.width, h: r.height }));
   } catch (_) {}
 }
+/* a row of tabs: only the chosen one is a stop for the Tab key, the arrows go to the others */
+function markTab(on) {
+  for (const t of on.parentElement.children) {
+    t.setAttribute('aria-selected', t === on);
+    t.tabIndex = t === on ? 0 : -1;
+  }
+}
+$$('[role=tablist]').forEach(list => {
+  markTab(list.querySelector('[aria-selected=true]'));
+  list.addEventListener('keydown', e => {
+    const T = [...list.children],
+      i = T.indexOf(e.target),
+      n = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: T.length - 1 }[e.key];
+    if (i < 0 || n == null) return;
+    e.preventDefault();
+    const t = T[(n + T.length) % T.length];
+    t.focus();
+    t.click();
+  });
+});
+$('details.help').addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || !e.currentTarget.open) return;
+  e.stopPropagation(); // not the page's Esc
+  e.currentTarget.open = false;
+  e.currentTarget.querySelector('summary').focus();
+});
 function conTab(k) {
-  $$('#console .ctabs button').forEach(x => x.setAttribute('aria-selected', x.dataset.ctab === k));
+  markTab($(`#console .ctabs [data-ctab=${k}]`));
   $$('[data-cpane]').forEach(p => (p.hidden = p.dataset.cpane !== k));
   $$('.acts .icon').forEach(x => x.setAttribute('aria-pressed', !CON.hidden && x.dataset.con === k));
   if (k === 'tune') {
@@ -9290,7 +9769,7 @@ CON.addEventListener('keydown', e => {
 $$('.tabs button').forEach(
   b =>
     (b.onclick = () => {
-      $$('.tabs button').forEach(x => x.setAttribute('aria-selected', x === b));
+      markTab(b);
       $$('[data-pane]').forEach(p => (p.hidden = p.dataset.pane !== b.dataset.tab));
       renderExp();
     })
@@ -9302,9 +9781,9 @@ $('#bCancel').onclick = () => {
   else cancelText();
 };
 $('#bReseg').onclick = () => {
-  if (S.busy) return toast('分析完成後才能重切');
+  if (S.busy) return toast('分析完成後才能重算');
   if (!S.cur) return toast('需要先分析過影片');
-  resegment('已用新設定重新切歌，對得上的歌名已保留');
+  resegment('已用新設定重算，對得上的歌名已保留');
 };
 $('#bParts').onclick = () => {
   if (!S.blocks.length) return;
@@ -9341,72 +9820,65 @@ document.addEventListener('click', e => {
 function composing(e) {
   return e.isComposing || e.keyCode === 229;
 }
-const HELD_OK = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', '[', ']'];
-document.addEventListener('keydown', e => {
-  if (composing(e) || e.target.isContentEditable || e.target.closest('input,textarea,select,dialog,#console')) return;
-  const k = e.key;
-  if (
-    e.target.closest('button,summary,a,[role=tab],video') &&
-    [' ', 'Enter', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(k)
-  )
-    return;
-  if (!keysOn && k.length === 1 && /[a-z0-9\[\]]/i.test(k) && !e.ctrlKey && !e.metaKey) return;
-  if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === 'z') {
-    e.preventDefault();
-    e.shiftKey ? redo() : undo();
-    return;
-  }
-  if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === 'y') {
-    e.preventDefault();
-    redo();
-    return;
-  }
-  if (e.ctrlKey || e.metaKey) return; // the browser's own (Ctrl+S, Ctrl+F…)
-  if (!S.blocks.length) return;
-  // a key that is held down repeats about 30 times a second: moving and stepping may, what merges, cuts, retypes or confirms may not
-  if (e.repeat && !HELD_OK.includes(k)) {
-    if (k === ' ') e.preventDefault(); // or the page scrolls
-    return;
-  }
-  if (k === ' ') {
-    e.preventDefault();
-    vid.paused ? vid.play().catch(() => {}) : vid.pause();
-  } else if ((k === 'ArrowLeft' || k === 'ArrowRight') && S.edge > 0 && S.edge < S.blocks.length) {
-    e.preventDefault();
-    nudgeEdge(S.edge, (k === 'ArrowLeft' ? -1 : 1) * (e.altKey ? 0.1 : e.shiftKey ? 2 : 0.5));
-  } else if (k === 'ArrowLeft' || k === 'ArrowRight') {
-    e.preventDefault();
-    seek(vid.currentTime + (k === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 30 : 5));
-  } else if (k === 'Escape') {
+/* the keys, by what they are called without Shift. Most act on the junction being checked, else on the selected block */
+const atKey = () => (S.edge > 0 ? S.edge : S.sel),
+  keyType = n => atKey() >= 0 && setType(atKey(), Object.keys(TYPES)[n - 1]),
+  keyArrow = (dir, e) =>
+    S.edge > 0
+      ? nudgeEdge(S.edge, dir * (e.altKey ? 0.1 : e.shiftKey ? 2 : 0.5))
+      : seek(vid.currentTime + dir * (e.shiftKey ? 30 : 5)),
+  keyStep = dir => {
+    S.edge = -1;
+    select(clamp(S.sel + dir, 0, S.blocks.length - 1), true);
+  };
+const KEYS = {
+  ' ': () => (vid.paused ? vid.play().catch(() => {}) : vid.pause()),
+  ArrowLeft: e => keyArrow(-1, e),
+  ArrowRight: e => keyArrow(1, e),
+  ArrowUp: () => stepEdge(-1),
+  ArrowDown: () => stepEdge(1),
+  Enter: () => okNext(),
+  Escape: () => {
     S.edge = -1;
     renderAll();
-  } else if (k === 'n' || k === 'N') gotoUnc(e.shiftKey ? -1 : 1);
-  else if ((k === 'p' || k === 'P') && S.edge > 0) hearEdge(S.edge);
-  else if (k === 'Enter' && !e.target.closest('button,a')) {
+  },
+  Delete: () => atKey() > 0 && mergeBack(),
+  Backspace: () => atKey() > 0 && mergeBack(),
+  1: e => e.altKey || keyType(1),
+  2: e => e.altKey || keyType(2),
+  3: e => e.altKey || keyType(3),
+  4: e => e.altKey || keyType(4),
+  '[': () => keyStep(-1),
+  ']': () => keyStep(1),
+  b: () => atKey() > 0 && togglePart(atKey()),
+  e: () => mergeFwd(),
+  f: () => followNext(),
+  i: () => atKey() > 0 && setEdge(atKey(), vid.currentTime), // the start of the block
+  n: e => gotoUnc(e.shiftKey ? -1 : 1),
+  o: () => S.sel >= 0 && S.sel < S.blocks.length - 1 && setEdge(S.sel + 1, vid.currentTime), // its end
+  p: () => S.edge > 0 && hearEdge(S.edge),
+  q: () => mergeBack(),
+  s: () => splitHere()
+};
+const KEYS_HELD = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', '[', ']'], // go on while they are held down
+  KEYS_OURS = [' ', 'Enter', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']; // the browser would scroll, or press what has the focus
+function onKey(e) {
+  if (composing(e) || e.target.isContentEditable || e.target.closest('input,textarea,select,dialog,#console')) return;
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (KEYS_OURS.includes(k) && e.target.closest('button,summary,a,[role=tab],video')) return;
+  if (e.ctrlKey || e.metaKey) {
+    // everything else is the browser's own (Ctrl+S, Ctrl+F…)
+    if (k !== 'z' && k !== 'y') return;
     e.preventDefault();
-    okNext();
-  } else if (k === 'ArrowUp' || k === 'ArrowDown') {
-    e.preventDefault();
-    stepEdge(k === 'ArrowUp' ? -1 : 1);
-  } else if (k >= '1' && k <= '4' && !e.ctrlKey && !e.metaKey && !e.altKey) {
-    const i = S.edge > 0 ? S.edge : S.sel;
-    if (i >= 0) setType(i, Object.keys(TYPES)[+k - 1]);
-  } else if (k === 'f' || k === 'F') followNext();
-  else if (k === 'b' || k === 'B') {
-    const i = S.edge > 0 ? S.edge : S.sel;
-    if (i > 0) togglePart(i);
-  } else if (k === 'q' || k === 'Q') mergeBack();
-  else if (k === 'e' || k === 'E') mergeFwd();
-  else if ((k === 'i' || k === 'I') && S.edge > 0) setEdge(S.edge, vid.currentTime);
-  else if ((k === 'i' || k === 'I') && S.sel > 0) setEdge(S.sel, vid.currentTime);
-  else if ((k === 'o' || k === 'O') && S.sel >= 0 && S.sel < S.blocks.length - 1) setEdge(S.sel + 1, vid.currentTime);
-  else if (k === 's' || k === 'S') splitHere();
-  else if ((k === 'Delete' || k === 'Backspace') && (S.edge > 0 || S.sel > 0)) mergeBack();
-  else if (k === '[' || k === ']') {
-    S.edge = -1;
-    select(clamp(S.sel + (k === '[' ? -1 : 1), 0, S.blocks.length - 1), true);
+    k === 'y' || e.shiftKey ? redo() : undo();
+    return;
   }
-});
+  if (!KEYS[k] || !S.blocks.length || (!keysOn && /^[a-z0-9[\]]$/.test(k))) return;
+  if (KEYS_OURS.includes(k)) e.preventDefault();
+  // a key that is held down repeats about 30 times a second: what merges, cuts, retypes or confirms must not
+  if (!e.repeat || KEYS_HELD.includes(k)) KEYS[k](e);
+}
+document.addEventListener('keydown', onKey);
 function perfText() {
   const E = PERF.env,
     o = [

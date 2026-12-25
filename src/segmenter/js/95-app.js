@@ -26,9 +26,8 @@ function renderEnv() {
   }
   $('#fragTip').hidden = !frag;
   if (frag) {
-    const nm = S.file.name,
-      out = nm.replace(/\.[^.]+$/, '') + (S.src.raw ? '_音訊.mov' : '_音訊.m4a'), // uncompressed sound cannot be copied into an .m4a
-      cmd = `ffmpeg -i "${nm}" -vn -c:a copy "${out}"`;
+    const { name, base } = shellName(S.file),
+      cmd = `ffmpeg -i "${name}" -vn -c:a copy "${base}_音訊.${S.src.raw ? 'mov' : 'm4a'}"`; // uncompressed sound cannot be copied into an .m4a
     $('#fragCmd').textContent = cmd;
     $('#fragWhy').textContent =
       `這支影片的聲音每 ${L.audioRunSec} 秒就夾著約 ${L.gapKB} KB 的畫面，兩種模式都得讀進大半個檔（${(S.file.size / 1e9).toFixed(1)} GB）。先抽出聲音（約 ${fmtD(S.file.size / 1e6 / Math.max(1, S.envi.seqMBps) + 3)}，只做一次），之後開那個檔分析只要幾十秒：`;

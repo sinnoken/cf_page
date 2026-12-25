@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { app, gz } from './load.mjs';
-const X = app(['S', 'UI', 'decide', 'score', 'parseGT', 'songCount', 'shareCuts', 'resegment', 'rebuild', 'docLoad', 'coreCtx']);
+const X = app(['S', 'UI', 'decide', 'score', 'parseGT', 'songCount', 'shareCuts', 'resegment', 'rebuild', 'docLoad', 'coreCtx', 'PRM0', 'setPRM: v => (PRM = v)']);
 const C = { songs: 0, tsp: 0.35, pmin: 20, pmax: 30 },
   F = a => Float32Array.from(a, v => (v == null ? NaN : v));
 function run(fx, cfg = {}) {
@@ -87,6 +87,18 @@ test('the user is told when the asked number of songs was not reached', () => {
   songs = 3;
   X.resegment('已依 3 首重新切歌');
   assert.deepEqual(said, ['已依 25 首重新切歌', '切不出 3 首，已切成最接近的 8 首']);
+});
+// a share of certainty, shown as a percentage in the list and the CSV
+test('with 「很小聲對換歌的加分」 above 1, a change at a quiet spot is still at most 100 % sure', () => {
+  const n = 900,
+    c = { n, sp: new Float32Array(n), si: new Float32Array(n).fill(0.6), mu: new Float32Array(n).fill(0.9), cr: new Float32Array(n), db: new Float32Array(n).fill(-18), nov: new Float32Array(n).fill(0.01) };
+  c.db.fill(-45, 448, 452); // four quiet seconds in the middle of fifteen minutes of music
+  X.setPRM({ ...X.PRM0, dipW: 1.5, gapMerge: 15 });
+  let id = 1;
+  const B = X.decide(c, { songs: 2 }, { env: null, dur: n, nextId: () => id++ });
+  X.setPRM({ ...X.PRM0 });
+  assert.equal(B.filter(b => b.type === 'song').length, 2, JSON.stringify(B));
+  for (const b of B) assert.ok(b.conf >= 0 && b.conf <= 1, `confidence ${b.conf} at ${b.s}`);
 });
 test('set list: markdown links, commas in titles, SE lines are optional', () => {
   X.S.dur = 1000;

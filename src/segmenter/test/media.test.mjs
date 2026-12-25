@@ -392,6 +392,7 @@ test('a file that cannot be read: the message ends in a command with the file\'s
   const cmd = (name, how) => X.needsFfmpeg({ name }, '原因', how).cmd;
   assert.equal(cmd('演出 01.MOV', 'keep'), 'ffmpeg -i "演出 01.MOV" -c:v copy -c:a aac -b:a 192k "演出 01_aac.mp4"');
   assert.equal(cmd("it's.mkv", 'mp4'), 'ffmpeg -i "it\'s.mkv" -c copy "it\'s.mp4"');
+  assert.deepEqual([cmd('a.mp4', 'mp4'), cmd('a.M4A', 'sound')], ['ffmpeg -i "a.mp4" -c copy "a_new.mp4"', 'ffmpeg -i "a.M4A" -vn -c:a aac -b:a 192k "a_aac.m4a"'], 'never onto itself');
   // a name that would end the quotes or be expanded by a shell is not put into a command
   for (const n of ['5" tape.wav', 'cost $HOME.wav', 'a`b`.wav']) assert.equal(cmd(n, 'sound'), 'ffmpeg -i "輸入檔.wav" -vn -c:a aac -b:a 192k "輸入檔.m4a"');
   assert.equal(X.needsFfmpeg({ name: 'x.aiff' }, '原因', 'sound').message, '原因：ffmpeg -i "x.aiff" -vn -c:a aac -b:a 192k "x.m4a"');

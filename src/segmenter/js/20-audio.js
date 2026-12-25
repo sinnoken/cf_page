@@ -10,11 +10,20 @@ function fileGone(e) {
    The line is also in .cmd, so that the page can offer to copy it. how: 'keep' the picture (copied) and make the sound AAC,
    'sound' only as M4A, 'mp4' everything as it is into an MP4. Names in double quotes work in PowerShell, cmd and a Unix shell,
    except with " $ or ` in them: then a stand-in name is shown. */
-function needsFfmpeg(f, why, how) {
+function shellName(f) {
   const ext = (f.name.match(/\.[^.]+$/) || [''])[0],
-    name = /["$`]/.test(f.name) ? '輸入檔' + ext : f.name,
-    base = name.slice(0, name.length - ext.length),
-    cmd = `ffmpeg -i "${name}" ` + { keep: `-c:v copy -c:a aac -b:a 192k "${base}_aac.mp4"`, sound: `-vn -c:a aac -b:a 192k "${base}.m4a"`, mp4: `-c copy "${base}.mp4"` }[how];
+    name = /["$`]/.test(f.name) ? '輸入檔' + ext : f.name;
+  return { name, base: name.slice(0, name.length - ext.length), ext: ext.toLowerCase() };
+}
+function needsFfmpeg(f, why, how) {
+  const { name, base, ext } = shellName(f),
+    cmd =
+      `ffmpeg -i "${name}" ` +
+      {
+        keep: `-c:v copy -c:a aac -b:a 192k "${base}_aac.mp4"`,
+        sound: `-vn -c:a aac -b:a 192k "${base}${ext === '.m4a' ? '_aac' : ''}.m4a"`,
+        mp4: `-c copy "${base}${ext === '.mp4' ? '_new' : ''}.mp4"` // never onto itself
+      }[how];
   return Object.assign(new Error(`${why}：${cmd}`), { cmd });
 }
 async function rb(f, p, n) {
@@ -176,7 +185,7 @@ async function openMP4(f) {
   mp.onError = () => {};
   mp.appendBuffer(ab);
   mp.flush();
-  if (!info) throw new Error('無法解析這個 MP4 的結構');
+  if (!info) throw needsFfmpeg(f, '讀不懂這個 MP4，檔案可能不完整。可以先重新封裝再開', 'mp4');
   const vt = info.videoTracks[0];
   if (snd[0] && UNCOMPRESSED.includes(snd[0].fmt)) {
     // the first sound track decides, as for compressed sound
@@ -194,7 +203,7 @@ async function openMP4(f) {
       end = z ? z.cts + z.duration : 0;
     sm = sm.concat(fragSamples(moovB, moofs, at.id, end).filter(x => x.cts >= end));
   }
-  if (!sm.length) throw new Error(moofs.length ? '無法解析這個 MP4 的取樣表' : '這個檔案的音軌是空的');
+  if (!sm.length) throw moofs.length ? needsFfmpeg(f, '讀不懂這個 MP4，檔案可能不完整。可以先重新封裝再開', 'mp4') : new Error('這個檔案的音軌是空的');
   const dsi = d => {
     if (!d) return null;
     if (d.tag === 5 && d.data) return d.data;
@@ -210,7 +219,7 @@ async function openMP4(f) {
       if (e.esds) desc = dsi(e.esds.esd);
     } catch (_) {}
   }
-  if (!('AudioDecoder' in window)) throw new Error('這個瀏覽器不支援 WebCodecs，請改用 Chrome 或 Edge');
+  if (!('AudioDecoder' in window)) throw new Error('這個瀏覽器讀不了影片的聲音，請改用 Chrome 或 Edge');
   // QuickTime's version 2 description keeps the real rate and channels where mp4box does not look
   const v2 = soundV2(moovB, snd.find(T => T.id === at.id)),
     cfg = await pickCodec(at.codec || 'mp4a', desc, v2?.rate || at.audio.sample_rate, v2?.ch || at.audio.channel_count);
