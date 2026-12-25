@@ -136,30 +136,7 @@ function segment(c, C, ctx = coreCtx()) {
     });
     return b;
   });
-  if (C.songs && C.songs > songs.length) {
-    const need = C.songs - songs.length,
-      R = tabs.length;
-    const g = Array.from({ length: R + 1 }, () => new Float64Array(need + 1).fill(-Infinity)),
-      bk = Array.from({ length: R + 1 }, () => new Int16Array(need + 1));
-    g[0][0] = 0;
-    for (let r = 0; r < R; r++)
-      for (let u = 0; u <= need; u++) {
-        if (g[r][u] === -Infinity) continue;
-        for (let m2 = 0; m2 < tabs[r].length && u + m2 <= need; m2++) {
-          const v = g[r][u] + tabs[r][m2].v;
-          if (v > g[r + 1][u + m2]) {
-            g[r + 1][u + m2] = v;
-            bk[r + 1][u + m2] = m2;
-          }
-        }
-      }
-    let u = need;
-    while (u > 0 && g[R][u] === -Infinity) u--;
-    for (let r = R; r > 0; r--) {
-      pick[r - 1] = bk[r][u];
-      u -= bk[r][u];
-    }
-  }
+  if (C.songs > songs.length) pick = shareCuts(tabs, C.songs - songs.length);
   const out = [];
   let sIdx = 0;
   for (const it of items) {
@@ -196,10 +173,17 @@ function segment(c, C, ctx = coreCtx()) {
    rules call song, a dynamic programme picks the candidates that make the most plausible songs: no penalty between bLo and bHi seconds, quadratic outside.
    A very deep dip (at least bHard dB) that lasts 3 s or more scores so high that it is always cut, whatever the song lengths.
    Needs loudness over at least 90% of the show: the envelope from the full read, or quick mode's 3-s loudness scan; otherwise the rules' result stands. */
-// A then B; a song count the user gave wins (B picks its own number of songs), so with a count only A runs
+const songCount = B => B.filter(b => b.type === 'song').length;
+// A then B. A song count the user gave (C.songs) is reached by B's own scoring: the best way to have that many. When the show does not
+// allow it, B or the rules, whichever comes closer
 function decide(c, C, ctx = coreCtx()) {
-  const A = segment(c, C, ctx);
-  return C.songs ? A : splitB(A, ctx);
+  const A = segment(c, { ...C, songs: 0 }, ctx);
+  if (!C.songs) return splitB(A, ctx);
+  const off = B => Math.abs(songCount(B) - C.songs),
+    B = splitB(A, ctx, C.songs);
+  if (!off(B)) return B;
+  const R = segment(c, C, ctx);
+  return off(R) < off(B) ? R : B;
 }
 const LOUD = { step: 3, len: 0.3, look: 3 };
 function envFill(t0, x) {
@@ -361,20 +345,82 @@ async function loudScan({ dur, src, sig }, conc, tick) {
   }
   return { scan: ts.length, look: look.length };
 }
-function splitB(B, ctx = coreCtx()) {
+/* the best cuts of one stretch. T: its start, the places to cut, its end; sc: what a cut at each brings; pri(d): what a song of d seconds
+   costs. One entry, the best of all; with `most`, one entry for every number of cuts from 0 to `most`, and end[k] is where the song
+   before place k ends (a gap may lie between the two) */
+function bestCuts(T, sc, pri, most, end = T) {
+  const n = T.length,
+    count = most != null,
+    M = count ? Math.min(n - 2, most) : 0,
+    best = Array.from({ length: n }, () => new Float64Array(M + 1).fill(-Infinity)),
+    arg = Array.from({ length: n }, () => new Int32Array(M + 1).fill(-1));
+  best[0][0] = 0;
+  for (let b = 1; b < n; b++) {
+    const one = count && b < n - 1 ? 1 : 0; // the end of the stretch is no cut
+    for (let a = b - 1; a >= 0; a--) {
+      const d = end[b] - T[a];
+      if (!count && d > 900 && a < b - 1) break;
+      for (let m = one; m <= M; m++) {
+        const v = best[a][m - one] + sc[b] + pri(d);
+        if (v > best[b][m]) {
+          best[b][m] = v;
+          arg[b][m] = a;
+        }
+      }
+    }
+  }
+  return Array.from(best[n - 1], (v, m) => {
+    const cuts = [];
+    if (v > -Infinity)
+      for (let b = arg[n - 1][m], k = m; b > 0; b = arg[b][k], count && k--) cuts.unshift(b);
+    return { v: m && v < -1e8 ? -Infinity : v, cuts }; // a number that takes songs under 30 s is not offered
+  });
+}
+/* tabs[r][m].v: what m cuts bring in stretch r. How many cuts each stretch gets so that together they are `need`, or as many as there
+   can be, and bring the most */
+function shareCuts(tabs, need) {
+  need = Math.min(
+    need,
+    tabs.reduce((n, t) => n + t.length - 1, 0)
+  );
+  const R = tabs.length,
+    g = Array.from({ length: R + 1 }, () => new Float64Array(need + 1).fill(-Infinity)),
+    by = Array.from({ length: R + 1 }, () => new Int32Array(need + 1));
+  g[0][0] = 0;
+  tabs.forEach((t, r) => {
+    for (let u = 0; u <= need; u++)
+      for (let m = 0; m < t.length && u + m <= need; m++) {
+        const v = g[r][u] + t[m].v;
+        if (v > g[r + 1][u + m]) {
+          g[r + 1][u + m] = v;
+          by[r + 1][u + m] = m;
+        }
+      }
+  });
+  let u = need;
+  while (u > 0 && g[R][u] === -Infinity) u--;
+  const pick = [];
+  for (let r = R; r > 0; r--) {
+    pick.unshift(by[r][u]);
+    u -= by[r][u];
+  }
+  return pick;
+}
+// want: the number of songs to end up with (0: whatever scores best)
+function splitB(B, ctx = coreCtx(), want = 0) {
   const P = PRM;
   if (!P.useB || B.length < 1) return B;
   const G = loudGrid(ctx);
   if (!G) return B;
   const cand = dipCands(G, true, ctx.env);
   const pri = d =>
-      d < 30 ? -1e9 : d < P.bLo ? -P.bK * ((P.bLo - d) / 60) ** 2 : d > P.bHi ? -P.bK * ((d - P.bHi) / 120) ** 2 : 0,
-    out = [];
+    d < 30 ? -1e9 : d < P.bLo ? -P.bK * ((P.bLo - d) / 60) ** 2 : d > P.bHi ? -P.bK * ((d - P.bHi) / 120) ** 2 : 0;
   // a stretch = songs plus the short non-talk gaps between them (< talkRunMin): the rules' short gaps are candidates too, kept only if chosen
-  const isGap = b => b.type !== 'song' && b.type !== 'talk' && b.e - b.s < P.talkRunMin;
+  const isGap = b => b.type !== 'song' && b.type !== 'talk' && b.e - b.s < P.talkRunMin,
+    items = []; // the show in order: blocks that stay as they are, and stretches
   for (let i = 0; i < B.length;) {
     if (B[i].type !== 'song') {
-      out.push(B[i]);
+      items.push(B[i]);
       i++;
       continue;
     }
@@ -406,34 +452,28 @@ function splitB(B, ctx = coreCtx()) {
       else C2.push({ ...d });
     }
     C2.sort((a, b) => a.t - b.t);
-    const T = [s, ...C2.map(q => q.t), e],
-      sc = [0, ...C2.map(q => q.sc + P.bBias), 0],
-      best = new Array(T.length).fill(-1e18),
-      arg = new Array(T.length).fill(-1);
-    best[0] = 0;
-    for (let b = 1; b < T.length; b++)
-      for (let a = b - 1; a >= 0; a--) {
-        const d = T[b] - T[a];
-        if (d > 900 && a < b - 1) break;
-        const v = best[a] + sc[b] + pri(d);
-        if (v > best[b]) {
-          best[b] = v;
-          arg[b] = a;
-        }
-      }
-    const cut = [];
-    for (let b = T.length - 1; b > 0; b = arg[b]) {
-      if (arg[b] < 0) {
-        cut.length = 0;
-        break;
-      }
-      if (arg[b] > 0) cut.push(arg[b]);
+    items.push({ s, e, conf: B[i].conf, C2 });
+    i = j + 1;
+  }
+  const runs = items.filter(x => x.C2),
+    extra = want ? Math.max(0, want - runs.length) : null, // every cut makes one more song
+    tabs = runs.map(({ s, e, C2 }) => {
+      const T = [s, ...C2.map(q => q.t), e],
+        sc = [0, ...C2.map(q => q.sc + P.bBias), 0];
+      return want ? bestCuts(T, sc, pri, extra, [s, ...C2.map(q => (q.gap ? q.gap.s : q.t)), e]) : bestCuts(T, sc, pri);
+    }),
+    pick = want ? shareCuts(tabs, extra) : tabs.map(() => 0);
+  const out = [];
+  for (const x of items) {
+    if (!x.C2) {
+      out.push(x);
+      continue;
     }
-    cut.reverse();
-    let a = s,
-      ca = B[i].conf;
-    for (const k of cut) {
-      const q = C2[k - 1],
+    const r = runs.indexOf(x);
+    let a = x.s,
+      ca = x.conf;
+    for (const k of tabs[r][pick[r]].cuts) {
+      const q = x.C2[k - 1],
         cq = clamp(0.4 + q.sc / 3, 0.4, 1);
       if (q.gap) {
         if (q.gap.s - a >= 1) out.push(mk('song', a, q.gap.s, ca, ctx));
@@ -445,8 +485,7 @@ function splitB(B, ctx = coreCtx()) {
       }
       ca = cq;
     } // a weak dip = an uncertain change, offered for review
-    out.push(mk('song', a, e, ca, ctx));
-    i = j + 1;
+    out.push(mk('song', a, x.e, ca, ctx));
   }
   return out;
 }
@@ -565,7 +604,10 @@ function planParts(blocks, C, end, partial) {
 // cut again from the stored curves with the current settings, as one edit; names (a set list) go onto the songs in order
 function resegment(msg, names) {
   const C = UI.cfg(),
-    gen = decide(S.cur, C);
+    gen = decide(S.cur, C),
+    n = songCount(gen);
+  if (C.songs && n !== C.songs)
+    msg = `切不出 ${C.songs} 首，已切成最接近的 ${n} 首${names ? '，並依序套用歌名' : ''}`;
   docEdit(() => {
     opPartsAuto([]);
     docGenerated(gen, { parts: B => planParts(B, C) });

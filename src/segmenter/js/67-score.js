@@ -115,8 +115,8 @@ function score(pred, gt) {
     if (A[s] === T[s]) ok++;
     if ((A[s] === 'song') === (T[s] === 'song')) okS++;
   }
-  const sp = pred.filter(b => b.type === 'song').length,
-    sg = gt.filter(b => b.type === 'song').length;
+  const sp = songCount(pred),
+    sg = songCount(gt);
   const r = {
     songsPred: sp,
     songsTrue: sg,

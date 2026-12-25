@@ -500,9 +500,10 @@ function useCurves(P) {
   }
   return S.cur;
 }
-/* rebuild blocks from the probes; edits the user made during analysis are re-applied on top */
+/* rebuild blocks from the probes; edits the user made during analysis are re-applied on top. The last one (fin) returns what to
+   add to the closing message about the song count the user asked for */
 function rebuild(P, fin, upto) {
-  if (P.length < 2) return;
+  if (P.length < 2) return '';
   const C = UI.cfg();
   const c = (S.cur = buildCurvesP(P, upto ? Math.min(S.dur, upto) : S.dur)),
     F = S.fix,
@@ -512,7 +513,8 @@ function rebuild(P, fin, upto) {
     refix: true,
     parts: B => (upto ? planParts(B, C, upto, true) : planParts(B, C))
   });
-  if (fin && C.songs && edited)
-    UI.notice('你在分析中手動編輯過，所以沒有套用「歌曲數」；需要的話可到設定按「套用」重切', true);
   docChanged();
+  if (!fin || !C.songs) return '';
+  if (edited) return '。你在分析中手動編輯過，所以沒有套用「歌曲數」，需要的話可到設定按「套用」重切';
+  return songCount(S.blocks) === C.songs ? '' : `。切不出指定的 ${C.songs} 首，這是最接近的結果`;
 }

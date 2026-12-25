@@ -246,7 +246,7 @@ function renderList() {
   if (S.busy && S.blocks.length)
     rows.unshift(`<tr class="part"><td colspan="4">分析中，可以先編輯；分析完成後會保留改過的段落。</td></tr>`);
   $('#rows').innerHTML = rows.join('');
-  const n = S.blocks.filter(b => b.type === 'song').length,
+  const n = songCount(S.blocks),
     t = S.blocks.filter(b => b.type === 'talk').length;
   $('#sum').textContent = S.blocks.length
     ? `${S.busy ? '（分析中）' : ''}${n} 首歌　${t} 段講話　分成 ${ps.length + 1} 段　全長 ${fmt(S.dur)}`
@@ -463,7 +463,7 @@ function renderSet() {
       .value.split('\n')
       .map(s => s.trim())
       .filter(Boolean),
-    n = S.blocks.filter(b => b.type === 'song').length;
+    n = songCount(S.blocks);
   $('#slInfo').textContent = S.blocks.length
     ? `目前偵測到 ${n} 首歌；歌單有 ${lines.length} 首。${lines.length && lines.length !== n ? '數量不同時，可以按「用這個歌曲數重新切歌」。' : ''}`
     : '';

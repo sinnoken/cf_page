@@ -16,7 +16,7 @@ async function runAnalysis() {
     startBlank(R);
     if (await fromCache(R)) return;
     const res = await (R.full ? analyseFull(R) : analyseQuick(R));
-    rebuild(res.P, true);
+    const note = rebuild(res.P, true);
     S.P = res.P;
     try {
       const { shift, outSr } = R.src;
@@ -29,8 +29,10 @@ async function runAnalysis() {
     UI.notice(
       (R.full
         ? `完整分析完成：${songs} 首歌、${parts} 個分段`
-        : `分析完成：${songs} 首歌、${parts} 個分段（抽樣 ${R.n.probes} 處）`) + kept(R),
-      !!R.before
+        : `分析完成：${songs} 首歌、${parts} 個分段（抽樣 ${R.n.probes} 處）`) +
+        note +
+        kept(R),
+      !!(note || R.before)
     );
   } catch (e) {
     const cancelled = e.message === CANCELLED;
@@ -159,11 +161,11 @@ async function fromCache(R) {
   R.log.cachedProbes = P.length;
   if (!P.length) return false;
   UI.steps(4, 1, `用已儲存的分析結果重算（不讀影片）……`);
-  rebuild(P, true);
+  const note = rebuild(P, true);
   S.P = P;
   R.log.recomputeOnly = true;
   logResult(R);
-  UI.notice(`已用儲存的分析結果重算：${R.log.songs} 首歌、${R.log.parts} 個分段` + kept(R), !!R.before);
+  UI.notice(`已用儲存的分析結果重算：${R.log.songs} 首歌、${R.log.parts} 個分段` + note + kept(R), !!(note || R.before));
   return true;
 }
 // redraw the blocks from what is known so far

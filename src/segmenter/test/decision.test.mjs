@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { app, gz } from './load.mjs';
-const X = app(['S', 'decide', 'score', 'parseGT']);
+const X = app(['S', 'UI', 'decide', 'score', 'parseGT', 'songCount', 'shareCuts', 'resegment', 'rebuild', 'docLoad', 'coreCtx']);
 const C = { songs: 0, tsp: 0.35, pmin: 20, pmax: 30 },
   F = a => Float32Array.from(a, v => (v == null ? NaN : v));
 function run(fx, cfg = {}) {
@@ -35,6 +35,53 @@ test('blocks cover the whole show in order, without gaps or overlaps', () => {
     assert.ok(B[0].s <= 0.01 && Math.abs(B.at(-1).e - fx.dur) < 1.1);
     for (let i = 1; i < B.length; i++) assert.ok(Math.abs(B[i].s - B[i - 1].e) < 0.01 && B[i].e > B[i].s, `block ${i}`);
   }
+});
+test('a song count from the user: exactly that many, none under 30 s, and as good as the automatic result', () => {
+  for (const [nm, fx, lo, hi] of [['show 1 quick', one.quick, 1, 30], ['show 1 full', one.full, 1, 17], ['show 2 quick', two.quick, 20, 60], ['show 2 full', two.full, 16, 48]]) {
+    const auto = run(fx),
+      at = B => Array.from(B, b => [b.type, b.s, b.e]);
+    assert.deepEqual(at(run(fx, { songs: X.songCount(auto) })), at(auto), `${nm}: asking for the number it finds by itself changes nothing`);
+    for (let k = lo; k <= hi; k++) {
+      const B = run(fx, { songs: k });
+      assert.equal(X.songCount(B), k, nm);
+      assert.ok(Math.min(...B.filter(b => b.type === 'song').map(b => b.e - b.s)) >= 30, `${nm}, ${k} songs: one is under 30 s`);
+      assert.ok(B[0].s <= 0.01 && Math.abs(B.at(-1).e - fx.dur) < 1.1 && B.every((b, i) => !i || (Math.abs(b.s - B[i - 1].e) < 0.01 && b.e > b.s)), `${nm}, ${k} songs: gaps or overlaps`);
+    }
+    // more or fewer than the show allows: the nearest number, and never an error
+    for (const k of [lo - 1, hi + 1, 99999]) if (k) assert.ok(X.songCount(run(fx, { songs: k })) > 0);
+    if (lo > 1) assert.equal(X.songCount(run(fx, { songs: lo - 1 })), lo, nm);
+  }
+  for (const [mode, least] of [['quick', 92], ['full', 100]]) {
+    const gt = X.parseGT(((X.S.dur = one[mode].dur), one.gt)),
+      t = X.score(run(one[mode], { songs: X.songCount(gt.filter(b => !b.opt)) }), gt).total * 100;
+    assert.ok(t >= least - 0.05, `show 1 ${mode} with its real number of songs: ${t.toFixed(1)}, expected ${least}`);
+  }
+});
+test('sharing out cuts: as many as asked, the most there can be, stretches without a choice', () => {
+  const t = (...v) => v.map(v => ({ v, cuts: [] })),
+    no = -Infinity,
+    pick = (tabs, need) => Array.from(X.shareCuts(tabs, need));
+  assert.deepEqual(pick([t(0, 3, 4), t(0, 2, 5)], 0), [0, 0]);
+  assert.deepEqual(pick([t(0, 3, 4), t(0, 3, 5)], 2), [1, 1]);
+  assert.deepEqual(pick([t(0, 3, 4), t(0, 2, 9)], 2), [0, 2]);
+  assert.deepEqual(pick([t(0, 3, 4), t(0, 2, 5)], 50), [2, 2]);
+  assert.deepEqual(pick([t(0, no, 4), t(0)], 1), [0, 0]); // one cut is impossible: none
+  assert.deepEqual(pick([t(0, no, 4), t(-1e9)], 2), [2, 0]); // a stretch that is itself under 30 s stays
+  assert.deepEqual(pick([], 3), []);
+});
+test('the user is told when the asked number of songs was not reached', () => {
+  const said = [];
+  let songs = 0;
+  Object.assign(X.UI, { cfg: () => ({ ...C, songs }), edited: m => said.push(m), save() {}, update() {} });
+  run(two.quick); // sets S.dur, S.env
+  X.docLoad({ blocks: [{ id: 1, type: 'song', s: 0, e: two.quick.dur, name: '', conf: 1 }], parts: [], pn: {} });
+  X.S.cur = { n: two.quick.cur.n };
+  for (const [k, v] of Object.entries(two.quick.cur)) if (k !== 'n') X.S.cur[k] = F(v);
+  songs = 25;
+  X.resegment('已依 25 首重新切歌');
+  songs = 3;
+  X.resegment('已依 3 首重新切歌');
+  assert.deepEqual(said, ['已依 25 首重新切歌', '切不出 3 首，已切成最接近的 8 首']);
 });
 test('set list: markdown links, commas in titles, SE lines are optional', () => {
   X.S.dur = 1000;
