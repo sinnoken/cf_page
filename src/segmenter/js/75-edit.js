@@ -1,8 +1,4 @@
 /* ---------- editing ---------- */
-function partName(k) {
-  const st = k ? S.parts[k - 1] : 0;
-  return (S.pn || {})[pk(st)] || `第 ${k + 1} 段`;
-}
 function togglePart(i) {
   const b = S.blocks[i];
   if (!b || i < 1) return;
@@ -68,15 +64,4 @@ function select(i, go) {
     }
   }
   renderAll();
-}
-function labelOf(i) {
-  const b = S.blocks[i];
-  if (b.type !== 'song') return b.name || TYPES[b.type];
-  let k = 0;
-  for (let j = 0; j <= i; j++) if (S.blocks[j].type === 'song') k++;
-  return `第 ${k} 首${b.name ? '　' + b.name : ''}`;
-}
-function songTitle(i, k) {
-  const b = S.blocks[i];
-  return b.name || `第 ${k} 首`;
 }

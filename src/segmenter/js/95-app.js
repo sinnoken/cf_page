@@ -377,6 +377,7 @@ $$('.tabs button').forEach(
     (b.onclick = () => {
       $$('.tabs button').forEach(x => x.setAttribute('aria-selected', x === b));
       $$('[data-pane]').forEach(p => (p.hidden = p.dataset.pane !== b.dataset.tab));
+      renderExp();
     })
 );
 // whatever the progress bar is about

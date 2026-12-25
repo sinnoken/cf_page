@@ -18,14 +18,24 @@ function allCues(a = 0, z = Infinity) {
   const fps = UI.fps(), // the export tab's frame rate
     o = [];
   for (const b of S.blocks)
-    if (b.type === 'talk') {
-      const L = textOf(b);
-      if (L.length)
-        for (const c of subCues(L, textHow(b).lang || 'auto', { fps })) if (c.s >= a - 0.5 && c.s < z) o.push(c);
-    }
+    if (b.type === 'talk') for (const c of talkCues(b, fps)) if (c.s >= a - 0.5 && c.s < z) o.push(c);
   o.sort((x, y) => x.s - y.s);
   keepApart(o, 2 / fps);
   return UI.soundCues() ? withSounds(o, a, z, fps) : o;
+}
+/* the subtitles of one talk. Laying them out is the slow part (60 ms for the talks of a two-hour show), so they are kept until
+   something they are made from changes */
+const CUES = new Map(); // block id → { key, cues }
+function talkCues(b, fps) {
+  const L = textOf(b),
+    lang = textHow(b).lang || 'auto',
+    key = JSON.stringify([fps, lang, L.map(l => [l.s, l.e, l.t, l.flag, l.w])]);
+  let c = CUES.get(b.id);
+  if (c?.key !== key) {
+    if (CUES.size > 2000) CUES.clear(); // of blocks and shows long gone
+    CUES.set(b.id, (c = { key, cues: L.length ? subCues(L, lang, { fps }) : [] }));
+  }
+  return c.cues.map(q => ({ ...q })); // keepApart moves the ends
 }
 // 53-subs spaces the subtitles of one block; the last one of a block can still reach into the next block's first
 function keepApart(o, gap) {

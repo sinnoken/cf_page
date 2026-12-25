@@ -2,9 +2,10 @@
 // own rules (formats.mjs), never from the app's code. The exact frame of a timecode is timecode.test.mjs' business.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { app } from './load.mjs';
 import { framesOf, readSrt, readVtt, readCsv, readEdl, readXml, ratio, realFps, randomShow, rng } from './formats.mjs';
-const X = app(['S', 'UI', 'docLoad', 'docText', 'ytText', 'edl', 'fcp', 'rsv', 'csv', 'segSrt', 'srtText', 'vttText', 'txtText', 'project', 'readProject', 'applyProject', 'textOf']),
+const X = app(['S', 'UI', 'docLoad', 'docText', 'ytText', 'edl', 'fcp', 'rsv', 'csv', 'segSrt', 'srtText', 'vttText', 'txtText', 'exportText', 'subSetModels', 'project', 'readProject', 'applyProject', 'textOf']),
   plain = v => JSON.parse(JSON.stringify(v));
 let fps = 30, sounds = false;
 Object.assign(X.UI, { save() {}, update() {}, edited() {}, notice() {}, fps: () => fps, soundCues: () => sounds });
@@ -170,6 +171,77 @@ test('transcript: talks with their time, songs with their names, in the order of
   X.docText(292, 340.5, { lang: 'zh', lines: [{ s: 293, e: 297, t: '大家好。' }] });
   assert.deepEqual(X.txtText(0, Infinity).split('\n'), ['2026 演唱會.mp4　25:00', '', '—— 第 1 首：Opening ——', '[4:52] MC 1', '大家好。', '',
     '—— 第 2 首：Tom & "Jerry" <live> ——', '—— 第 3 首 ——', "—— 第 4 首：It's a|b ——", '[19:41] 安可前　（尚未轉錄）', '', '—— 第 5 首 ——']);
+});
+
+/* ---------- the files ---------- */
+test('every format of the export tab: file name, type, and what the user is told', () => {
+  open(SHOW);
+  const o = { fps: 30, df: false, hour: true, talk: true, part: 0 },
+    make = (f, more = {}, a = 0, b = 1500) => { const x = X.exportText(f, { a, b }, { ...o, ...more }); return [x.name, x.mime, plain(x.warn).length]; };
+  assert.deepEqual(['yt', 'edl', 'fcp', 'csv', 'rsv', 'txt', 'srt', 'vtt', 'seg'].map(f => make(f)), [
+    ['2026 演唱會_chapters.txt', 'text/plain', 0],
+    ['2026 演唱會.edl', 'text/plain', 0],
+    ['2026 演唱會.fcpxml', 'application/xml', 0],
+    ['2026 演唱會.csv', 'text/csv', 0],
+    ['2026 演唱會.txt', 'text/plain', 0],
+    ['2026 演唱會_mc.txt', 'text/plain', 1], // nothing transcribed yet: it says so
+    ['2026 演唱會_mc.srt', 'application/x-subrip', 1],
+    ['2026 演唱會_mc.vtt', 'text/vtt', 1],
+    ['2026 演唱會_segments.srt', 'application/x-subrip', 0]
+  ]);
+  assert.equal(make('edl', { part: 2 }, 630)[0], '2026 演唱會_part2.edl');
+  assert.equal(X.exportText('yt', { a: 0, b: 1500 }, o).text, chapters(0, 1500).lines.join('\n'));
+  X.docText(292, 340.5, { lang: 'zh', lines: [{ s: 293, e: 297, t: '大家好。' }] });
+  assert.equal(make('srt')[2], 0);
+  assert.equal(make('srt', {}, 630)[2], 1, 'this part has none');
+  // every format the page offers can be made; json is the project file
+  const page = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8').match(/<select id="xFmt"[\s\S]*?<\/select>/)[0];
+  for (const [, f] of page.matchAll(/value="(\w+)"/g)) if (f !== 'json') assert.ok(X.exportText(f, { a: 0, b: 1500 }, o).text, f);
+  X.docLoad({ v: 2, blocks: [], parts: [], pn: {} });
+  assert.deepEqual([X.exportText('yt', { a: 0, b: 0 }, o).text, make('yt')[2]], ['', 0]);
+});
+test('subtitles are laid out again when a sentence, its time, the language, the frame rate or the models change', () => {
+  open(SHOW);
+  const say = (t, e = 306, lang = 'zh') => X.docText(292, 340.5, { lang, lines: [{ s: 300, e, t }] }),
+    long = '今天真的非常謝謝大家來到這裡我們準備了很多很多新的歌希望你們會喜歡';
+  say(long);
+  const a = X.srtText(0, Infinity);
+  assert.equal(X.srtText(0, Infinity), a);
+  const l = X.textOf(X.S.blocks[2])[0];
+  l.t = '改過的句子'; // docLine changes the sentence in place
+  assert.match(X.srtText(0, Infinity), /改過的句子/);
+  l.t = long; l.e = 303;
+  assert.notEqual(X.srtText(0, Infinity), a);
+  l.e = 306;
+  fps = 25;
+  X.docText(306.01, 340.5, { lang: 'zh', lines: [{ s: 306.02, e: 310, t: '下一句。' }] });
+  const at25 = X.srtText(0, Infinity);
+  fps = 60;
+  assert.notEqual(X.srtText(0, Infinity), at25, 'the gap is two frames');
+  fps = 30;
+  say(long);
+  const plainCuts = X.srtText(0, Infinity);
+  const m = k => JSON.parse(fs.readFileSync(new URL(`../vendor/budoux-${k}.json`, import.meta.url), 'utf8'));
+  X.subSetModels({ ja: m('ja'), zht: m('zht') });
+  assert.notEqual(X.srtText(0, Infinity), plainCuts, 'now cut at phrases');
+  X.subSetModels(null);
+});
+test('the stored curves are the same bytes whether or not they were kept from the save before; the waveform is never kept', () => {
+  open(SHOW);
+  const f = (n, k) => Float32Array.from({ length: n }, (_, i) => Math.abs(Math.sin(i * k)));
+  X.S.cur = { n: 50, sp: f(50, 1), si: f(50, 2), mu: f(50, 3), cr: f(50, 4), ton: f(50, 5), nov: f(50, 6), db: f(50, 7).map(v => -60 * v) };
+  X.S.env = f(500, 0.1).map(v => -50 * v);
+  const j = () => JSON.stringify(X.project().cur),
+    one = j();
+  assert.equal(j(), one);
+  X.S.env[7] = -3;
+  const two = j();
+  assert.notEqual(two, one);
+  X.S.cur = { ...X.S.cur }; // the same curves, not kept
+  assert.equal(j(), two);
+  assert.deepEqual(Object.keys(JSON.parse(one)), ['n', 'db', 'env', 'sp', 'si', 'mu', 'cr', 'ton', 'nov']); // as before
+  X.S.cur = null;
+  assert.equal(X.project().cur, null);
 });
 
 /* ---------- any show, any frame rate, any length ---------- */

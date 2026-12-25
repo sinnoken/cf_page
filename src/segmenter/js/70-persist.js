@@ -6,18 +6,24 @@ const b64e = u => {
     return btoa(s);
   },
   b64d = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+/* the curves as they are stored: whole numbers. Kept per set of curves, because every edit stores the show; the waveform is not,
+   it fills in while the user looks around */
+const QCUR = new WeakMap();
+function storedCurves(c) {
+  let q = QCUR.get(c);
+  if (!q) {
+    q = { n: c.n, db: Array.from(c.db, v => Math.round(v)), env: undefined };
+    for (const f of QF) q[f] = Array.from(c[f], v => Math.round(v * 100));
+    QCUR.set(c, q);
+  }
+  return {
+    ...q,
+    env: S.env
+      ? b64e(Uint8Array.from(S.env, v => (isNaN(v) ? 0 : clamp(Math.round((v + 80) * 3), 1, 255))))
+      : undefined
+  };
+}
 function project() {
-  const c = S.cur,
-    cur = c
-      ? {
-          n: c.n,
-          db: Array.from(c.db, v => Math.round(v)),
-          env: S.env
-            ? b64e(Uint8Array.from(S.env, v => (isNaN(v) ? 0 : clamp(Math.round((v + 80) * 3), 1, 255))))
-            : undefined
-        }
-      : null;
-  if (c) for (const f of QF) cur[f] = Array.from(c[f], v => Math.round(v * 100));
   return {
     v: 2,
     app: '演出分段器',
@@ -30,7 +36,7 @@ function project() {
     blocks: blocksOut(),
     parts: S.parts,
     pn: S.pn || {},
-    cur,
+    cur: S.cur && storedCurves(S.cur),
     saved: new Date().toISOString()
   };
 }

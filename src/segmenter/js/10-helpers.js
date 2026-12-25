@@ -7,6 +7,13 @@ function fmt(t) {
     s = t % 60;
   return h ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
 }
+// with a tenth of a second
+function fmtP(t) {
+  t = Math.max(0, Math.round(t * 10) / 10);
+  const w = Math.floor(t),
+    d = Math.round((t - w) * 10);
+  return fmt(w) + '.' + d;
+}
 function parseT(s) {
   s = String(s).trim();
   const p = s.split(':').map(Number);

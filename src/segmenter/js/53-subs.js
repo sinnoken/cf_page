@@ -14,6 +14,7 @@ let SUBM = null; // name → parsed model, or null when not available
 function subSetModels(m) {
   SUBM = {};
   for (const k of ['ja', 'zht']) SUBM[k] = m && m[k] ? subModel(m[k]) : null;
+  CUES.clear(); // laid out without them
 }
 function subModel(raw) {
   const g = {};

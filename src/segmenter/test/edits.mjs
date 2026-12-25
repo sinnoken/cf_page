@@ -67,6 +67,8 @@ const project = o => ({ v: 1, dur: 300, fps: 29.97, mode: 'yam', cur: null, pn: 
   blocks: [{ id: 1, type: 'song', s: 0, e: 100, name: '甲', conf: 1 }, { id: 2, type: 'talk', s: 100, e: 200, name: '', conf: 1, text: { s: 100, e: 200, lang: 'zh', lines: [{ s: 110, e: 113, t: '他說第一句' }, { s: 150, e: 153, t: '第二句' }] } }, { id: 3, type: 'song', s: 200, e: 300, name: '乙', conf: 1 }], ...o });
 const load = async o => { fs.writeFileSync(T('p.json'), JSON.stringify(project(o))); await (await p.$('#pickProj')).uploadFile(T('p.json')); await wait(300); };
 const caret = () => ev(() => { const x = document.querySelector('#sel .lx'); x.focus(); getSelection().selectAllChildren(x); getSelection().collapseToEnd(); });
+// the export text: made while its tab is open
+const exported = async () => { await click('.tabs [data-tab="exp"]'); const t = await ev(() => document.querySelector('#xOut').value); await click('.tabs [data-tab="list"]'); return t; };
 let bad = 0;
 const check = async (what, f) => {
   if (!what.includes(filter)) return;
@@ -90,8 +92,13 @@ await check('a corrected sentence is in the export and on the video at once, als
   await load(); await setv('#xFmt', 'srt'); await click('#rows tr.b[data-i="1"]'); await wait(100);
   const cap = await ev(() => document.querySelector('video track').src);
   await caret(); await p.keyboard.down('Shift'); await p.keyboard.press('Home'); await p.keyboard.up('Shift'); await p.keyboard.type('她說第一句'); await p.keyboard.press('Enter'); await wait(100);
-  assert.match(await ev(() => document.querySelector('#xOut').value), /她說第一句/);
+  const t = await exported(); assert.match(t, /她說第一句/); assert.equal(t, await ev(() => __T.srtText(0, Infinity)));
   assert.notEqual(await ev(() => document.querySelector('video track').src), cap);
+});
+await check('the export tab follows edits while it is open, and catches up when it is opened', async () => {
+  await load(); await setv('#xFmt', 'yt'); await name('關著改的'); await wait(50);
+  assert.doesNotMatch(await ev(() => document.querySelector('#xOut').value), /關著改的/); assert.match(await exported(), /關著改的/);
+  await click('.tabs [data-tab="exp"]'); await click('#edgeBar [data-x="undo"]'); await wait(50); assert.match(await ev(() => document.querySelector('#xOut').value), /甲/); await click('.tabs [data-tab="list"]');
 });
 await check('redrawing the page does not disturb a sentence being corrected', async () => {
   await load(); await click('#rows tr.b[data-i="1"]'); await wait(100); await caret(); await p.keyboard.type('甲');
@@ -182,12 +189,12 @@ await check('a right click does not grab a junction, and a release the page neve
 await check('a project without its video exports at its own frame rate', async () => {
   await fresh(); await setv('#xFmt', 'edl'); await load(); await ev(() => { document.querySelector('#xDf').checked = true; }); await setv('#xDf', 'on');
   assert.equal(await ev(() => document.querySelector('#xFps').value), '29.97');
-  assert.match(await ev(() => document.querySelector('#xOut').value), /DROP FRAME[\s\S]*01:03:20;00/);
+  assert.match(await exported(), /DROP FRAME[\s\S]*01:03:20;00/);
 });
 await check('a frame rate outside the list still gives timecodes', async () => {
   await fresh(); await setv('#xFmt', 'edl'); await open('v15.mp4');
   assert.equal(await ev(() => document.querySelector('#xFps').value), '15');
-  assert.doesNotMatch(await ev(() => document.querySelector('#xOut').value), /NaN/);
+  const t = await exported(); assert.ok(t.length > 50); assert.doesNotMatch(t, /NaN/);
 });
 await check('a file under 3 seconds is refused in plain words', async () => {
   await fresh(); await pick('tiny.m4a'); await until(() => /太短/.test(document.querySelector('#toast').textContent));

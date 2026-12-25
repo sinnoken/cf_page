@@ -79,7 +79,7 @@ let capSig = '',
 function capsUpdate() {
   const L = allLines(),
     snd = UI.soundCues() ? S.blocks.map(b => [b.type[0], b.s, b.e, b.name].join()).join(';') : '',
-    sig = UI.fps() + ':' + snd + ':' + L.map(l => l.s + l.t).join('\n');
+    sig = UI.fps() + ':' + snd + ':' + L.map(l => [l.s, l.e, l.t].join()).join('\n');
   if (sig === capSig) return;
   capSig = sig;
   vid.querySelectorAll('track').forEach(t => t.remove());
