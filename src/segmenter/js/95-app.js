@@ -93,7 +93,8 @@ async function openFile(f) {
   } catch (e) {
     if (no !== openNo) return;
     openEnd();
-    return toast(e.message, true);
+    // a message that ends in an ffmpeg line: it can be copied, and stays long enough for that
+    return toast(e.message, true, e.cmd && { label: '複製指令', ms: 30000, fn: () => navigator.clipboard.writeText(e.cmd).then(() => toast('已複製指令'), () => toast(e.cmd, true)) });
   }
   try {
     setProg(0.5, '檢測環境（GPU、硬碟、音訊解碼）…');

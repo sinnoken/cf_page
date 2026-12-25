@@ -5,7 +5,7 @@
    the shape of a compressed track (src.sm) and a stand-in for the decoder, so that reading, holes and cut-off files work as for AAC. */
 const UNCOMPRESSED = ['sowt', 'twos', 'in24', 'in32', 'fl32', 'fl64', 'lpcm', 'ipcm', 'fpcm', 'raw ', 'NONE', 'ulaw', 'alaw'];
 const four = (u, a) => String.fromCharCode(u[a], u[a + 1], u[a + 2], u[a + 3]);
-/* every sound track of a moov, in the order of the file: { at: where the word "trak" stands, fmt, ts, len, elst, stsd, stts, … }
+/* every sound track of a moov, in the order of the file: { at: where the word "trak" stands, id, fmt, ts, len, elst, stsd, stts, … }
    (the boxes as [start, end) of their content) */
 function soundTraks(u) {
   const dv = new DataView(u.buffer, u.byteOffset, u.byteLength),
@@ -14,6 +14,7 @@ function soundTraks(u) {
   into(0, u.length, 'moov', (ms, me) =>
     into(ms, me, 'trak', (s, e) => {
       const T = { at: s - 4 };
+      into(s, e, 'tkhd', x => (T.id = dv.getUint32(x + (u[x] ? 20 : 12))));
       into(s, e, 'edts', (a, b) => into(a, b, 'elst', (x, y) => (T.elst = [x, y])));
       into(s, e, 'mdia', (a, b) => {
         into(a, b, 'hdlr', x => (T.hdlr = four(u, x + 8)));
@@ -29,6 +30,13 @@ function soundTraks(u) {
     })
   );
   return L;
+}
+// rate and channels of a description of version 2 (any codec), else null
+function soundV2(u, T) {
+  if (!T) return null;
+  const dv = new DataView(u.buffer, u.byteOffset, u.byteLength),
+    a = T.stsd[0] + 8;
+  return T.fmt !== 'ipcm' && T.fmt !== 'fpcm' && a + 72 <= T.stsd[1] && dv.getUint16(a + 16) === 2 ? { rate: dv.getFloat64(a + 40), ch: dv.getUint32(a + 48) } : null;
 }
 /* How the numbers are stored: { rate, ch, bits, float, be }, or { bad: why } for a kind that is not read here.
    QuickTime has three versions of the description; in version 2 the real values stand behind the old header. Byte order: the name
@@ -158,9 +166,9 @@ function pcmDecoder(src) {
   };
 }
 /* what openMP4 needs of an uncompressed track: { sm, ts, cfg, raw, full, edits }; throws when it is a kind that cannot be read */
-function pcmTrack(u, T, fragmented) {
+function pcmTrack(u, T, fragmented, f, how) {
   const P = pcmFormat(u, T),
-    no = why => new Error(`這支影片的聲音是未壓縮的 ${T.fmt.trim()}，但${why}，這裡讀不了。可以只把音軌轉成 AAC、影片不重新編碼：ffmpeg -i 輸入檔 -c:v copy -c:a aac -b:a 192k 輸出.mp4`);
+    no = why => needsFfmpeg(f, `這個檔案的聲音是未壓縮的 ${T.fmt.trim()}，但${why}，這裡讀不了。可以${how === 'keep' ? '只把音軌轉成 AAC、影片不重新編碼' : '先轉成 AAC'}`, how);
   if (P.bad) throw no(`是少見的存法（${P.bad}）`);
   /* What the description says about width and rate is often not what was written: version 1 says 16 bits for in24 and fl32, a
      version 2 entry has placeholders in the old fields, ffmpeg 6 calls 24-bit ipcm 32-bit, and the old rate field ends at 65535.
@@ -171,6 +179,7 @@ function pcmTrack(u, T, fragmented) {
   if ((P.float ? [4, 8] : [2, 3, 4]).includes(wide)) P.bits = wide * 8;
   if (perFrame && !P.v2) P.rate = T.ts;
   const sm = pcmTable(u, T, P);
+  if (!sm.length && !fragmented && T.stsz && !dv.getUint32(T.stsz[0] + 8)) throw new Error('這個檔案的音軌是空的');
   if (!sm.length) throw no(fragmented ? '存成一小段一小段' : '取樣表的寫法很少見');
   const entries = [];
   if (T.elst)

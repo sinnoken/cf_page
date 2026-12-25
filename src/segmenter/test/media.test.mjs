@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { app } from './load.mjs';
 
-const X = app(['fragSamples', 'getRange2', 'markHoles', 'findChan', 'listenTo', 'cacheFits', 'UI', 'S', 'project', 'readProject', 'rebase', 'movedNote', 'soundTraks', 'pcmFormat', 'pcmTable', 'pcmPlane', 'pcmTrack', 'soundSrc']);
+const X = app(['fragSamples', 'getRange2', 'markHoles', 'findChan', 'listenTo', 'cacheFits', 'UI', 'S', 'project', 'readProject', 'rebase', 'movedNote', 'soundTraks', 'pcmFormat', 'pcmTable', 'pcmPlane', 'pcmTrack', 'soundSrc', 'soundV2', 'openSound', 'needsFfmpeg']);
 /* boxes by hand: box('type', part, …) where a part is bytes, or a number (32 bits), or [number, bits] */
 const bytes = (...parts) =>
   Buffer.concat(
@@ -343,7 +343,7 @@ test('uncompressed sound: a camera file is read like any other, holes, a late st
     T = X.soundTraks(moov)[0];
   assert.equal(T.fmt, 'twos');
   const open = async bytes => {
-    const R = X.pcmTrack(moov, T, 0);
+    const R = X.pcmTrack(moov, T, 0, { name: '演出.MP4' }, 'keep');
     return X.soundSrc(new Blob([Buffer.alloc(100), bytes]), R.sm, { ...R, shift: 1 }); // the sound starts a second after the picture
   };
   const src = await open(data),
@@ -364,14 +364,45 @@ test('uncompressed sound: a camera file is read like any other, holes, a late st
   assert.equal(cut.dur, 7.75); // 6.25 s of sound, the hole, the late start
   assert.match(said[0], /不完整/);
   // what the description gets wrong, the table puts right: version 1 says 16 bits for 24-bit sound, the old rate field cannot hold 96 kHz
-  const fix = o2 => { const m = pcmMoov(o2); return plain(X.pcmTrack(m, X.soundTraks(m)[0], 0).raw); };
+  const fix = o2 => { const m = pcmMoov(o2); return plain(X.pcmTrack(m, X.soundTraks(m)[0], 0, { name: 'a.mov' }, 'keep').raw); };
   assert.deepEqual(fix({ fmt: 'ipcm', entry: [...v0(2, 16, 48000), box('pcmC', 0, [1, 8], [32, 8])], stsz: [6, 48000] }).bits, 24); // as ffmpeg 6 writes it
   assert.deepEqual(fix({ fmt: 'sowt', entry: v0(2, 16, 96000 & 0xffff), ts: 96000, stsz: [4, 48000] }).rate, 96000);
   assert.deepEqual(fix({ fmt: 'lpcm', entry: v2(2, 24, 96000, 0x0c), ts: 96000, stsz: [6, 48000] }), { rate: 96000, ch: 2, bits: 24, float: false, be: false, v2: true });
   assert.deepEqual(fix({ fmt: 'fl32', entry: v1(2, 16, 48000), stsz: [8, 48000] }).bits, 32);
   // kinds that cannot be read say so
   const bad = pcmMoov({ ...o, fmt: 'raw ', entry: v0(1, 8, 16000) });
-  assert.throws(() => X.pcmTrack(bad, X.soundTraks(bad)[0], 0), /raw.*ffmpeg/);
+  const file = { name: '演出 01.MOV' };
+  assert.throws(() => X.pcmTrack(bad, X.soundTraks(bad)[0], 0, file, 'keep'), e => /raw 8 位元/.test(e.message) && e.cmd === 'ffmpeg -i "演出 01.MOV" -c:v copy -c:a aac -b:a 192k "演出 01_aac.mp4"' && e.message.endsWith(e.cmd));
+  assert.throws(() => X.pcmTrack(bad, X.soundTraks(bad)[0], 0, file, 'sound'), e => e.cmd === 'ffmpeg -i "演出 01.MOV" -vn -c:a aac -b:a 192k "演出 01.m4a"');
+  const none = pcmMoov({ ...o, stts: [], stsc: [], stsz: [1, 0], stco: [] });
+  assert.throws(() => X.pcmTrack(none, X.soundTraks(none)[0], 0, file, 'keep'), /音軌是空的/);
   const frag = pcmMoov({ ...o, stts: [], stsc: [], stsz: [0, 0], stco: [] });
-  assert.throws(() => X.pcmTrack(frag, X.soundTraks(frag)[0], 3), /一小段/);
+  assert.throws(() => X.pcmTrack(frag, X.soundTraks(frag)[0], 3, file, 'keep'), /twos.*一小段/);
+});
+
+test('a description of version 2 tells the real rate and channels, whatever the codec', () => {
+  const u = pcmMoov({ fmt: 'mp4a', entry: v2(6, 16, 96000, 0) }),
+    T = X.soundTraks(u)[0];
+  assert.deepEqual(plain(X.soundV2(u, T)), { rate: 96000, ch: 6 });
+  const old = pcmMoov({ fmt: 'mp4a', entry: v1(2, 16, 48000) });
+  assert.equal(X.soundV2(old, X.soundTraks(old)[0]), null);
+  assert.equal(X.soundV2(u, undefined), null);
+});
+test('a file that cannot be read: the message ends in a command with the file\'s own name, which the page can copy', async () => {
+  const cmd = (name, how) => X.needsFfmpeg({ name }, '原因', how).cmd;
+  assert.equal(cmd('演出 01.MOV', 'keep'), 'ffmpeg -i "演出 01.MOV" -c:v copy -c:a aac -b:a 192k "演出 01_aac.mp4"');
+  assert.equal(cmd("it's.mkv", 'mp4'), 'ffmpeg -i "it\'s.mkv" -c copy "it\'s.mp4"');
+  // a name that would end the quotes or be expanded by a shell is not put into a command
+  for (const n of ['5" tape.wav', 'cost $HOME.wav', 'a`b`.wav']) assert.equal(cmd(n, 'sound'), 'ffmpeg -i "輸入檔.wav" -vn -c:a aac -b:a 192k "輸入檔.m4a"');
+  assert.equal(X.needsFfmpeg({ name: 'x.aiff' }, '原因', 'sound').message, '原因：ffmpeg -i "x.aiff" -vn -c:a aac -b:a 192k "x.m4a"');
+  G.OfflineAudioContext = class {
+    decodeAudioData() {
+      return Promise.reject(new Error('Unable to decode audio data'));
+    }
+  };
+  const f = new Blob(['FORM....AIFF']);
+  f.name = '錄音 3.aiff';
+  await assert.rejects(X.openSound(f), e => e.cmd === 'ffmpeg -i "錄音 3.aiff" -vn -c:a aac -b:a 192k "錄音 3.m4a"' && /讀不了.*沒有聲音/.test(e.message));
+  const big = { name: 'obs.mkv', size: 3e9, slice: () => new Blob(['\x1aE\xdf\xa3........']) };
+  await assert.rejects(X.openSound(big), e => e.cmd === 'ffmpeg -i "obs.mkv" -c copy "obs.mp4"' && /1\.5 GB/.test(e.message));
 });

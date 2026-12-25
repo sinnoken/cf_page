@@ -43,7 +43,7 @@ function toast(m, long, act) {
   toastT = setTimeout(() => {
     el.classList.remove('on', 'act');
     toastT = setTimeout(() => (el.innerHTML = ''), 400); // once it has faded: its button must not stay behind
-  }, act ? 6000 : long ? 7000 : 3200);
+  }, act ? act.ms || 6000 : long ? 7000 : 3200); // act.ms: for a button that needs more than a glance
 }
 /* the core layers report through UI: the web app shows progress, steps and notices as its progress bar and toasts;
    a native shell can print them instead */

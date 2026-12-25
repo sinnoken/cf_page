@@ -6,6 +6,17 @@ function fileGone(e) {
     ? new Error('讀不到這個檔案了：它被移動、改過，或所在的磁碟已經退出。請重新開啟這個檔案')
     : e;
 }
+/* A file whose sound cannot be read: say what it is and give the ffmpeg line that makes one that can, with the file's own name.
+   The line is also in .cmd, so that the page can offer to copy it. how: 'keep' the picture (copied) and make the sound AAC,
+   'sound' only as M4A, 'mp4' everything as it is into an MP4. Names in double quotes work in PowerShell, cmd and a Unix shell,
+   except with " $ or ` in them: then a stand-in name is shown. */
+function needsFfmpeg(f, why, how) {
+  const ext = (f.name.match(/\.[^.]+$/) || [''])[0],
+    name = /["$`]/.test(f.name) ? '輸入檔' + ext : f.name,
+    base = name.slice(0, name.length - ext.length),
+    cmd = `ffmpeg -i "${name}" ` + { keep: `-c:v copy -c:a aac -b:a 192k "${base}_aac.mp4"`, sound: `-vn -c:a aac -b:a 192k "${base}.m4a"`, mp4: `-c copy "${base}.mp4"` }[how];
+  return Object.assign(new Error(`${why}：${cmd}`), { cmd });
+}
 async function rb(f, p, n) {
   try {
     return new Uint8Array(await f.slice(p, p + n).arrayBuffer());
@@ -169,11 +180,12 @@ async function openMP4(f) {
   const vt = info.videoTracks[0];
   if (snd[0] && UNCOMPRESSED.includes(snd[0].fmt)) {
     // the first sound track decides, as for compressed sound
-    const R = pcmTrack(moovB, snd[0], moofs.length);
+    const R = pcmTrack(moovB, snd[0], moofs.length, f, vt ? 'keep' : 'sound');
     return soundSrc(f, R.sm, { ...R, shift: editShift(R.edits, mp.moov.mvhd.timescale, R.ts), vt });
   }
   const at = info.audioTracks[0];
-  if (!at) throw new Error('這個檔案沒有音軌');
+  // a sound track of a kind mp4box does not know (Apple Lossless, …) is still a sound track: name it
+  if (!at) throw snd[0] ? noCodec(f, snd[0].fmt.trim(), vt) : new Error('這個檔案沒有音軌');
   const trak = mp.getTrackById(at.id);
   let sm = trak.samples || [];
   if (moofs.length) {
@@ -182,7 +194,7 @@ async function openMP4(f) {
       end = z ? z.cts + z.duration : 0;
     sm = sm.concat(fragSamples(moovB, moofs, at.id, end).filter(x => x.cts >= end));
   }
-  if (!sm.length) throw new Error('無法解析這個 MP4 的取樣表');
+  if (!sm.length) throw new Error(moofs.length ? '無法解析這個 MP4 的取樣表' : '這個檔案的音軌是空的');
   const dsi = d => {
     if (!d) return null;
     if (d.tag === 5 && d.data) return d.data;
@@ -199,11 +211,10 @@ async function openMP4(f) {
     } catch (_) {}
   }
   if (!('AudioDecoder' in window)) throw new Error('這個瀏覽器不支援 WebCodecs，請改用 Chrome 或 Edge');
-  const cfg = await pickCodec(at.codec || 'mp4a', desc, at.audio.sample_rate, at.audio.channel_count);
-  if (!cfg)
-    throw new Error(
-      `瀏覽器無法解碼這支影片的音訊（${at.codec}）。可以只把音軌轉成 AAC、影片不重新編碼，幾分鐘就好：ffmpeg -i 輸入.mp4 -c:v copy -c:a aac -b:a 192k 輸出.mp4`
-    );
+  // QuickTime's version 2 description keeps the real rate and channels where mp4box does not look
+  const v2 = soundV2(moovB, snd.find(T => T.id === at.id)),
+    cfg = await pickCodec(at.codec || 'mp4a', desc, v2?.rate || at.audio.sample_rate, v2?.ch || at.audio.channel_count);
+  if (!cfg) throw noCodec(f, at.codec, vt);
   const ts = trak.mdia.mdhd.timescale;
   return soundSrc(f, sm, { ts, cfg, shift: editShift(trak, mp.moov.mvhd.timescale, ts), full: at.duration > 0 ? at.duration / at.timescale : 0, frag: moofs.length, vt });
 }
@@ -311,16 +322,32 @@ async function pickCodec(codec, desc, sr, ch) {
     }
   return null;
 }
-// the sound of a file, whatever it is: MP4/MOV piece by piece, anything else decoded whole
+// .codec: openSound may still try to decode the whole file
+const noCodec = (f, codec, vt) =>
+  Object.assign(needsFfmpeg(f, `瀏覽器無法解碼這個檔案的聲音（${codec}）。可以${vt ? '只把音軌轉成 AAC、影片不重新編碼' : '先轉成 AAC'}，幾分鐘就好`, vt ? 'keep' : 'sound'), { codec });
+/* The sound of a file, whatever it is: MP4/MOV piece by piece, anything else decoded whole. So is a small MP4 whose sound the
+   piecewise decoder refuses but the whole-file one may know (AAC at 96 kHz, Apple Lossless, FLAC); when that fails too, the first
+   reason is the one to tell. Not for the rest (AC-3, DTS): a big video would be read into memory only to fail. */
 async function openSound(f, onWhole) {
-  const src = await openMP4(f);
+  let src,
+    first = null;
+  try {
+    src = await openMP4(f);
+  } catch (e) {
+    if (!/^(mp4a|alac|flac)/i.test(e.codec || '') || f.size > 5e8) throw e;
+    first = e;
+  }
   if (src) return src;
   onWhole?.();
-  return openDecoded(f);
+  try {
+    return await openDecoded(f);
+  } catch (e) {
+    throw first || e;
+  }
 }
 async function openDecoded(f) {
   if (f.size > 1.6e9)
-    throw new Error('這個格式只支援 1.5 GB 以內的檔案。請先轉成 MP4，例如：ffmpeg -i 輸入檔 -c copy 輸出.mp4');
+    throw needsFfmpeg(f, '這個格式只支援 1.5 GB 以內的檔案。請先換成 MP4（不重新編碼，很快）', 'mp4');
   const ab = await f.arrayBuffer().catch(e => {
     throw fileGone(e);
   });
@@ -329,7 +356,7 @@ async function openDecoded(f) {
   try {
     buf = await ctx.decodeAudioData(ab);
   } catch (e) {
-    throw new Error('瀏覽器無法解碼這個檔案的音訊，請先轉成 MP4');
+    throw needsFfmpeg(f, '瀏覽器讀不了這個檔案的聲音（也可能是它沒有聲音）。有聲音的話，請先轉成 M4A 再開', 'sound');
   }
   const n = buf.length,
     m = new Float32Array(n),
