@@ -91,12 +91,13 @@ const idb = (() => {
     del: k => tx('readwrite', st => st.delete(k))
   };
 })();
-// a stored analysis fits the open file: same length, and read on the same time base and at the rate it really has
+// a stored analysis fits the open file: same length, and read on the same time base, at the rate it really has, from the same channel
 // (analyses from before 2026-12-24d did not know about either)
 const cacheFits = (c, src) =>
   Math.abs(c.dur - src.dur) < 1 &&
   Math.abs((c.shift || 0) - (src.shift || 0)) < 0.02 &&
-  (!src.outSr || src.outSr === src.sr || c.outSr === src.outSr);
+  (!src.outSr || src.outSr === src.sr || c.outSr === src.outSr) &&
+  (c.chan || 0) === (src.chan || 0); // made from another channel (before 2026-12-25 always the first, even when it was silent)
 // the analysis of the show before; the curves and the mode are set by whoever shows the next one
 const forgetAnalysis = () => Object.assign(S, { P: null, FM: null, novScale: 1, frontier: null });
 async function ensureP() {

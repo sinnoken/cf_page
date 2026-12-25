@@ -27,6 +27,7 @@ const S = {
   key: '', // name|size: what its show is stored under
   dur: 0,
   shift: 0, // where its sound starts, in seconds (0 for nearly every file)
+  chan: 0, // the channel a show loaded without its file was analysed from (with a file: S.src.chan)
   fps: 29.97,
   vw: 1920,
   vh: 1080,

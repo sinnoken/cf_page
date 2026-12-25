@@ -31,6 +31,8 @@ function project() {
     dur: S.dur,
     // seconds between the start of the sound and 0:00 (left out when none): the times above and below count from 0:00
     shift: S.shift || undefined,
+    // the channel the analysis listened to (left out for the first, which is nearly always)
+    chan: (S.src ? S.src.chan : S.chan) || undefined,
     fps: S.fps,
     mode: S.mode,
     blocks: blocksOut(),
@@ -69,6 +71,7 @@ function readProject(p) {
     blocks,
     dur: num(p.dur) && p.dur > 0 ? p.dur : blocks.at(-1).e,
     shift: num(p.shift) ? p.shift : 0,
+    chan: num(p.chan) ? p.chan : 0,
     fps: num(p.fps) && p.fps > 0 ? p.fps : 0,
     parts: (Array.isArray(p.parts) ? p.parts : []).filter(num),
     pn: Object.fromEntries(Object.entries(p.pn || {}).filter(([, v]) => typeof v === 'string')),
@@ -78,8 +81,11 @@ function readProject(p) {
 /* the same show on the time base of the open file: a video whose sound starts late, or the sound taken out of it, count
    differently. Every time moves along; the curves (whole seconds) cannot and have to be analysed again */
 function rebase(p, src) {
-  const d = (src.shift || 0) - (p.shift || 0);
-  if (Math.abs(d) < 0.02) return p;
+  const d = (src.shift || 0) - (p.shift || 0),
+    // made while listening to another channel (before 2026-12-25 always the first, even when it was silent): the curves and the
+    // waveform show that channel, the segments and the transcript are still the user's
+    heard = (p.chan || 0) !== (src.chan || 0) || undefined;
+  if (Math.abs(d) < 0.02) return heard ? { ...p, chan: src.chan || 0, cur: null, heard } : p;
   const r = t => Math.round((t + d) * 1000) / 1000,
     r1 = t => Math.round((t + d) * 10) / 10, // cuts and parts are kept to a tenth
     mv = x => ({ ...x, s: r(x.s), e: r(x.e) }),
@@ -97,19 +103,24 @@ function rebase(p, src) {
     blocks,
     dur: src.dur,
     shift: src.shift,
+    chan: src.chan || 0,
+    heard,
     parts: p.parts.map(r1),
     pn: Object.fromEntries(Object.entries(p.pn).map(([k, v]) => [+k ? pk(r(+k)) : k, v])),
     cur: null,
     moved: d
   };
 }
-const movedNote = p => (p.moved ? `。這支影片的聲音從 ${(S.shift || 0).toFixed(1)} 秒開始，時間已對齊畫面；要調參數或重算請先重新分析` : '');
+const movedNote = p =>
+  (p.moved ? `。這支影片的聲音從 ${(S.shift || 0).toFixed(1)} 秒開始，時間已對齊畫面；要調參數或重算請先重新分析` : '') +
+  (p.heard ? '。上次分析聽的是另一個聲道（幾乎沒有聲音），曲線和波形已清掉，請重新分析' : '');
 // p: from readProject
 function applyProject(p) {
   cancelText();
   SAVED.lost = false; // another show
   S.dur = p.dur;
   S.shift = p.shift || 0;
+  S.chan = p.chan || 0;
   S.fps = p.fps || S.fps;
   setFps(S.fps);
   S.mode = p.mode || '';

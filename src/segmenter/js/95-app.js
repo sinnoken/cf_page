@@ -157,11 +157,12 @@ function showFile(f, src, envi) {
   loadGT();
   if (mine) {
     const p = rebase(was, src);
-    if (p.moved) applyProject(readProject(p));
+    if (p.heard) S.env.fill(NaN); // the waveform of the other channel
+    if (p.moved || p.heard) applyProject(readProject(p));
     save();
     renderEnv();
     renderAll();
-    toast('已對應到載入的專案檔' + movedNote(p), !!p.moved);
+    toast('已對應到載入的專案檔' + movedNote(p), !!(p.moved || p.heard));
     return;
   }
   docReset({ names: true });
@@ -191,7 +192,7 @@ function showFile(f, src, envi) {
     applyProject(sv);
     renderAll();
     if (!S.cur) curvesBack();
-    if (sv.moved) toast('已載入' + movedNote(sv), true);
+    if (sv.moved || sv.heard) toast('已載入' + movedNote(sv), true);
   };
   // the last result is loaded first: the new analysis then keeps its names and transcript, and can be undone or cancelled
   $('#bFresh').onclick = () => {

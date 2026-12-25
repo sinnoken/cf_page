@@ -222,7 +222,7 @@ async function openMP4(f) {
       (at.duration > 0 && !moofs.length && !cut ? at.duration / at.timescale : (last.cts + (last.duration || 1024)) / ts) + shift;
   if (shift) for (const x of sm) x.cts += shift * ts;
   if (cut) UI.notice(`這個檔案不完整（可能沒有下載完），只能分析到 ${fmt(dur)}`, true);
-  return {
+  return listenTo({
     kind: 'mp4',
     file: f,
     sm,
@@ -237,7 +237,19 @@ async function openMP4(f) {
     fps: vt && vt.duration ? vt.nb_samples / (vt.duration / vt.timescale) : null,
     w: vt ? vt.track_width : null,
     h: vt ? vt.track_height : null
-  };
+  });
+}
+// src.chan: the channel every reader takes (0 = the first). Asked once, when the file is opened
+async function listenTo(src) {
+  // the number of channels is counted in what the decoder puts out: HE-AAC v2 states one and gives two
+  src.chan = 0;
+  src.chan = await findChan(src.dur, async (t, E) => {
+    const o = { e: [], n: 0 };
+    await readMP4(src, t, t + CHAN.len, null, { energy: o });
+    o.e.forEach((e, c) => (E[c] = e / o.n));
+  });
+  if (src.chan) chanNote(src.chan, Math.max(src.chan + 1, src.cfg.numberOfChannels));
+  return src;
 }
 /* Packets missing in the middle (a recorder that dropped out, a stream that stalled): mark the sample after each hole of more than
    0.1 s. A table in moov cannot say "nothing here", it gives the sample before the hole a long duration; fragments just jump. */
@@ -299,9 +311,21 @@ async function openDecoded(f) {
     throw new Error('瀏覽器無法解碼這個檔案的音訊，請先轉成 MP4');
   }
   const n = buf.length,
-    m = new Float32Array(n);
-  m.set(buf.getChannelData(0)); // first channel only
-  return { kind: 'pcm', pcm: m, dur: n / SR, fps: null };
+    m = new Float32Array(n),
+    ch = [];
+  for (let c = 0; c < buf.numberOfChannels; c++) ch.push(buf.getChannelData(c));
+  const chan = await findChan(n / SR, (t, E) => {
+    const a = Math.round(t * SR),
+      z = Math.min(n, a + CHAN.len * SR);
+    ch.forEach((x, c) => {
+      let e = 0;
+      for (let k = a; k < z; k++) e += x[k] * x[k];
+      E[c] = e / Math.max(1, z - a);
+    });
+  });
+  if (chan) chanNote(chan, ch.length);
+  m.set(ch[chan]); // one channel: the first, or the one findChan chose
+  return { kind: 'pcm', pcm: m, dur: n / SR, fps: null, chan };
 }
 class Rs {
   constructor(sr) {
@@ -385,6 +409,44 @@ class Rs2 {
     return out;
   }
 }
+/* Which channel to listen to. Only the first one was ever read, and a clip-on microphone recorded on the right channel alone
+   left the whole show silent. So once per file: how loud is each channel at 12 places of half a second spread over the file
+   (`hear(t, E)` puts each channel's mean power there into E)? Places where every channel is silent say nothing. Another channel is
+   taken only when the first is more than 20 dB under the loudest in at least three of four places that say something, and there
+   are four or more; then the one that is loudest most often. Counting places, not adding up loudness: one pop on an empty channel
+   must not win, and a quieter safety copy (−12 dB) is no reason to move. Every file whose first channel carries sound is read
+   exactly as before. The places are fixed and taken in an order that jumps around, so the same file always gets the same answer,
+   and the looking ends as soon as the first channel cannot lose any more. */
+const CHAN = { n: 12, len: 0.5, under: 20, silent: -60 };
+async function findChan(dur, hear) {
+  const dB = e => 10 * Math.log10((e || 0) + 1e-12),
+    wins = [];
+  let said = 0,
+    under = 0;
+  for (let k = 0; k < CHAN.n; k++) {
+    const spot = (k * 5) % CHAN.n,
+      E = [];
+    try {
+      await hear(Math.max(0, Math.min(dur - CHAN.len, ((spot + 0.5) / CHAN.n) * dur - CHAN.len / 2)), E);
+    } catch (_) {
+      continue; // a place that cannot be read says nothing, and never stops the file from opening
+    }
+    if (E.length === 1) return 0; // what comes out of the decoder has one channel
+    let best = 0;
+    for (let c = 1; c < E.length; c++) if (E[c] > E[best]) best = c;
+    if (!E.length || dB(E[best]) <= CHAN.silent) continue;
+    said++;
+    if (dB(E[best]) - dB(E[0]) > CHAN.under) {
+      under++;
+      wins[best] = (wins[best] || 0) + 1;
+    } else if (said - under > CHAN.n / 4) return 0;
+  }
+  if (said < 4 || under < (said * 3) / 4) return 0;
+  let c = 1;
+  for (let k = 2; k < wins.length; k++) if ((wins[k] || 0) > (wins[c] || 0)) c = k;
+  return c;
+}
+const chanNote = (c, n) => UI.notice(n === 2 ? '左聲道幾乎沒有聲音，改用右聲道' : `第 1 聲道幾乎沒有聲音，改用第 ${c + 1} 聲道`, true);
 function lb(sm, x) {
   let lo = 0,
     hi = sm.length;
@@ -413,7 +475,8 @@ function getDec(src) {
   d.configure(src.cfg);
   return d;
 }
-// opt: sr2 (a second stream at that rate), pre (samples read ahead of t0 for the decoder), sig (AbortSignal)
+// opt: sr2 (a second stream at that rate), pre (samples read ahead of t0 for the decoder), sig (AbortSignal),
+//      energy ({e: [], n: 0}: only add up each channel's squares and the number of frames, see findChan)
 async function readMP4(src, t0, t1, onChunk, opt) {
   const mg = src.layout && src.layout.audioRunSec < 0.1 ? 2e6 : 65536,
     sm = src.sm,
@@ -442,7 +505,18 @@ async function readMP4(src, t0, t1, onChunk, opt) {
     try {
       const n = ad.numberOfFrames,
         m = new Float32Array(n);
-      ad.copyTo(m, { planeIndex: 0, format: 'f32-planar' }); // first channel only
+      if (opt?.energy) {
+        // findChan: how loud is each channel here? Nothing is handed on
+        for (let c = 0; c < ad.numberOfChannels; c++) {
+          ad.copyTo(m, { planeIndex: c, format: 'f32-planar' });
+          let e = 0;
+          for (let k = 0; k < n; k++) e += m[k] * m[k];
+          opt.energy.e[c] = (opt.energy.e[c] || 0) + e;
+        }
+        opt.energy.n += n;
+        return;
+      }
+      ad.copyTo(m, { planeIndex: Math.min(src.chan || 0, ad.numberOfChannels - 1), format: 'f32-planar' }); // one channel: the first, or the one findChan chose
       if (!rs) resamplers(ad.sampleRate);
       if (tBase === null) tBase = ad.timestamp / 1e6;
       q.push([rs.push(m), rs2 ? rs2.push(m) : null]);

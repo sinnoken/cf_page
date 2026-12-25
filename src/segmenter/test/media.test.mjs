@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { app } from './load.mjs';
 
-const X = app(['fragSamples', 'getRange2', 'markHoles']);
+const X = app(['fragSamples', 'getRange2', 'markHoles', 'findChan', 'listenTo', 'cacheFits', 'UI', 'S', 'project', 'readProject', 'rebase', 'movedNote']);
 /* boxes by hand: box('type', part, …) where a part is bytes, or a number (32 bits), or [number, bits] */
 const bytes = (...parts) =>
   Buffer.concat(
@@ -135,4 +135,111 @@ test('packets missing in the middle: the sound after the hole stays at its own t
   const r = await X.getRange2(src, 0, 10, 32000);
   assert.ok(Math.abs(r.b[Math.round(8 * 32000)] * 1e6 - 8 * 16000) < 2, '32 kHz after the hole');
   assert.equal(r.b[Math.round(4.5 * 32000)], 0);
+});
+
+test('which channel to listen to', async t => {
+  const said = [];
+  X.UI.notice = m => said.push(m);
+  // loud(place, channel, how many places before) → amplitude; returns the channel and how many places were looked at
+  const choose = async (loud, n = 2) => {
+    let looked = 0;
+    const c = await X.findChan(1200, async (at, E) => {
+      for (let k = 0; k < n; k++) E[k] = loud(at, k, looked) ** 2;
+      looked++;
+    });
+    return [c, looked];
+  };
+  await t.test('both channels alike, the first louder, or the first a safety copy 12 dB down: the first, settled after four places', async () => {
+    assert.deepEqual(await choose(() => 0.1), [0, 4]);
+    assert.deepEqual(await choose((_, c) => (c ? 0.001 : 0.1)), [0, 4]);
+    assert.deepEqual(await choose((_, c) => (c ? 0.1 : 0.025)), [0, 4]);
+    assert.deepEqual(await choose((_, c) => (c ? 0.1 : 0.012)), [0, 4]); // 18 dB under
+  });
+  await t.test('the first silent or far quieter everywhere: the one that is loudest most often, after all twelve', async () => {
+    assert.deepEqual(await choose((_, c) => (c ? 0.1 : 0)), [1, 12]);
+    assert.deepEqual(await choose((_, c) => (c ? 0.1 : 0.002)), [1, 12]); // 34 dB under
+    assert.deepEqual(await choose((_, c, k) => [0, 0.01, k % 3 ? 0.2 : 0, 0, 0.05, 0][c], 6), [2, 12]);
+  });
+  await t.test('one pop on an empty channel does not win against quiet music on the first', async () => {
+    assert.deepEqual((await choose((_, c, k) => (c ? (k === 2 ? 0.7 : 0) : 0.03)))[0], 0);
+    // nor do two; the first has to be far under in three of four places
+    assert.deepEqual((await choose((_, c, k) => (c ? (k < 8 ? 0.7 : 0) : 0.03)))[0], 0);
+    assert.deepEqual((await choose((_, c, k) => (c ? (k < 9 ? 0.7 : 0) : 0.03)))[0], 1);
+  });
+  await t.test('silent places say nothing; fewer than four that say something, or none: the first', async () => {
+    assert.deepEqual(await choose((_, c, k) => (k < 6 ? 0 : 0.1)), [0, 10]); // six silent places, then four where the first is fine
+    assert.deepEqual(await choose((_, c, k) => (k < 3 && c ? 0.1 : 0)), [0, 12]);
+    assert.deepEqual(await choose((_, c) => (c ? 0.0005 : 0)), [0, 12]);
+  });
+  await t.test('a place that cannot be read is passed over', async () => {
+    let n = 0;
+    assert.equal(await X.findChan(1200, async (at, E) => { if (n++ % 2) throw new Error('decode'); E[0] = 0; E[1] = 0.01; }), 1);
+    assert.equal(await X.findChan(1200, async () => { throw new Error('decode'); }), 0);
+  });
+  await t.test('the places are the same every time and jump around', async () => {
+    const seen = [];
+    for (let i = 0; i < 2; i++) await X.findChan(1200, async (at, E) => (seen.push(at), (E[0] = E[1] = 0)));
+    assert.deepEqual(seen.slice(0, 12), seen.slice(12));
+    assert.deepEqual(seen.slice(0, 3), [49.75, 549.75, 1049.75]);
+    assert.equal(new Set(seen).size, 12);
+  });
+  await t.test('a file with the sound on the right: every reader gets that channel, and the user is told once; again gives the same', async () => {
+    for (let i = 0; i < 2; i++) {
+      said.length = 0;
+      const src = await X.listenTo(packets({ ch: 2, value: (f, c) => (c ? 0.25 + f / 1e6 : 0) }));
+      assert.equal(src.chan, 1);
+      assert.deepEqual(said, ['左聲道幾乎沒有聲音，改用右聲道']);
+      const r = await X.getRange2(src, 2, 4, 32000);
+      assert.ok(Math.abs(r.a[16000] - (0.25 + 3 * 0.016)) < 1e-6);
+      assert.ok(Math.abs(r.b[32000] - (0.25 + 3 * 0.016)) < 1e-3);
+    }
+    said.length = 0;
+    assert.equal((await X.listenTo(packets({ ch: 4, value: (f, c) => (c === 2 ? 0.3 : 0.001) }))).chan, 2);
+    assert.deepEqual(said, ['第 1 聲道幾乎沒有聲音，改用第 3 聲道']);
+  });
+  await t.test('ordinary files: the first channel, nothing said; one channel is settled at the first place', async () => {
+    said.length = 0;
+    const st = await X.listenTo(packets({ ch: 2, value: (f, c) => (c ? -0.2 : 0.2) }));
+    assert.equal(st.chan, 0);
+    assert.equal((await X.getRange2(st, 1, 2, 0)).a[100], Math.fround(0.2));
+    const mono = packets({ value: () => 0 });
+    assert.equal((await X.listenTo(mono)).chan, 0);
+    assert.equal(mono.st.reads, 1);
+    // the file says one channel and the decoder gives two (HE-AAC v2): what comes out counts
+    const ps = packets({ ch: 2, value: (f, c) => (c ? 0.2 : 0) });
+    ps.cfg.numberOfChannels = 1;
+    G.AudioDecoder.prototype.configure = function (cfg) { Object.assign(this, { cfg: { ...cfg, numberOfChannels: 2 }, state: 'configured' }); };
+    try {
+      assert.equal((await X.listenTo(ps)).chan, 1);
+    } finally {
+      delete G.AudioDecoder.prototype.configure;
+    }
+    assert.deepEqual(said, ['左聲道幾乎沒有聲音，改用右聲道']);
+  });
+  await t.test('an analysis made from another channel does not fit', () => {
+    const c = { dur: 100 };
+    assert.equal(X.cacheFits(c, { dur: 100, chan: 0 }), true);
+    assert.equal(X.cacheFits(c, { dur: 100 }), true);
+    assert.equal(X.cacheFits(c, { dur: 100, chan: 1 }), false);
+    assert.equal(X.cacheFits({ dur: 100, chan: 1 }, { dur: 100, chan: 1 }), true);
+  });
+  await t.test('a show saved from the silent channel by the version before: segments stay, curves and waveform go, the user is told', () => {
+    const old = { v: 2, dur: 100, fps: 25, mode: 'yam', parts: [], pn: {}, blocks: [{ id: 1, type: 'quiet', s: 0, e: 100, name: '我的歌', conf: 1 }], cur: { n: 100, db: Array(100).fill(-80), env: 'AAAA' } },
+      p = X.readProject(old),
+      now = X.rebase(p, { dur: 100, shift: 0, chan: 1 });
+    assert.equal(now.cur, null);
+    assert.equal(now.chan, 1);
+    assert.equal(now.blocks[0].name, '我的歌');
+    assert.match(X.movedNote(now), /另一個聲道.*重新分析/);
+    assert.equal(X.rebase(p, { dur: 100, shift: 0, chan: 0 }), p); // an ordinary file: untouched
+    assert.equal(X.movedNote(p), '');
+    // saved by this version from the right channel, opened again: nothing to do; and the channel is in what is saved
+    const again = X.readProject({ ...old, chan: 1 });
+    assert.equal(X.rebase(again, { dur: 100, shift: 0, chan: 1 }), again);
+    X.S.src = { chan: 1 };
+    assert.equal(X.project().chan, 1);
+    X.S.src = { chan: 0 };
+    assert.equal('chan' in JSON.parse(JSON.stringify(X.project())), false);
+    X.S.src = null;
+  });
 });

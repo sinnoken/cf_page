@@ -19,8 +19,8 @@ async function runAnalysis() {
     R.note = rebuild(res.P, true);
     S.P = res.P;
     try {
-      const { shift, outSr } = R.src;
-      await idb.set(R.key, { ...res.store, dur: R.dur, mode: R.mode, env: S.env, at: Date.now(), shift, outSr });
+      const { shift, outSr, chan } = R.src;
+      await idb.set(R.key, { ...res.store, dur: R.dur, mode: R.mode, env: S.env, at: Date.now(), shift, outSr, chan: chan || undefined });
     } catch (e) {
       perr('cache write: ' + e.message);
     }
@@ -94,6 +94,7 @@ function newRun(C) {
         codec: S.src.cfg?.codec,
         sr: S.src.sr,
         ch: S.src.cfg?.numberOfChannels,
+        chan: S.src.chan || undefined,
         durMin: +(S.src.dur / 60).toFixed(1)
       },
       cfg: C,
