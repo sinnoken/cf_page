@@ -147,10 +147,13 @@ async function openMP4(f) {
   if (!moov) return null;
   const tot = parts.reduce((a, p) => a + p.length, 0),
     ab = new ArrayBuffer(tot),
-    u = new Uint8Array(ab);
+    u = new Uint8Array(ab),
+    snd = soundTraks(moovB);
   let o = 0;
   for (const p of parts) {
     u.set(p, o);
+    // uncompressed sound is read by 21-pcm; mp4box would make an object for every audio frame, so it gets to see a `free` box instead
+    if (p === moovB) for (const T of snd) if (UNCOMPRESSED.includes(T.fmt)) u.set([102, 114, 101, 101], o + T.at);
     o += p.length;
   }
   ab.fileStart = 0;
@@ -163,6 +166,12 @@ async function openMP4(f) {
   mp.appendBuffer(ab);
   mp.flush();
   if (!info) throw new Error('無法解析這個 MP4 的結構');
+  const vt = info.videoTracks[0];
+  if (snd[0] && UNCOMPRESSED.includes(snd[0].fmt)) {
+    // the first sound track decides, as for compressed sound
+    const R = pcmTrack(moovB, snd[0], moofs.length);
+    return soundSrc(f, R.sm, { ...R, shift: editShift(R.edits, mp.moov.mvhd.timescale, R.ts), vt });
+  }
   const at = info.audioTracks[0];
   if (!at) throw new Error('這個檔案沒有音軌');
   const trak = mp.getTrackById(at.id);
@@ -195,7 +204,14 @@ async function openMP4(f) {
     throw new Error(
       `瀏覽器無法解碼這支影片的音訊（${at.codec}）。可以只把音軌轉成 AAC、影片不重新編碼，幾分鐘就好：ffmpeg -i 輸入.mp4 -c:v copy -c:a aac -b:a 192k 輸出.mp4`
     );
-  const vt = info.videoTracks[0];
+  const ts = trak.mdia.mdhd.timescale;
+  return soundSrc(f, sm, { ts, cfg, shift: editShift(trak, mp.moov.mvhd.timescale, ts), full: at.duration > 0 ? at.duration / at.timescale : 0, frag: moofs.length, vt });
+}
+/* The part of opening that compressed and uncompressed sound share: how the sound lies in the file, what is missing at its end,
+   where it starts. o: ts, cfg, shift, full (the length the file states, 0 = unknown), frag (number of moof boxes), vt (the picture),
+   raw (uncompressed: its format; its holes are already marked) */
+function soundSrc(f, sm, o) {
+  const { ts, cfg, shift, vt } = o;
   let runs = 0,
     gap = 0,
     end = -1;
@@ -207,19 +223,16 @@ async function openMP4(f) {
     end = x.offset + x.size;
   }
   const layout = {
-    audioRunSec: +((sm[sm.length - 1].cts + 1024) / trak.mdia.mdhd.timescale / runs).toFixed(3),
+    audioRunSec: +((sm[sm.length - 1].cts + 1024) / ts / runs).toFixed(3),
     gapKB: +(gap / Math.max(1, runs - 1) / 1024).toFixed(0),
     runs
   };
-  const ts = trak.mdia.mdhd.timescale,
-    whole = sm.filter(x => x.offset + x.size <= f.size),
-    cut = whole.length < sm.length; // the table promises more than the file holds: a download that stopped
+  const whole = sm.filter(x => x.offset + x.size <= f.size),
+    cut = whole.length < sm.length; // the table promises more than the file holds: a download that stopped, a card pulled too early
   if (!whole.length) throw new Error('這個檔案不完整，沒有可以讀的聲音');
-  sm = markHoles(whole, ts);
+  sm = o.raw ? whole : markHoles(whole, ts);
   const last = sm[sm.length - 1],
-    shift = editShift(trak, mp.moov.mvhd.timescale, ts),
-    dur =
-      (at.duration > 0 && !moofs.length && !cut ? at.duration / at.timescale : (last.cts + (last.duration || 1024)) / ts) + shift;
+    dur = (o.full > 0 && !o.frag && !cut ? o.full : (last.cts + (last.duration || 1024)) / ts) + shift;
   if (shift) for (const x of sm) x.cts += shift * ts;
   if (cut) UI.notice(`這個檔案不完整（可能沒有下載完），只能分析到 ${fmt(dur)}`, true);
   return listenTo({
@@ -227,10 +240,11 @@ async function openMP4(f) {
     file: f,
     sm,
     layout,
-    frag: moofs.length ? moofs.length : undefined,
+    frag: o.frag || undefined,
     st: { reads: 0, bytes: 0, ms: 0 },
     ts,
     cfg,
+    raw: o.raw,
     sr: cfg.sampleRate,
     dur,
     shift,
@@ -296,6 +310,13 @@ async function pickCodec(codec, desc, sr, ch) {
       } catch (_) {}
     }
   return null;
+}
+// the sound of a file, whatever it is: MP4/MOV piece by piece, anything else decoded whole
+async function openSound(f, onWhole) {
+  const src = await openMP4(f);
+  if (src) return src;
+  onWhole?.();
+  return openDecoded(f);
 }
 async function openDecoded(f) {
   if (f.size > 1.6e9)
@@ -461,6 +482,7 @@ function getDec(src) {
   const p = src.pool || (src.pool = []);
   let d = p.pop();
   if (d && d.state === 'configured') return d;
+  if (src.raw) return pcmDecoder(src);
   const o = { h: null, err: null };
   d = new AudioDecoder({
     output: ad => {
@@ -481,7 +503,7 @@ async function readMP4(src, t0, t1, onChunk, opt) {
   const mg = src.layout && src.layout.audioRunSec < 0.1 ? 2e6 : 65536,
     sm = src.sm,
     ts = src.ts,
-    pre = opt && opt.pre != null ? opt.pre : 3;
+    pre = opt && opt.pre != null ? opt.pre : src.raw ? 1 : 3; // uncompressed: only the piece that holds t0
   let i = Math.max(0, lb(sm, t0 * ts) - pre);
   const iEnd = Math.min(sm.length, lb(sm, t1 * ts) + 1),
     hole = k => k < iEnd && sm[k].hole; // packets are missing before sample k: what follows keeps its own time
@@ -543,13 +565,8 @@ async function readMP4(src, t0, t1, onChunk, opt) {
       src.st.bytes += end - start;
       for (let k = i; k < j; k++) {
         const s = sm[k];
-        dec.decode(
-          new EncodedAudioChunk({
-            type: 'key',
-            timestamp: Math.round((s.cts * 1e6) / ts),
-            data: buf.subarray(s.offset - start, s.offset - start + s.size)
-          })
-        );
+        const pk = { type: 'key', timestamp: Math.round((s.cts * 1e6) / ts), data: buf.subarray(s.offset - start, s.offset - start + s.size) };
+        dec.decode(src.raw ? pk : new EncodedAudioChunk(pk));
       }
       pend += end - start;
       if (pend < 6e5 && j < iEnd && !hole(j)) {

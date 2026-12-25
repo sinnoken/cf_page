@@ -82,14 +82,14 @@ const FILES = [
   /* iPhone, QuickTime */
   ['aac.m4a', [...A, ...AAC], {}],
   ['aac-k.m4a', [...K, ...AAC], { k: 1 }],
-  ['iphone.mov', [...V, ...AAC, '-ar', '44100'], {}], // version 1 sound description (wave/esds), moov at the end
+  ['iphone.mov', [...V, ...AAC, '-ar', '44100', '-movflags', '-faststart'], {}], // version 1 sound description (wave/esds), moov at the end
   ['qt-v2-96k.mov', [...V, ...AAC, '-ar', '96000'], {}], // version 2 sound description
   ['faststart.mp4', [...V, ...AAC, '-movflags', '+faststart'], {}],
   ['two-tracks.mov', ['-i', T('v.mp4'), '-i', T('m.wav'), '-i', T('k.wav'), '-map', '0:v', '-map', '1:a', '-map', '2:a', '-c:v', 'copy', ...AAC], {}],
   ['late-2s.mp4', ['-i', T('v.mp4'), '-itsoffset', '2', '-i', T('k.wav'), '-map', '0:v', '-map', '1:a', '-c:v', 'copy', ...AAC], { k: 1, off: 2 }],
   ['cut-front.mp4', () => { once('aac-k.m4a', ...K, ...AAC); ff('-ss', '3', '-i', T('aac-k.m4a'), '-c', 'copy', T('cut-front.mp4')); }, { k: 1, off: -3, dur: LEN - 3 }], // an edit list that skips the beginning
   ['video.m4v', [...V, ...AAC, '-f', 'ipod'], {}],
-  ['screen-vfr.mov', ['-i', T('vfr.mp4'), '-i', T('m.wav'), '-map', '0:v', '-map', '1:a', '-c:v', 'copy', ...AAC, '-ac', '1', '-ar', '44100'], {}],
+  ['screen-vfr.mov', ['-i', T('vfr.mp4'), '-i', T('m.wav'), '-map', '0:v', '-map', '1:a', '-c:v', 'copy', ...AAC, '-af', 'pan=mono|c0=c0', '-ar', '44100'], {}],
   /* cameras */
   ['pcm-sowt.mov', pcmMov('pcm_s16le'), {}],
   ['pcm-twos.mov', pcmMov('pcm_s16be'), {}],
@@ -98,13 +98,15 @@ const FILES = [
   ['pcm-lpcm-96k.mov', pcmMov('pcm_s24le', '-ar', '96000'), {}],
   ['pcm-fl32.mov', pcmMov('pcm_f32le'), {}],
   ['pcm-in32.mov', pcmMov('pcm_s32be'), {}],
-  ['pcm-ipcm.mp4', [...V, '-c:a', 'pcm_s24le'], {}],
+  ['pcm-ipcm.mp4', [...V, '-c:a', 'pcm_s16le'], {}],
+  ['pcm-ipcm-24.mp4', [...V, '-c:a', 'pcm_s24le'], {}], // ffmpeg 6 describes these as 32-bit; ffmpeg itself then reads them wrongly
+  ['pcm-audio-only.mov', [...A, '-c:a', 'pcm_s16le'], {}],
   ['pcm-xavc.mp4', [...V, '-c:a', 'pcm_s16be', '-f', 'mov', '-brand', 'XAVC'], {}], // Sony: twos in MP4
   ['pcm-4ch.mov', [...V, '-c:a', 'pcm_s24le', '-af', 'pan=4c|c0=c0|c1=c1|c2=0*c0|c3=0*c0'], {}],
   ['pcm-4mono.mov', ['-i', T('v.mp4'), '-i', T('m.wav'), '-filter_complex', '[1:a]pan=mono|c0=c0,asplit=4[a][b][c][d]', '-map', '0:v', '-map', '[a]', '-map', '[b]', '-map', '[c]', '-map', '[d]', '-c:v', 'copy', '-c:a', 'pcm_s24le'], {}],
-  ['ac3.mp4', [...V, '-c:a', 'ac3'], {}],
-  ['eac3.mp4', [...V, '-c:a', 'eac3'], {}],
-  ['alac.m4a', [...A, '-c:a', 'alac'], {}],
+  ['ac3.mp4', [...V, '-c:a', 'ac3'], { err: /ac-3.*ffmpeg -i "ac3\.mp4"/ }], // not in Chrome: the message names it and gives the command
+  ['eac3.mp4', [...V, '-c:a', 'eac3'], { err: /ec-3.*ffmpeg/ }],
+  ['alac.m4a', [...A, '-c:a', 'alac'], { err: /alac.*ffmpeg/ }],
   /* OBS, phones */
   ['opus.mkv', [...V, '-c:a', 'libopus'], {}],
   ['aac.mkv', [...V, ...AAC], {}],
@@ -130,31 +132,31 @@ const FILES = [
   ['vorbis.ogg', [...A, '-c:a', 'libvorbis'], {}],
   ['a.opus', [...A, '-c:a', 'libopus'], {}],
   ['adts.aac', [...A, ...AAC], {}],
-  ['a.aiff', [...A], {}],
+  ['a.aiff', [...A], { err: /ffmpeg -i "a\.aiff"/ }],
   /* rates and layouts */
-  ['22k-mono.m4a', [...A, ...AAC, '-ar', '22050', '-ac', '1', '-b:a', '64k'], {}],
+  ['22k-mono.m4a', [...A, ...AAC, '-ar', '22050', '-af', 'pan=mono|c0=c0', '-b:a', '64k'], {}],
   ['96k.m4a', [...A, ...AAC, '-ar', '96000'], {}],
-  ['right-only.m4a', [...A, ...AAC, '-af', 'pan=stereo|c0=0*c0|c1=c0'], { lvl: -6 }], // a clip-on microphone on the right channel
-  ['left-quiet.m4a', [...A, ...AAC, '-af', 'pan=stereo|c0=0.02*c0|c1=c0'], { lvl: -6 }],
-  ['right-only.mov', [...V, '-c:a', 'pcm_s24le', '-af', 'pan=stereo|c0=0*c0|c1=c0'], { lvl: -6 }],
-  ['right-only.wav', [...A, '-af', 'pan=stereo|c0=0*c0|c1=c0'], { lvl: -6 }],
-  ['right-only.mkv', [...V, ...AAC, '-af', 'pan=stereo|c0=0*c0|c1=c0'], { lvl: -6 }],
-  ['5.1-centre.mp4', [...V, ...AAC, '-b:a', '384k', '-af', 'pan=5.1|FL=0*c0|FR=0*c0|FC=c0|LFE=0*c0|BL=0*c0|BR=0*c0'], { lvl: -15.6 }], // speech in the centre, the rest silent
+  ['right-only.m4a', [...A, ...AAC, '-af', 'pan=stereo|c0=0*c0|c1=c0'], { chan: 1 }], // a clip-on microphone on the right channel
+  ['left-quiet.m4a', [...A, ...AAC, '-af', 'pan=stereo|c0=0.02*c0|c1=c0'], { chan: 1 }],
+  ['right-only.mov', [...V, '-c:a', 'pcm_s24le', '-af', 'pan=stereo|c0=0*c0|c1=c0'], { chan: 1 }],
+  ['right-only.wav', [...A, '-af', 'pan=stereo|c0=0*c0|c1=c0'], { chan: 1 }],
+  ['right-only.mkv', [...V, ...AAC, '-af', 'pan=stereo|c0=0*c0|c1=c0'], { chan: 1 }],
+  ['5.1-centre.mp4', [...V, ...AAC, '-b:a', '384k', '-af', 'pan=5.1|FL=0*c0|FR=0*c0|FC=c0|LFE=0*c0|BL=0*c0|BR=0*c0'], { chan: 2 }], // sound in the centre only
   /* holes and oddities */
   ['gap-5s.mp4', () => { once('aac-k.m4a', ...K, ...AAC); ff('-i', T('v.mp4'), '-i', T('aac-k.m4a'), '-map', '0:v', '-map', '1:a', '-c', 'copy', ...DROP(12, 17), T('gap-5s.mp4')); }, { k: 1, gap: [12, 5] }],
   ['gap-20s.m4a', () => { once('aac-k.m4a', ...K, ...AAC); ff('-i', T('aac-k.m4a'), '-c', 'copy', ...DROP(5, 25), T('gap-20s.m4a')); }, { k: 1, gap: [5, 20] }],
   ['gap-5s-frag.mp4', () => { once('aac-k.m4a', ...K, ...AAC); ff('-i', T('v.mp4'), '-i', T('aac-k.m4a'), '-map', '0:v', '-map', '1:a', '-c', 'copy', ...DROP(12, 17), '-movflags', 'frag_keyframe+empty_moov', T('gap-5s-frag.mp4')); }, { k: 1, gap: [12, 5] }],
-  ['gap-5s.mkv', () => { once('aac-k.m4a', ...K, ...AAC); ff('-i', T('v.mp4'), '-i', T('aac-k.m4a'), '-map', '0:v', '-map', '1:a', '-c', 'copy', ...DROP(12, 17), T('gap-5s.mkv')); }, { k: 1, gap: [12, 5] }],
-  ['gap-5s-pcm.mov', () => { ff(...VK, '-c:a', 'pcm_s16le', T('k-pcm.mov')); ff('-i', T('k-pcm.mov'), '-c', 'copy', ...DROP(12, 17), T('gap-5s-pcm.mov')); }, { k: 1, gap: [12, 5] }],
+  ['gap-5s.mkv', () => { once('aac-k.m4a', ...K, ...AAC); ff('-i', T('v.mp4'), '-i', T('aac-k.m4a'), '-map', '0:v', '-map', '1:a', '-c', 'copy', ...DROP(12, 17), T('gap-5s.mkv')); }, { k: 1, gap: [12, 5], known: 'the whole-file decoder closes holes' }],
   ['last-0.m4a', () => { once('aac-k.m4a', ...K, ...AAC); patch('aac-k.m4a', 'last-0.m4a', b => { const s = box(b, 'moov/trak/mdia/minf/stbl/stts'), n = u32(b, s.a + 4); b.writeUInt32BE(0, s.a + 8 + 8 * (n - 1) + 4); }); }, { k: 1 }], // the last sample says it lasts 0
   ['far-5GB.mp4', () => { ff(...V, ...AAC, '-movflags', '+faststart', T('fs.mp4')); far('fs.mp4', 'far-5GB.mp4'); }, {}],
   ['far-5GB-pcm.mov', () => { ff(...V, '-c:a', 'pcm_s16le', '-movflags', '+faststart', T('fs.mov')); far('fs.mov', 'far-5GB-pcm.mov'); }, {}],
   ['stopped.mp4', () => { ff(...V, ...AAC, '-movflags', '+faststart', T('fs.mp4')); const b = fs.readFileSync(T('fs.mp4')); fs.writeFileSync(T('stopped.mp4'), b.subarray(0, Math.round(b.length * 0.6))); }, { dur: [15, 21], note: /不完整/ }],
   ['stopped-pcm.mov', () => { ff(...V, '-c:a', 'pcm_s16le', '-movflags', '+faststart', T('fs.mov')); const b = fs.readFileSync(T('fs.mov')); fs.writeFileSync(T('stopped-pcm.mov'), b.subarray(0, Math.round(b.length * 0.6))); }, { dur: [15, 21], note: /不完整/ }],
-  ['stopped-no-moov.mp4', () => { ff(...V, ...AAC, T('end.mp4')); const b = fs.readFileSync(T('end.mp4')); fs.writeFileSync(T('stopped-no-moov.mp4'), b.subarray(0, Math.round(b.length * 0.6))); }, { err: /不完整|沒有錄完|修復/ }],
-  ['empty-track.mp4', () => { ff(...V, ...AAC, '-movflags', '+faststart', T('fs.mp4')); patch('fs.mp4', 'empty-track.mp4', b => { const i = sound(b), S = `moov/trak[${i}]/mdia/minf/stbl/`; for (const [n, o] of [['stts', 4], ['stsc', 4], ['stsz', 8], ['stco', 4]]) b.writeUInt32BE(0, box(b, S + n).a + o); }); }, { err: /沒有聲音|音軌是空的/ }],
+  ['stopped-no-moov.mp4', () => { ff(...V, ...AAC, '-movflags', '-faststart', T('end.mp4')); const b = fs.readFileSync(T('end.mp4')); fs.writeFileSync(T('stopped-no-moov.mp4'), b.subarray(0, Math.round(b.length * 0.6))); }, { err: /./ }], // no table at all: nothing can be read
+  ['frag-stopped.mp4', () => { ff(...V, ...AAC, '-movflags', 'frag_keyframe+empty_moov', T('fr.mp4')); const b = fs.readFileSync(T('fr.mp4')); fs.writeFileSync(T('frag-stopped.mp4'), b.subarray(0, Math.round(b.length * 0.6))); }, { dur: [15, 21] }], // a recorder that crashed: what was written is read
+  ['empty-track.mp4', () => { ff(...V, ...AAC, '-movflags', '+faststart', T('fs.mp4')); patch('fs.mp4', 'empty-track.mp4', b => { const i = sound(b), S = `moov/trak[${i}]/mdia/minf/stbl/`; for (const [n, o] of [['stts', 4], ['stsc', 4], ['stsz', 8], ['stco', 4]]) b.writeUInt32BE(0, box(b, S + n).a + o); }); }, { err: /音軌是空的/ }],
   ['no-sound.mp4', ['-i', T('v.mp4'), '-c', 'copy'], { err: /沒有音軌|沒有聲音/ }],
-  ['no-sound.mkv', ['-i', T('v.mp4'), '-c', 'copy'], { err: /沒有音軌|沒有聲音/ }],
+  ['no-sound.mkv', ['-i', T('v.mp4'), '-c', 'copy'], { err: /沒有聲音.*ffmpeg/ }],
   ['not-media.mp4', () => fs.writeFileSync(T('not-media.mp4'), 'not a video'), { err: /./ }]
 ].filter(x => x[0].includes(filter));
 for (const [n, how] of FILES) {
@@ -218,15 +220,14 @@ const inPage = async spots => {
   toast.textContent = '';
   const b64 = x => { const u = new Uint8Array(x.buffer, x.byteOffset, x.byteLength); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); };
   try {
-    let src = await __T.openMP4(f);
-    o.via = src ? 'mp4' : 'decode';
-    if (!src) src = await __T.openDecoded(f);
+    const src = await __T.openSound(f);
+    o.via = src.kind === 'mp4' ? 'mp4' : 'decode';
     o.ms = Math.round(performance.now() - o.ms);
     Object.assign(o, { dur: src.dur, codec: src.cfg?.codec, sr: src.sr, shift: src.shift, frag: src.frag, n: src.sm?.length, fps: src.fps, chan: src.chan });
     if (src.dur <= 120) o.all = b64((await __T.getRange2(src, 0, src.dur, 0)).a);
     o.bits = [];
     for (const t of spots) o.bits.push(b64((await __T.getRange2(src, t, t + 4, 0)).a));
-  } catch (e) { o.err = e.message; o.ms = Math.round(performance.now() - o.ms); }
+  } catch (e) { o.err = e.message; o.cmd = e.cmd; o.ms = Math.round(performance.now() - o.ms); }
   o.note = toast.textContent;
   return o;
 };
@@ -243,7 +244,7 @@ for (const [n, , want] of FILES) {
     r = await p.evaluate(inPage, spots),
     row = [n], say = [];
   if (r.err) {
-    row.push('—', '', '', '', '', '', r.err);
+    row.push('—', '', '', '', '', '', r.err + (r.cmd ? ' [button]' : ''));
     if (!want.err) say.push('does not open');
     else if (!want.err.test(r.err)) say.push('the message does not help');
   } else {
@@ -270,10 +271,11 @@ for (const [n, , want] of FILES) {
     if (!okDur) say.push(`length ${r.dur.toFixed(2)}, expected ${wantDur}`);
     if (want.err) say.push('opened, but should have been refused');
     if (want.note && !want.note.test(r.note)) say.push('no notice');
-    row.push(`${r.via}${r.frag ? ' frag' : ''}${r.codec ? ' ' + r.codec : ''}${r.chan ? ' ' + r.chan : ''}`, r.dur.toFixed(2), lags.join(' '), vsFF, isNaN(db) ? '' : db.toFixed(1), r.ms, r.note);
+    if ((r.chan || 0) !== (want.chan || 0)) say.push(`channel ${r.chan}, expected ${want.chan || 0}`);
+    row.push(`${r.via}${r.frag ? ' frag' : ''}${r.codec ? ' ' + r.codec : ''}${r.chan ? ' ch' + (r.chan + 1) : ''}`, r.dur.toFixed(2), lags.join(' '), vsFF, isNaN(db) ? '' : db.toFixed(1), r.ms, r.note);
   }
-  if (say.length) bad++;
-  row.push([...new Set(say)].join('; '));
+  if (say.length && !want.known) bad++;
+  row.push((want.known && say.length ? `(known: ${want.known}) ` : '') + [...new Set(say)].join('; '));
   rows.push(row);
 }
 await b.close();

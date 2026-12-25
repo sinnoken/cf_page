@@ -27,7 +27,7 @@ function renderEnv() {
   $('#fragTip').hidden = !frag;
   if (frag) {
     const nm = S.file.name,
-      out = nm.replace(/\.[^.]+$/, '') + '_音訊.m4a',
+      out = nm.replace(/\.[^.]+$/, '') + (S.src.raw ? '_音訊.mov' : '_音訊.m4a'), // uncompressed sound cannot be copied into an .m4a
       cmd = `ffmpeg -i "${nm}" -vn -c:a copy "${out}"`;
     $('#fragCmd').textContent = cmd;
     $('#fragWhy').textContent =
@@ -88,13 +88,8 @@ async function openFile(f) {
   let src,
     envi = null;
   try {
-    src = await openMP4(f);
+    src = await openSound(f, () => no === openNo && setProg(0.02, '解碼音訊中（非 MP4 格式會比較慢）…'));
     if (no !== openNo) return;
-    if (!src) {
-      setProg(0.02, '解碼音訊中（非 MP4 格式會比較慢）…');
-      src = await openDecoded(f);
-      if (no !== openNo) return;
-    }
   } catch (e) {
     if (no !== openNo) return;
     openEnd();

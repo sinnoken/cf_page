@@ -32,7 +32,7 @@ async function envCheck(src, f) {
       mid = src.dur / 2,
       len = Math.min(6, src.dur);
     await readPCM(src, Math.max(0, mid - len / 2), Math.max(0, mid - len / 2) + len, async () => {});
-    E.decodeX = Math.round(len / Math.max(0.001, (ms0() - t1 - (src.st.ms - r0)) / 1000));
+    E.decodeX = src.raw ? 1e6 : Math.round(len / Math.max(0.001, (ms0() - t1 - (src.st.ms - r0)) / 1000)); // uncompressed: nothing to decode
     E.disk = E.latMs < 2 && E.seqMBps > 250 ? 'ssd' : E.latMs >= 4 || E.seqMBps < 250 ? 'hdd' : '?';
   } else {
     E.disk = 'mem';

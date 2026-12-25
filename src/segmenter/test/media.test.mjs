@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { app } from './load.mjs';
 
-const X = app(['fragSamples', 'getRange2', 'markHoles', 'findChan', 'listenTo', 'cacheFits', 'UI', 'S', 'project', 'readProject', 'rebase', 'movedNote']);
+const X = app(['fragSamples', 'getRange2', 'markHoles', 'findChan', 'listenTo', 'cacheFits', 'UI', 'S', 'project', 'readProject', 'rebase', 'movedNote', 'soundTraks', 'pcmFormat', 'pcmTable', 'pcmPlane', 'pcmTrack', 'soundSrc']);
 /* boxes by hand: box('type', part, …) where a part is bytes, or a number (32 bits), or [number, bits] */
 const bytes = (...parts) =>
   Buffer.concat(
@@ -242,4 +242,136 @@ test('which channel to listen to', async t => {
     assert.equal('chan' in JSON.parse(JSON.stringify(X.project())), false);
     X.S.src = null;
   });
+});
+
+/* ----- uncompressed sound in MOV/MP4 ----- */
+// a moov with one sound track. entry: the description after its size and name; tables as lists of numbers
+function pcmMoov({ fmt = 'sowt', entry, ts = 48000, len = 0, stts = [[48000, 1]], stsc = [[1, 48000]], stsz = [1, 48000], stco = [1000], co64, elst }) {
+  const full = (type, ...x) => box(type, 0, ...x),
+    stbl = box(
+      'stbl',
+      full('stsd', 1, box(fmt, [0, 16], [0, 16], [0, 16], [1, 16], ...entry)),
+      full('stts', stts.length, ...stts.flat()),
+      full('stsc', stsc.length, ...stsc.flatMap(([c, n]) => [c, n, 1])),
+      full('stsz', ...stsz),
+      co64 ? full('co64', co64.length, ...co64.map(x => [x, 64])) : full('stco', stco.length, ...stco)
+    );
+  return u8(box('moov', box('mvhd', 0), box('trak', box('tkhd', 0), ...(elst ? [box('edts', full('elst', elst.length, ...elst.flat(), ...elst.map(() => 0x10000)))] : []), box('mdia', full('mdhd', 0, 0, ts, len), full('hdlr', 0, 'soun'), box('minf', stbl)))));
+}
+// the old header of a description: version, channels, bits, rate
+const v0 = (ch, bits, rate, ver = 0) => [[ver, 16], [0, 16], 0, [ch, 16], [bits, 16], 0, rate << 16],
+  v1 = (ch, bits, rate) => [...v0(ch, bits, rate, 1), 0, 0, 0, 0],
+  v2 = (ch, bits, rate, flags) => {
+    const f = Buffer.alloc(8);
+    f.writeDoubleBE(rate);
+    return [...v0(3, 16, 1, 2), 72, f, ch, 0x7f000000, bits, flags, 0, 0];
+  };
+const formatOf = o => {
+  const u = pcmMoov(o),
+    T = X.soundTraks(u)[0];
+  return plain(X.pcmFormat(u, T));
+};
+test('uncompressed sound: how the numbers are stored', () => {
+  const F = (rate, ch, bits, float, be, v2) => ({ rate, ch, bits, float, be, ...(v2 ? { v2 } : {}) });
+  assert.deepEqual(formatOf({ fmt: 'sowt', entry: v0(2, 16, 48000) }), F(48000, 2, 16, false, false));
+  assert.deepEqual(formatOf({ fmt: 'twos', entry: v0(2, 16, 44100) }), F(44100, 2, 16, false, true)); // Sony XAVC S
+  assert.deepEqual(formatOf({ fmt: 'in24', entry: v1(2, 16, 48000) }), F(48000, 2, 24, false, true));
+  assert.deepEqual(formatOf({ fmt: 'in24', entry: [...v1(4, 16, 48000), box('wave', box('frma', 'in24'), box('enda', [1, 16]))] }), F(48000, 4, 24, false, false));
+  assert.deepEqual(formatOf({ fmt: 'fl32', entry: [...v1(1, 16, 48000), box('wave', box('enda', [1, 16]))] }), F(48000, 1, 32, true, false));
+  assert.deepEqual(formatOf({ fmt: 'lpcm', entry: v2(2, 24, 96000, 0x0c) }), F(96000, 2, 24, false, false, true)); // rate over 65535: only version 2 can say it
+  assert.deepEqual(formatOf({ fmt: 'lpcm', entry: v2(6, 32, 48000, 0x0b) }), F(48000, 6, 32, true, true, true));
+  assert.deepEqual(formatOf({ fmt: 'ipcm', entry: [...v0(2, 16, 48000), box('pcmC', 0, [1, 8], [24, 8])] }), F(48000, 2, 24, false, false));
+  assert.deepEqual(formatOf({ fmt: 'fpcm', entry: [...v0(2, 16, 48000), box('pcmC', 0, [0, 8], [32, 8])] }), F(48000, 2, 32, true, true));
+  // not read here: these say why, so that the user gets words and not noise
+  assert.match(formatOf({ fmt: 'lpcm', entry: v2(2, 24, 48000, 0x2c) }).bad, /分開/);
+  assert.match(formatOf({ fmt: 'raw ', entry: v0(1, 8, 22050) }).bad, /raw 8/);
+  assert.match(formatOf({ fmt: 'twos', entry: v0(1, 8, 22050) }).bad, /8/);
+  assert.ok(formatOf({ fmt: 'ipcm', entry: v0(2, 16, 48000) }).bad);
+  assert.ok(formatOf({ fmt: 'ulaw', entry: v0(1, 16, 8000) }).bad);
+});
+test('uncompressed sound: the table becomes pieces of at most a quarter second', () => {
+  const P = { rate: 48000, ch: 2, bits: 16 },
+    table = (o, p = P) => {
+      const u = pcmMoov({ entry: v0(2, 16, 48000), ...o });
+      return plain(X.pcmTable(u, X.soundTraks(u)[0], p).map(s => [s.offset, s.size, s.cts, s.duration, ...(s.hole ? ['hole'] : [])]));
+    };
+  // one frame per sample (stsz says 1, as old QuickTime does, or the frame size): two chunks of 0.5 s and 0.3 s
+  const two = { stts: [[38400, 1]], stsc: [[1, 24000], [2, 14400]], stsz: [1, 38400], stco: [1000, 500000] },
+    want = [[1000, 48000, 0, 12000], [49000, 48000, 12000, 12000], [500000, 48000, 24000, 12000], [548000, 9600, 36000, 2400]];
+  assert.deepEqual(table(two), want);
+  assert.deepEqual(table({ ...two, stsz: [4, 38400] }), want);
+  // places beyond 4 GB
+  assert.deepEqual(table({ stts: [[100, 1]], stsc: [[1, 100]], stsz: [4, 100], co64: [5e9] }), [[5e9, 400, 0, 100]]);
+  // a block of 1920 frames per sample (one per picture at 25 fps), and a time base that is not the rate
+  assert.deepEqual(table({ stts: [[3, 1920]], stsc: [[1, 3]], stsz: [7680, 3], stco: [64] }), [[64, 23040, 0, 5760]]);
+  assert.deepEqual(table({ ts: 96000, stts: [[100, 2]], stsc: [[1, 100]], stsz: [4, 100], stco: [64] }), [[64, 400, 0, 200]]);
+  // the table ends before the chunks do, or the other way round: no more than both hold
+  assert.deepEqual(table({ stts: [[50, 1]], stsc: [[1, 100]], stsz: [4, 50], stco: [64, 9999] }), [[64, 200, 0, 50]]);
+  assert.deepEqual(table({ stts: [[50, 1]], stsc: [[1, 100]], stsz: [4, 100], stco: [64] }), [[64, 200, 0, 50]]);
+  // packets of a constant size on a time base that is not the rate (30000 units a second, 1600 frames each 1000 units long)
+  assert.deepEqual(table({ ts: 30000, stts: [[20, 1000]], stsc: [[1, 20]], stsz: [6400, 20], stco: [64] }), [[64, 44800, 0, 7000], [44864, 44800, 7000, 7000], [89664, 38400, 14000, 6000]]);
+  // a sample that lasts longer than the others: sound is missing after it
+  assert.deepEqual(table({ stts: [[99, 1], [1, 240001], [100, 1]], stsc: [[1, 200]], stsz: [4, 200], stco: [64] }), [[64, 396, 0, 99], [460, 4, 99, 1], [464, 400, 240100, 100, 'hole']]);
+  // blocks of unequal length, a size for each
+  assert.deepEqual(table({ ts: 30000, stts: [[3, 1001]], stsc: [[1, 3]], stsz: [0, 3, 6408, 6404, 6408], stco: [64] }), [[64, 6408, 0, 1001], [6472, 6404, 1001, 1001], [12876, 6408, 2002, 1001]]);
+  // equal blocks that do not hold a whole number of frames cannot be right: nothing, and the caller says so
+  assert.deepEqual(table({ ts: 30000, stts: [[3, 1001]], stsc: [[1, 3]], stsz: [6406, 3], stco: [64] }), []);
+  assert.deepEqual(table({ stts: [], stsc: [], stsz: [4, 0], stco: [] }), []);
+});
+test('uncompressed sound: numbers of every kind become the same sound, one channel at a time', () => {
+  const want = [0.5, -0.25, 0.125, -1],
+    put = { 16: (b, p, v, le) => (le ? b.writeInt16LE(v * 32768, p) : b.writeInt16BE(v * 32768, p)), 24: (b, p, v, le) => (le ? b.writeIntLE(v * 8388608, p, 3) : b.writeIntBE(v * 8388608, p, 3)), 32: (b, p, v, le) => (le ? b.writeInt32LE(v * 2147483648, p) : b.writeInt32BE(v * 2147483648, p)), f32: (b, p, v, le) => (le ? b.writeFloatLE(v, p) : b.writeFloatBE(v, p)), f64: (b, p, v, le) => (le ? b.writeDoubleLE(v, p) : b.writeDoubleBE(v, p)) };
+  for (const [kind, bits, float] of [[16, 16, false], [24, 24, false], [32, 32, false], ['f32', 32, true], ['f64', 64, true]])
+    for (const be of [false, true]) {
+      const B = bits / 8,
+        b = Buffer.alloc(B * 3 * 4); // three channels: silence, the sound, the sound upside down
+      want.forEach((v, k) => (put[kind](b, (k * 3 + 1) * B, v, !be), put[kind](b, (k * 3 + 2) * B, v === -1 ? -1 : -v, !be)));
+      for (const [c, sign] of [[0, 0], [1, 1], [2, -1]]) {
+        const m = new Float32Array(4);
+        X.pcmPlane(u8(b), { bits, float, be, ch: 3 }, c, m);
+        assert.deepEqual([...m].map(x => x + 0), want.map(v => (sign < 0 && v === -1 ? -1 : v * sign + 0)), `${kind} ${be ? 'big' : 'little'} channel ${c}`);
+      }
+    }
+});
+test('uncompressed sound: a camera file is read like any other, holes, a late start and a cut-off end included', async () => {
+  // 10 s, 16 kHz stereo, 16 bits big-endian (twos): left counts frames, right is silent. 2.0–2.5 s were never recorded.
+  const N = 160000,
+    data = Buffer.alloc(N * 4);
+  for (let i = 0; i < N; i++) data.writeInt16BE(i % 20000, i * 4);
+  const o = { fmt: 'twos', entry: v0(2, 16, 16000), ts: 16000, len: N + 8000, stts: [[31999, 1], [1, 8001], [N - 32000, 1]], stsc: [[1, 40000]], stsz: [1, N], stco: [100, 160100, 320100, 480100], elst: [[1000, -1], [9000, 0]] },
+    moov = pcmMoov(o),
+    T = X.soundTraks(moov)[0];
+  assert.equal(T.fmt, 'twos');
+  const open = async bytes => {
+    const R = X.pcmTrack(moov, T, 0);
+    return X.soundSrc(new Blob([Buffer.alloc(100), bytes]), R.sm, { ...R, shift: 1 }); // the sound starts a second after the picture
+  };
+  const src = await open(data),
+    at = (a, t) => Math.round(a[Math.round(t * 16000)] * 32768);
+  assert.equal(src.dur, 11.5);
+  assert.equal(src.chan, 0);
+  const { a } = await X.getRange2(src, 0, 11.5, 0);
+  assert.equal(at(a, 0.5), 0); // before the sound starts
+  for (const [t, frame] of [[1, 0], [2.5, 24000], [2.999, 31984], [3.5, 32000], [3.75, 36000], [11, 152000]]) assert.equal(at(a, t), frame % 20000, `at ${t} s`);
+  assert.equal(at(a, 3.25), 0); // the hole
+  const part = (await X.getRange2(src, 7.3, 7.4, 0)).a; // a short piece from the middle of a piece of the table
+  assert.equal(at(part, 0), (6.3 * 16000 - 8000) % 20000);
+  assert.equal(part.length, 1600);
+  // the card was pulled: the table promises more than is there
+  const said = [];
+  X.UI.notice = m => said.push(m);
+  const cut = await open(data.subarray(0, 100000 * 4));
+  assert.equal(cut.dur, 7.75); // 6.25 s of sound, the hole, the late start
+  assert.match(said[0], /不完整/);
+  // what the description gets wrong, the table puts right: version 1 says 16 bits for 24-bit sound, the old rate field cannot hold 96 kHz
+  const fix = o2 => { const m = pcmMoov(o2); return plain(X.pcmTrack(m, X.soundTraks(m)[0], 0).raw); };
+  assert.deepEqual(fix({ fmt: 'ipcm', entry: [...v0(2, 16, 48000), box('pcmC', 0, [1, 8], [32, 8])], stsz: [6, 48000] }).bits, 24); // as ffmpeg 6 writes it
+  assert.deepEqual(fix({ fmt: 'sowt', entry: v0(2, 16, 96000 & 0xffff), ts: 96000, stsz: [4, 48000] }).rate, 96000);
+  assert.deepEqual(fix({ fmt: 'lpcm', entry: v2(2, 24, 96000, 0x0c), ts: 96000, stsz: [6, 48000] }), { rate: 96000, ch: 2, bits: 24, float: false, be: false, v2: true });
+  assert.deepEqual(fix({ fmt: 'fl32', entry: v1(2, 16, 48000), stsz: [8, 48000] }).bits, 32);
+  // kinds that cannot be read say so
+  const bad = pcmMoov({ ...o, fmt: 'raw ', entry: v0(1, 8, 16000) });
+  assert.throws(() => X.pcmTrack(bad, X.soundTraks(bad)[0], 0), /raw.*ffmpeg/);
+  const frag = pcmMoov({ ...o, stts: [], stsc: [], stsz: [0, 0], stco: [] });
+  assert.throws(() => X.pcmTrack(frag, X.soundTraks(frag)[0], 3), /一小段/);
 });
