@@ -21,21 +21,36 @@ const SR = 16000,
               one classified sample: s its start, t its middle
    S.blocks and what belongs to them change only in 15-doc. */
 const S = {
-  hoverEdge: -1,
+  /* the open video */
   file: null,
-  src: null,
-  key: '',
+  src: null, // its sound (20-audio)
+  key: '', // name|size: what its show is stored under
   dur: 0,
   shift: 0, // where its sound starts, in seconds (0 for nearly every file)
   fps: 29.97,
   vw: 1920,
   vh: 1080,
-  cur: null,
-  mode: '',
+  env: null, // the waveform: loudness ten times a second, NaN where nothing was read yet
+  envi: null, // what envCheck found out about this computer and the file
+  fragTold: 0, // the user was told that the sound lies in small pieces
+  projFile: null, // name and size of the video a project belongs to, while that is not open
+  projWait: false, // a project waits for its video
+  gt: null, // the correct list the result is scored against
+  /* the analysis on screen; all but the curves and the mode go with forgetAnalysis() */
+  mode: '', // which one: 'yam', 'basic', or 'F:…' for a full one
+  cur: null, // the curves
+  P: null, // the probes, read again from the browser's store when needed (ensureP)
+  FM: null, // a full analysis: what P is made from
+  novScale: 1,
+  frontier: null, // how far a running full analysis has come, in seconds
+  /* the document (15-doc) */
   blocks: [],
   text: { ranges: [], lines: [] },
   base: [], // during an analysis: the blocks from before it, for names and lyrics
   parts: [],
+  pn: {}, // names of the parts
+  partsManual: false, // the user has set the parts
+  fix: null, // edits made while an analysis runs
   /* the selected block and the junction being checked (the cut before a block; -1: none). Kept by id, because an analysis in
      progress, a merge or an undo renumbers the blocks */
   selId: null,
@@ -52,6 +67,7 @@ const S = {
   set edge(i) {
     this.edgeId = (i > 0 && this.blocks[i]?.id) || null;
   },
+  hoverEdge: -1,
   view: { t0: 0, span: 600 },
   undo: [],
   redo: [],

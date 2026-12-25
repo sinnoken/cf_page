@@ -15,7 +15,7 @@ function qwDB() {
     q.onupgradeneeded = () => q.result.createObjectStore('f');
     q.onsuccess = () => res(q.result);
     q.onerror = () => rej(q.error);
-    q.onblocked = () => rej(new Error('資料庫被另一個分頁占用'));
+    q.onblocked = () => rej(new Error('另一個分頁正在用這個工具，請先關掉它再試'));
   }).catch(e => {
     QWDB = null;
     throw e;

@@ -174,7 +174,7 @@ function embBytes(id, local) {
   // hosted copy: big blocks are files next to the page (models/*.bin)
   if (el?.dataset.src)
     return fetch(new URL(el.dataset.src, location.href)).then(r => {
-      if (!r.ok) throw new Error(`無法下載 ${el.dataset.src}（HTTP ${r.status}）`);
+      if (!r.ok) throw new Error(`無法下載 ${el.dataset.src}（HTTP ${r.status}），請確認網路後再試一次`);
       return r.arrayBuffer().then(b => new Uint8Array(b));
     });
   const t = el ? el.textContent.replace(/\s+/g, '') : '';

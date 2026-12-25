@@ -280,7 +280,7 @@ function drawList() {
   const n = songCount(S.blocks),
     t = S.blocks.filter(b => b.type === 'talk').length;
   $('#sum').textContent = S.blocks.length
-    ? `${S.busy ? '（分析中）' : ''}${n} 首歌　${t} 段講話　分成 ${ps.length + 1} 段　全長 ${fmt(S.dur)}`
+    ? `${S.busy ? '（分析中）' : ''}${n} 首歌　${t} 段講話　${ps.length + 1} 個分段　全長 ${fmt(S.dur)}`
     : '';
   const sel = $('#rows tr.sel');
   if (sel && at !== shownSel) showRow(sel);
@@ -387,12 +387,12 @@ function drawSel() {
     i = S.sel,
     b = S.blocks[i];
   if (!b) {
-    el.innerHTML = '<p class="mute" style="margin:0">點選段落以編輯。</p>';
+    el.innerHTML = '<p class="mute" style="margin:0">在時間軸或清單點一個段落，就能改類型、加分段點、轉錄或辨識歌詞。</p>';
     return;
   }
   const cut = S.parts.some(t => Math.abs(t - b.s) < 1),
     song = b.type === 'song';
-  el.innerHTML = `<div class="row"><h3 style="margin:0 8px 0 0">${esc(labelOf(i))}</h3><span class="row" role="group" aria-label="類型">${Object.entries(
+  el.innerHTML = `<div class="row"><h2 style="margin:0 8px 0 0">${esc(labelOf(i))}</h2><span class="row" role="group" aria-label="類型">${Object.entries(
     TYPES
   )
     .map(
@@ -402,7 +402,7 @@ function drawSel() {
     .join('')}</span></div>
   <div class="row" style="margin-top:6px"><span class="sm">${fmtP(b.s)}–${fmtP(b.e)}（${fmt(b.e - b.s)}）</span>
   ${song && i > 0 && S.blocks[i - 1].type === 'song' ? `<p class="note">和上一首直接相接（中間沒有講話或觀眾聲），接點信心 ${Math.round(b.conf * 100)}%。</p>` : ''}
-<button class="ghost" data-a="cut"${i ? '' : ' disabled'}>${cut ? '移除這裡的分段點' : '從這裡開始新的一段'} <kbd>B</kbd></button></div>
+<button class="ghost" data-a="cut"${i ? '' : ' disabled'}>${cut ? '移除這裡的分段點' : '在這裡加分段點'} <kbd>B</kbd></button></div>
   ${textSection(i)}`;
 }
 function setType(i, ty) {
@@ -462,7 +462,7 @@ $('#slApply').onclick = () => {
   toast('已套用歌名');
 };
 $('#slSplit').onclick = () => {
-  if (S.busy) return toast('分析完成後才能依歌曲數重切');
+  if (S.busy) return toast('分析完成後才能重新切歌');
   const L = $('#slText')
     .value.split('\n')
     .map(s => s.trim())

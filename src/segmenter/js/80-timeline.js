@@ -4,14 +4,20 @@ const cv = $('#tl'),
 let W = 0,
   H = 0,
   dpr = 1;
-new ResizeObserver(() => {
-  dpr = devicePixelRatio || 1;
+function fit() {
+  if (!fig.clientWidth) return; // not on screen: times are worked out from the width
+  dpr = window.devicePixelRatio || 1;
   W = fig.clientWidth;
   H = fig.clientHeight;
   cv.width = Math.round(W * dpr);
   cv.height = Math.round(H * dpr);
   draw();
-}).observe(fig);
+}
+new ResizeObserver(fit).observe(fig);
+// moved to a screen of another density: sharp again, though the size stays the same
+(function watch() {
+  matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`).addEventListener('change', () => (fit(), watch()), { once: true });
+})();
 const LY = { ov: [2, 18], ru: [30, 20], bl: [52, 64], cu: [120, 48] };
 const tx = t => ((t - S.view.t0) / S.view.span) * W,
   tAt = x => S.view.t0 + (x / W) * S.view.span;

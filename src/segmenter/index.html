@@ -17,55 +17,59 @@
   </div>
 </header>
 
-<section id="empty" class="band">
+<main id="empty" class="band">
   <div class="empty">
     <div class="drop" id="drop">
       <h1>把演出錄影拖進來</h1>
       <p>自動找出歌曲、講話和觀眾聲，排出 20～30 分鐘的分段點，再匯出 YouTube 章節或剪輯軟體的標記。影片只在你的電腦上處理，不會上傳。</p>
       <div class="strip" aria-hidden="true"><i style="flex:9;background:var(--song)"></i><i style="flex:1;background:var(--crowd)"></i><i style="flex:8;background:var(--song2)"></i><i style="flex:3;background:var(--talk)"></i><i style="flex:10;background:var(--song)"></i><i style="flex:1;background:var(--crowd)"></i><i style="flex:7;background:var(--song2)"></i></div>
-      <p class="mute sm">MP4／MOV／M4A 不限大小；其他格式限 1.5 GB 以內。需要較新的 Chrome、Edge 或 Firefox。</p>
+      <p class="mute sm">MP4／MOV／M4A 不限大小；其他格式限 1.5 GB 以內。建議用 Chrome 或 Edge；Firefox 和 Safari 要用最新版。</p>
     </div>
   </div>
-</section>
+</main>
 
 <main id="work" class="band" hidden><h1 class="vh">編輯</h1>
  <div class="work">
-  <div class="card prog" id="prog" hidden><b id="progTxt">準備中…</b><div class="bar" id="progBarW"><i id="progBar"></i></div><div class="steps" id="steps" hidden><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i></div><button class="ghost" id="bCancel">取消</button></div>
+  <div class="card prog" id="prog" hidden><b id="progTxt">準備中…</b><div class="bar" id="progBarW" role="progressbar" aria-labelledby="progTxt" aria-valuemin="0" aria-valuemax="100"><i id="progBar"></i></div><div class="steps" id="steps" aria-hidden="true" hidden><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i></div><button class="ghost" id="bCancel">取消</button></div>
   <div class="card resume" id="resume" hidden><span id="resumeTxt"></span><button id="bResume">載入上次結果</button><button class="ghost" id="bFresh">重新分析</button></div>
   <div class="card tlc">
     <div class="tlbar">
             <div class="row"><span id="viewLbl" class="mute sm"></span>
         <button class="ghost" id="zIn" aria-label="放大">＋</button><button class="ghost" id="zOut" aria-label="縮小">－</button><button class="ghost" id="zAll">全部</button>
-        <select id="follow" hidden><option value="center">固定在中央</option><option value="page">超出畫面才翻頁</option><option value="off">不跟隨</option></select><span class="cleg" title="時間軸下方曲線：灰色區＝音量，三條線＝模型分數（0～1）"><span><i class="vol"></i>音量</span><span><svg width="22" height="8" aria-hidden="true"><line x1="1" y1="4" x2="21" y2="4" stroke="currentColor" stroke-width="1.6" stroke-dasharray=""/></svg>音樂</span><span><svg width="22" height="8" aria-hidden="true"><line x1="1" y1="4" x2="21" y2="4" stroke="currentColor" stroke-width="1.6" stroke-dasharray="6 3"/></svg>講話</span><span><svg width="22" height="8" aria-hidden="true"><line x1="1" y1="4" x2="21" y2="4" stroke="currentColor" stroke-width="1.6" stroke-dasharray="1.5 3"/></svg>觀眾</span></span><details class="help"><summary title="操作說明" aria-label="操作說明">?</summary><p class="note">顏色：歌曲依所屬分段上色、同段深淺交替；深灰講話、淺灰觀眾、最淺安靜；▲＝不確定的換歌點。逐一檢查：按 <kbd>Enter</kbd> 從第一個未確認的接點開始，每到一個接點會自動從前 3 秒試聽。<kbd>Enter</kbd> 確認並到下一個、<kbd>↑</kbd><kbd>↓</kbd> 上／下一個接點、<kbd>Q</kbd> 前合併（這段併進前一段）、<kbd>E</kbd> 後合併（下一段併進這段）、<kbd>S</kbd> 在播放位置切開（漏切時用）、<kbd>←</kbd><kbd>→</kbd> 移動接點 0.5 秒（<kbd>Shift</kbd> 2 秒、<kbd>Alt</kbd> 0.1 秒）、<kbd>I</kbd> 接點設為播放位置、<kbd>P</kbd> 再聽一次、<kbd>N</kbd> 下一個不確定、<kbd>Ctrl</kbd>+<kbd>Z</kbd> 復原、<kbd>Esc</kbd> 結束。已確認的接點在時間軸上有 ✓。點色塊會選取那一段並把播放頭移到點的位置（按住 <kbd>Alt</kbd> 只選取）；拖曳接點把手可直接調整。</p><p class="note">類型：<kbd>1</kbd> 歌曲 <kbd>2</kbd> 講話 <kbd>3</kbd> 觀眾 <kbd>4</kbd> 安靜　<kbd>B</kbd> 在選取段落開頭新增／移除分段點　<kbd>F</kbd> 切換播放線跟隨　<kbd>Space</kbd> 播放／暫停</p></details><button class="ghost" id="followBtn" title="播放線的跟隨方式（F 切換）"></button></div>
+        <select id="follow" hidden><option value="center">固定在中央</option><option value="page">超出畫面才翻頁</option><option value="off">不跟隨</option></select><span class="cleg" title="時間軸下方曲線：灰色區＝音量，三條線＝模型分數（0～1）"><span><i class="vol"></i>音量</span><span><svg width="22" height="8" aria-hidden="true"><line x1="1" y1="4" x2="21" y2="4" stroke="currentColor" stroke-width="1.6" stroke-dasharray=""/></svg>音樂</span><span><svg width="22" height="8" aria-hidden="true"><line x1="1" y1="4" x2="21" y2="4" stroke="currentColor" stroke-width="1.6" stroke-dasharray="6 3"/></svg>講話</span><span><svg width="22" height="8" aria-hidden="true"><line x1="1" y1="4" x2="21" y2="4" stroke="currentColor" stroke-width="1.6" stroke-dasharray="1.5 3"/></svg>觀眾</span></span><details class="help"><summary title="操作說明" aria-label="操作說明">?</summary><div class="note">
+          <p>歌曲照分段上色，同一段裡深淺交替；講話深灰、觀眾淺灰、安靜最淺。▲ 是不確定的換歌點，✓ 是確認過的接點。</p>
+          <p>按 <kbd>Enter</kbd> 開始逐一檢查接點，每到一個會從前 3 秒開始播放。</p>
+          <dl class="keys"><dt><kbd>Enter</kbd></dt><dd>確認，到下一個接點</dd><dt><kbd>↑</kbd><kbd>↓</kbd></dt><dd>上／下一個接點</dd><dt><kbd>P</kbd></dt><dd>再聽一次</dd><dt><kbd>N</kbd></dt><dd>下一個不確定的換歌點</dd><dt><kbd>←</kbd><kbd>→</kbd></dt><dd>接點移 0.5 秒（<kbd>Shift</kbd> 2 秒、<kbd>Alt</kbd> 0.1 秒）</dd><dt><kbd>I</kbd></dt><dd>接點設在播放位置</dd><dt><kbd>Q</kbd></dt><dd>前合併：這段併進前一段</dd><dt><kbd>E</kbd></dt><dd>後合併：下一段併進這段</dd><dt><kbd>S</kbd></dt><dd>在播放位置切開</dd><dt><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd></dt><dd>改成歌曲、講話、觀眾、安靜</dd><dt><kbd>B</kbd></dt><dd>加上或移除分段點</dd><dt><kbd>[</kbd><kbd>]</kbd></dt><dd>上／下一個段落</dd><dt><kbd>O</kbd></dt><dd>段落結尾設在播放位置</dd><dt><kbd>Space</kbd></dt><dd>播放／暫停</dd><dt><kbd>F</kbd></dt><dd>切換播放線跟隨</dd><dt><kbd>Ctrl</kbd>+<kbd>Z</kbd></dt><dd>復原（再加 <kbd>Shift</kbd> 重做）</dd><dt><kbd>Esc</kbd></dt><dd>結束檢查</dd></dl>
+          <p>點色塊會選取那一段並跳到點的位置（按住 <kbd>Alt</kbd> 只選取）；拖曳接點的把手可以直接移動。</p></div></details><button class="ghost" id="followBtn" title="播放線的跟隨方式（F 切換）"></button></div>
     </div>
-    <div class="fig" id="tlFig"><canvas id="tl"></canvas></div>
+    <div class="fig" id="tlFig"><canvas id="tl" role="img" aria-label="時間軸，段落和「段落」清單相同"></canvas></div>
     <div class="ebar" id="edgeBar" hidden></div>
   </div>
   <div class="grid">
     <div class="left">
       <video id="vid" controls playsinline preload="metadata" aria-label="影片"></video>
-      <div class="card" id="sel"><p class="mute">在時間軸或清單點一個段落：改類型、新增分段點、轉錄 MC 或辨識歌詞。</p></div>
+      <div class="card" id="sel"></div>
     </div>
     <div class="card">
-      <nav class="tabs" role="tablist">
-        <button role="tab" data-tab="list" aria-controls="tp-list" aria-selected="true">段落</button>
-        <button role="tab" data-tab="setlist" aria-controls="tp-setlist" aria-selected="false">歌單</button>
-        <button role="tab" data-tab="exp" aria-controls="tp-exp" aria-selected="false">匯出</button>
+      <nav class="tabs" role="tablist" aria-label="段落、歌單、匯出">
+        <button role="tab" id="tab-list" data-tab="list" aria-controls="tp-list" aria-selected="true">段落</button>
+        <button role="tab" id="tab-setlist" data-tab="setlist" aria-controls="tp-setlist" aria-selected="false">歌單</button>
+        <button role="tab" id="tab-exp" data-tab="exp" aria-controls="tp-exp" aria-selected="false">匯出</button>
       </nav>
-      <div data-pane="list" id="tp-list" role="tabpanel"><div class="row" style="margin-bottom:8px"><span id="sum" class="mute sm"></span></div><div class="list"><table><thead><tr><th>段落</th><th>名稱</th><th class="n">開始</th><th class="n">長度</th></tr></thead><tbody id="rows"></tbody></table></div></div>
-      <div data-pane="setlist" id="tp-setlist" role="tabpanel" hidden>
+      <div data-pane="list" id="tp-list" role="tabpanel" aria-labelledby="tab-list"><div class="row" style="margin-bottom:8px"><span id="sum" class="mute sm"></span></div><div class="list"><table><thead><tr><th>段落</th><th>名稱</th><th class="n">開始</th><th class="n">長度</th></tr></thead><tbody id="rows"></tbody></table></div></div>
+      <div data-pane="setlist" id="tp-setlist" role="tabpanel" aria-labelledby="tab-setlist" hidden>
         <p class="note" style="margin:0 0 8px">一行一首，依演出順序貼上（可從 setlist.fm 等網站複製）。</p>
-        <textarea id="slText" placeholder="第一首歌名&#10;第二首歌名&#10;…"></textarea>
+        <textarea id="slText" aria-label="歌單" placeholder="第一首歌名&#10;第二首歌名&#10;…"></textarea>
         <div class="row" style="margin-top:8px"><button id="slApply">依序套用到歌曲</button><button class="ghost" id="slSplit">用這個歌曲數重新切歌</button></div>
         <p class="note" id="slInfo"></p>
       </div>
-      <div data-pane="exp" id="tp-exp" role="tabpanel" hidden>
-        <section class="mcbox" aria-labelledby="mcH"><h4 id="mcH">MC 文字</h4><p class="sm" id="mcInfo"></p>
+      <div data-pane="exp" id="tp-exp" role="tabpanel" aria-labelledby="tab-exp" hidden>
+        <section class="mcbox" aria-labelledby="mcH"><h2 id="mcH">MC 文字</h2><p class="sm" id="mcInfo"></p>
           <div class="row"><button id="mcGo">轉錄全部</button><button class="ghost" id="mcCancel" hidden>取消</button><label class="sm">語言 <select id="mcLang"><option value="auto">自動偵測</option><option value="zh">中文（轉台灣繁體）</option><option value="ja">日文</option><option value="en">英文</option><option value="ko">韓文</option><option value="yue">粵語（轉香港繁體）</option></select></label><span class="sm mute" id="mcRun"></span></div>
           <p class="note">用 Qwen3-ASR-0.6B 在你的 GPU 上轉錄判成講話的段落，第一次使用要載入模型（約 0.9 GB）。轉錄時可以照常檢查接點。</p></section>
         <div class="row"><label class="sm">範圍 <select id="xScope"></select></label><label class="sm">格式 <select id="xFmt"><option value="yt">YouTube 章節</option><option value="edl">EDL（DaVinci Resolve 標記）</option><option value="fcp">FCPXML（Final Cut Pro，實驗性）</option><option value="rsv">Resolve 標記（貼到腳本）</option><option value="csv">CSV 表格</option><option value="txt">MC 逐字稿（TXT）</option><option value="srt">MC 字幕（SRT）</option><option value="vtt">MC 字幕（WebVTT）</option><option value="seg">分段標示（SRT，剪輯用）</option><option value="json">專案檔（JSON）</option></select></label></div>
         <div class="row sm" style="margin:8px 0"><label class="xtk"><input type="checkbox" id="xTalk" checked>列出講話</label><label class="xsn" hidden><input type="checkbox" id="xSound">標出歌曲和掌聲</label><label class="xtc">影格率 <select id="xFps"><option>23.976</option><option>24</option><option>25</option><option>29.97</option><option>30</option><option>50</option><option>59.94</option><option>60</option></select></label><label class="xtc"><input type="checkbox" id="xDf">Drop-frame</label><label class="xtc"><input type="checkbox" id="x1h" checked>時間碼從 01:00:00:00 起</label></div>
-        <textarea id="xOut" readonly spellcheck="false"></textarea>
+        <textarea id="xOut" aria-label="匯出內容" readonly spellcheck="false"></textarea>
         <div class="row" style="margin-top:8px"><button id="xCopy">複製</button><button class="ghost" id="xDl">下載檔案</button><span id="xWarn" class="warn sm"></span></div>
         <p class="note" id="xNote"></p>
       </div>
@@ -74,23 +78,23 @@
  </div>
 </main>
 <dialog id="asrDlg" aria-labelledby="asrH">
-  <h3 id="asrH">轉錄需要先載入模型</h3>
+  <h2 id="asrH">轉錄需要先載入模型</h2>
   <p>MC 和歌詞都用同一個模型 Qwen3-ASR-0.6B（Apache-2.0）。只需要載入一次，之後離線也能用。</p>
   <ul class="asrinfo"><li id="asrGpu">檢查 GPU 中…</li><li>大小：約 0.88 GB，存在這個瀏覽器的本機空間</li><li id="asrSpace"></li></ul>
   <div class="asrbtn">
     <button id="asrDl">從 Hugging Face 下載<small>需要連線一次，約 0.88 GB</small></button>
-    <label class="btn ghost" id="asrDir">從資料夾載入<small>已經有模型檔，或連不上 Hugging Face 時。全程不聯網</small><input type="file" id="asrDirIn" class="vh" webkitdirectory multiple></label>
+    <label class="btn ghost" id="asrDir">從資料夾載入<small>已經有模型檔，或連不上 Hugging Face 時。全程不用連線</small><input type="file" id="asrDirIn" class="vh" webkitdirectory multiple></label>
     <label class="btn ghost" id="asrFiles">直接選模型檔<small>資料夾讀取失敗時，選那 8 個檔案（可多選）</small><input type="file" id="asrFilesIn" class="vh" multiple></label>
   </div>
   <div id="asrProg" hidden><div class="row sm"><span id="asrProgT"></span></div><div class="bar"><i id="asrBar"></i></div></div>
   <p class="warn sm" id="asrErr"></p>
-  <p class="note">資料夾要有這 8 個檔案：encoder.fp16.onnx、decoder_init.q4f16.onnx、decoder_step.q4f16.onnx、decoder_weights.q4f16.data、embed_tokens.int8.bin、embed_scales.f32.bin、vocab.json、prompt_config.json。可以用隨附的下載腳本取得，或直接選離線轉錄器的 model\webgpu 資料夾。瀏覽器清理空間時可能刪掉模型，到時再載入一次即可。</p>
+  <p class="note">資料夾要有這 8 個檔案：encoder.fp16.onnx、decoder_init.q4f16.onnx、decoder_step.q4f16.onnx、decoder_weights.q4f16.data、embed_tokens.int8.bin、embed_scales.f32.bin、vocab.json、prompt_config.json。可以到 <a href="https://huggingface.co/jiangzhuo9357/Qwen3-ASR-0.6B-ONNX/tree/4a01b95fafe2c9e3af77e33c18bbb7de349c62f6" target="_blank" rel="noopener">Hugging Face 的檔案頁</a>逐一下載，或直接選離線轉錄器的 model\webgpu 資料夾。瀏覽器清理空間時可能刪掉模型，到時再載入一次即可。</p>
   <div class="row"><span class="sp"></span><button class="ghost" id="asrClose">關閉</button></div>
 </dialog>
 <div id="console" class="float" hidden role="dialog" aria-label="控制台">
-  <div class="fhead"><nav class="ctabs" role="tablist"><button role="tab" data-ctab="cfg" aria-controls="cfgTab" aria-selected="true">設定</button><button role="tab" data-ctab="tune" aria-controls="cp-tune" aria-selected="false">正解</button><button role="tab" data-ctab="perf" aria-controls="cp-perf" aria-selected="false">效能</button></nav><span class="sp"></span><button class="ghost icon" id="conClose" title="關閉（Esc）" aria-label="關閉控制台">×</button></div>
+  <div class="fhead"><nav class="ctabs" role="tablist" aria-label="設定、正解、效能"><button role="tab" id="ctab-cfg" data-ctab="cfg" aria-controls="cfgTab" aria-selected="true">設定</button><button role="tab" id="ctab-tune" data-ctab="tune" aria-controls="cp-tune" aria-selected="false">正解</button><button role="tab" id="ctab-perf" data-ctab="perf" aria-controls="cp-perf" aria-selected="false">效能</button></nav><span class="sp"></span><button class="ghost icon" id="conClose" title="關閉（Esc）" aria-label="關閉控制台">×</button></div>
   <div class="fbody">
-      <div data-cpane="cfg" id="cfgTab" role="tabpanel"><form id="cfg" class="form" onsubmit="return false">
+      <div data-cpane="cfg" id="cfgTab" role="tabpanel" aria-labelledby="ctab-cfg"><form id="cfg" class="form" onsubmit="return false">
         <div class="two">
           <label class="f"><span>分析方式</span><select id="cMode"><option value="quick" selected>快速（抽樣）</option><option value="full">完整（讀完整個檔，較準）</option></select></label>
           <label class="f"><span>運算</span><select id="cDev"><option value="webgpu" selected>GPU</option><option value="wasm">CPU（較慢）</option></select></label>
@@ -119,18 +123,18 @@
         <p class="note">預設用 GPU；電腦不支援時會自動改用 CPU（慢很多）。這些設定和分析結果都會記在這台電腦的瀏覽器，下次開同一支影片可以直接載入。</p>
         <details class="note"><summary>第三方授權</summary><pre style="white-space:pre-wrap;font-size:12px;max-height:50vh;overflow:auto">@@text:LICENSES.txt@@</pre></details>
       </form></div>
-      <div data-cpane="tune" id="cp-tune" role="tabpanel" hidden>
+      <div data-cpane="tune" id="cp-tune" role="tabpanel" aria-labelledby="ctab-tune" hidden>
         <p class="note" id="tuP" style="margin:0 0 10px"></p>
 
         <b>正解</b>
-        <textarea id="gtText" placeholder="一行一個段落的開始時間和類型，例如：&#10;0:00 歌&#10;4:00 觀眾&#10;4:08 歌&#10;8:38 歌（直接接歌就連寫兩行「歌」）&#10;12:48 講話&#10;也可以貼上本工具匯出的 CSV。" style="min-height:120px;margin-top:6px"></textarea>
+        <textarea id="gtText" aria-label="正解" placeholder="一行一個段落的開始時間和類型，例如：&#10;0:00 歌&#10;4:00 觀眾&#10;4:08 歌&#10;8:38 歌（直接接歌就連寫兩行「歌」）&#10;12:48 講話&#10;也可以貼上本工具匯出的 CSV。" style="min-height:120px;margin-top:6px"></textarea>
         <div class="row" style="margin:8px 0"><button class="ghost" id="gtFromBlocks">用目前段落當正解</button><button id="gtScore">評分</button></div>
         <div id="scoreOut"></div>
         <div class="row" style="margin:14px 0 8px"><b>自動調參</b><span class="sp" style="flex:1"></span><button id="tuAuto">用這份正解找最佳參數</button></div>
         <div id="tuOut"></div>
         <p class="note">找到的參數會顯示在「設定 › 判斷參數」。只對這一場有效，最好用 2～3 場不同演出的正解確認。</p>
       </div>
-      <div data-cpane="perf" id="cp-perf" role="tabpanel" hidden>
+      <div data-cpane="perf" id="cp-perf" role="tabpanel" aria-labelledby="ctab-perf" hidden>
         <p class="note" style="margin:0 0 8px">每次分析的速度、GPU／CPU 與錯誤。按「複製報告」貼給 Claude；不含影片內容。</p>
         <div id="perfSum"></div>
         <div class="row" style="margin:8px 0"><button id="perfCopy">複製報告</button><button class="ghost" id="perfDl">下載報告</button><button class="ghost" id="perfClr">清除紀錄</button></div>

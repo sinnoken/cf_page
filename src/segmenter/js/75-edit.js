@@ -58,7 +58,8 @@ function select(i, go) {
     const b = S.blocks[i];
     if (go) seek(b.s);
     const v = S.view;
-    if ((!centered() && b.s < v.t0) || b.e > v.t0 + v.span) {
+    // with the play line fixed in the centre the view follows the play head instead
+    if (!centered() && (b.s < v.t0 || b.e > v.t0 + v.span)) {
       if (b.e - b.s < v.span) v.t0 = clamp(b.s - v.span * 0.1, 0, Math.max(0, S.dur - v.span));
       else v.t0 = clamp(b.s, 0, Math.max(0, S.dur - v.span));
     }

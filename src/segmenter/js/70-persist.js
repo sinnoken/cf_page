@@ -114,7 +114,7 @@ function applyProject(p) {
   setFps(S.fps);
   S.mode = p.mode || '';
   docLoad(p);
-  S.P = S.FM = null; // of the show before; ensureP finds this one's
+  forgetAnalysis(); // ensureP finds this one's
   S.projFile = null;
   if (p.cur) {
     const c = { n: p.cur.n, db: Float32Array.from(p.cur.db) };
@@ -126,7 +126,6 @@ function applyProject(p) {
     for (const f of QF) if (p.cur[f]) c[f] = Float32Array.from(p.cur[f], v => v / 100);
     S.cur = c;
   } else S.cur = null;
-  S.frontier = null;
   showMode();
   if (!S.view.span || S.view.t0 + S.view.span > S.dur + 1) S.view = { t0: 0, span: Math.min(S.dur, 900) };
 }

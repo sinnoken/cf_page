@@ -117,7 +117,7 @@ function textSection(i) {
   const b = S.blocks[i];
   if (b.type === 'song') {
     const has = b.lyric && !/^（/.test(b.lyric);
-    return `<section class="txt" aria-label="文字"><div class="row"><h4>文字</h4><span class="chip">歌詞片段</span></div>
+    return `<section class="txt" aria-label="文字"><div class="row"><h3>文字</h3><span class="chip">歌詞片段</span></div>
   <div class="row"><button data-a="lyr">辨識中段 30 秒</button><button class="ghost" data-a="lyrHere">從播放位置起 30 秒</button><button class="ghost" data-a="lyrAll">整首</button></div>
   <div id="lyrOut" class="out"${b.lyric ? '' : ' hidden'}>${esc(b.lyric || '')}</div>
   ${has ? `<div class="row"><a class="btn ghost" target="_blank" rel="noopener" href="https://www.google.com/search?q=${encodeURIComponent(b.lyric.replace(/\s+/g, ' ').slice(0, 38) + ' 歌詞')}">用這段歌詞搜尋歌名</a></div>` : ''}
@@ -140,12 +140,12 @@ function textSection(i) {
         : `<button${st === 'none' ? '' : ' class="ghost"'} data-a="txThis">${st === 'none' ? '轉錄這段' : '重新轉錄'}</button>${L.length ? '<button class="ghost" data-a="txCopy">複製全文</button>' : ''}`;
   selLines = L;
   selDoc = S.docNo;
-  return `<section class="txt" aria-label="文字"><div class="row"><h4>文字</h4>${chip}<span class="sp"></span>${btn}</div>
+  return `<section class="txt" aria-label="文字"><div class="row"><h3>文字</h3>${chip}<span class="sp"></span>${btn}</div>
   ${
     L.length
       ? `<ol class="lines">${L.map(
           (l, k) =>
-            `<li data-k="${k}"><button class="lt" data-a="txSeek" data-t="${l.s}" aria-label="跳到 ${fmt(l.s)}">${fmt(l.s)}</button>${l.flag ? '<span class="unc" title="可能漏字或重複"><i>▲</i></span>' : '<span class="fl"></span>'}<span class="lx" contenteditable="plaintext-only" spellcheck="false">${esc(l.t)}</span></li>`
+            `<li data-k="${k}"><button class="lt" data-a="txSeek" data-t="${l.s}" aria-label="跳到 ${fmt(l.s)}">${fmt(l.s)}</button>${l.flag ? '<span class="unc" title="可能漏字或重複"><i>▲</i></span>' : '<span class="fl"></span>'}<span class="lx" role="textbox" aria-label="${fmt(l.s)} 的句子" contenteditable="plaintext-only" spellcheck="false">${esc(l.t)}</span></li>`
         ).join('')}</ol><p class="note">點時間跳到那一句；點文字可直接修改，改過的句子會保留。▲ 可能漏字或重複。</p>`
       : st === 'none'
         ? `<p class="note">只轉錄這一段（${fmt(b.e - b.s)}）。全部 MC 一次轉錄：「匯出」分頁。</p>`

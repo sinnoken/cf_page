@@ -44,6 +44,14 @@ test('the panels handle exactly the buttons they draw (no branch for a button th
   assert.deepEqual(ids.filter(id => !html.includes(`id="${id}"`) && !src.includes(`id="${id}"`)), []);
 });
 
+test('every field of S is declared in 00-head', () => {
+  const has = Object.keys(app(['S']).S),
+    // S is also a local name for something else in two functions of these files
+    other = { '49-qwen': ['byteLength', 'length', 'set', 'subarray'], '53-subs': ['length', 'push'] };
+  const lost = order.flatMap(f => [...new Set([...code[f].matchAll(/(?<![.\w])S\.(\w+)/g)].map(m => m[1]))].filter(k => !has.includes(k) && !(other[f] || []).includes(k)).map(k => `${f}: S.${k}`));
+  assert.deepEqual(lost, []);
+});
+
 // the code with the text of strings, templates, regular expressions and comments blanked; ${…} parts stay. quoted: gets the '…' and "…" strings
 function bare(c, quoted = []) {
   let o = '', i = 0;

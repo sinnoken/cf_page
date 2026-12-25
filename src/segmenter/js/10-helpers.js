@@ -40,7 +40,10 @@ function toast(m, long, act) {
   }
   el.classList.add('on');
   clearTimeout(toastT);
-  toastT = setTimeout(() => el.classList.remove('on', 'act'), act ? 6000 : long ? 7000 : 3200);
+  toastT = setTimeout(() => {
+    el.classList.remove('on', 'act');
+    toastT = setTimeout(() => (el.innerHTML = ''), 400); // once it has faded: its button must not stay behind
+  }, act ? 6000 : long ? 7000 : 3200);
 }
 /* the core layers report through UI: the web app shows progress, steps and notices as its progress bar and toasts;
    a native shell can print them instead */
@@ -82,6 +85,7 @@ function pct(a, q) {
 function setProg(f, txt) {
   $('#prog').hidden = false;
   $('#progBar').style.width = (clamp(f) * 100).toFixed(1) + '%';
+  $('#progBarW').setAttribute('aria-valuenow', Math.round(clamp(f) * 100));
   if (txt) $('#progTxt').textContent = txt;
 }
 function hideProg() {

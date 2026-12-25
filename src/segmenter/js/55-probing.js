@@ -97,6 +97,8 @@ const cacheFits = (c, src) =>
   Math.abs(c.dur - src.dur) < 1 &&
   Math.abs((c.shift || 0) - (src.shift || 0)) < 0.02 &&
   (!src.outSr || src.outSr === src.sr || c.outSr === src.outSr);
+// the analysis of the show before; the curves and the mode are set by whoever shows the next one
+const forgetAnalysis = () => Object.assign(S, { P: null, FM: null, novScale: 1, frontier: null });
 async function ensureP() {
   if (S.P) return S.P;
   if (!S.key || !S.mode) return null;

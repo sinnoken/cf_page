@@ -154,8 +154,8 @@ function startBlank(R) {
   R.io0 = S.src.st ? { ...S.src.st } : null;
   R.key = S.key + '|' + R.mode;
   R.prev = { mode: S.mode, cur: S.cur };
-  S.novScale = 1;
-  S.cur = S.P = S.FM = S.frontier = null;
+  forgetAnalysis();
+  S.cur = null;
   S.mode = R.mode;
   R.before = docBegin();
   R.begun = true;

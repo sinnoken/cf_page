@@ -62,7 +62,7 @@ async function fetchModel(url, label, sha) {
       }
     } catch (_) {}
   const res = await fetch(url);
-  if (!res.ok) throw new Error('模型下載失敗（HTTP ' + res.status + '）');
+  if (!res.ok) throw new Error('模型下載失敗（HTTP ' + res.status + '），請確認網路後再試一次');
   const total = +res.headers.get('content-length') || 0,
     rd = res.body.getReader(),
     parts = [];

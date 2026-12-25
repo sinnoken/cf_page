@@ -166,9 +166,8 @@ function showFile(f, src, envi) {
   }
   docReset({ names: true });
   SAVED.lost = false; // another show
+  forgetAnalysis();
   S.cur = null;
-  S.P = null;
-  S.FM = null;
   S.mode = '';
   showMode();
   renderAll();
@@ -290,8 +289,34 @@ function conSave() {
     localStorage.setItem('seg:con', JSON.stringify({ x: r.left, y: r.top, w: r.width, h: r.height }));
   } catch (_) {}
 }
+/* a row of tabs: only the chosen one is a stop for the Tab key, the arrows go to the others */
+function markTab(on) {
+  for (const t of on.parentElement.children) {
+    t.setAttribute('aria-selected', t === on);
+    t.tabIndex = t === on ? 0 : -1;
+  }
+}
+$$('[role=tablist]').forEach(list => {
+  markTab(list.querySelector('[aria-selected=true]'));
+  list.addEventListener('keydown', e => {
+    const T = [...list.children],
+      i = T.indexOf(e.target),
+      n = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: T.length - 1 }[e.key];
+    if (i < 0 || n == null) return;
+    e.preventDefault();
+    const t = T[(n + T.length) % T.length];
+    t.focus();
+    t.click();
+  });
+});
+$('details.help').addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || !e.currentTarget.open) return;
+  e.stopPropagation(); // not the page's Esc
+  e.currentTarget.open = false;
+  e.currentTarget.querySelector('summary').focus();
+});
 function conTab(k) {
-  $$('#console .ctabs button').forEach(x => x.setAttribute('aria-selected', x.dataset.ctab === k));
+  markTab($(`#console .ctabs [data-ctab=${k}]`));
   $$('[data-cpane]').forEach(p => (p.hidden = p.dataset.cpane !== k));
   $$('.acts .icon').forEach(x => x.setAttribute('aria-pressed', !CON.hidden && x.dataset.con === k));
   if (k === 'tune') {
@@ -375,7 +400,7 @@ CON.addEventListener('keydown', e => {
 $$('.tabs button').forEach(
   b =>
     (b.onclick = () => {
-      $$('.tabs button').forEach(x => x.setAttribute('aria-selected', x === b));
+      markTab(b);
       $$('[data-pane]').forEach(p => (p.hidden = p.dataset.pane !== b.dataset.tab));
       renderExp();
     })
@@ -387,9 +412,9 @@ $('#bCancel').onclick = () => {
   else cancelText();
 };
 $('#bReseg').onclick = () => {
-  if (S.busy) return toast('分析完成後才能重切');
+  if (S.busy) return toast('分析完成後才能重算');
   if (!S.cur) return toast('需要先分析過影片');
-  resegment('已用新設定重新切歌，對得上的歌名已保留');
+  resegment('已用新設定重算，對得上的歌名已保留');
 };
 $('#bParts').onclick = () => {
   if (!S.blocks.length) return;
@@ -426,72 +451,65 @@ document.addEventListener('click', e => {
 function composing(e) {
   return e.isComposing || e.keyCode === 229;
 }
-const HELD_OK = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', '[', ']'];
-document.addEventListener('keydown', e => {
-  if (composing(e) || e.target.isContentEditable || e.target.closest('input,textarea,select,dialog,#console')) return;
-  const k = e.key;
-  if (
-    e.target.closest('button,summary,a,[role=tab],video') &&
-    [' ', 'Enter', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(k)
-  )
-    return;
-  if (!keysOn && k.length === 1 && /[a-z0-9\[\]]/i.test(k) && !e.ctrlKey && !e.metaKey) return;
-  if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === 'z') {
-    e.preventDefault();
-    e.shiftKey ? redo() : undo();
-    return;
-  }
-  if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === 'y') {
-    e.preventDefault();
-    redo();
-    return;
-  }
-  if (e.ctrlKey || e.metaKey) return; // the browser's own (Ctrl+S, Ctrl+F…)
-  if (!S.blocks.length) return;
-  // a key that is held down repeats about 30 times a second: moving and stepping may, what merges, cuts, retypes or confirms may not
-  if (e.repeat && !HELD_OK.includes(k)) {
-    if (k === ' ') e.preventDefault(); // or the page scrolls
-    return;
-  }
-  if (k === ' ') {
-    e.preventDefault();
-    vid.paused ? vid.play().catch(() => {}) : vid.pause();
-  } else if ((k === 'ArrowLeft' || k === 'ArrowRight') && S.edge > 0 && S.edge < S.blocks.length) {
-    e.preventDefault();
-    nudgeEdge(S.edge, (k === 'ArrowLeft' ? -1 : 1) * (e.altKey ? 0.1 : e.shiftKey ? 2 : 0.5));
-  } else if (k === 'ArrowLeft' || k === 'ArrowRight') {
-    e.preventDefault();
-    seek(vid.currentTime + (k === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 30 : 5));
-  } else if (k === 'Escape') {
+/* the keys, by what they are called without Shift. Most act on the junction being checked, else on the selected block */
+const atKey = () => (S.edge > 0 ? S.edge : S.sel),
+  keyType = n => atKey() >= 0 && setType(atKey(), Object.keys(TYPES)[n - 1]),
+  keyArrow = (dir, e) =>
+    S.edge > 0
+      ? nudgeEdge(S.edge, dir * (e.altKey ? 0.1 : e.shiftKey ? 2 : 0.5))
+      : seek(vid.currentTime + dir * (e.shiftKey ? 30 : 5)),
+  keyStep = dir => {
+    S.edge = -1;
+    select(clamp(S.sel + dir, 0, S.blocks.length - 1), true);
+  };
+const KEYS = {
+  ' ': () => (vid.paused ? vid.play().catch(() => {}) : vid.pause()),
+  ArrowLeft: e => keyArrow(-1, e),
+  ArrowRight: e => keyArrow(1, e),
+  ArrowUp: () => stepEdge(-1),
+  ArrowDown: () => stepEdge(1),
+  Enter: () => okNext(),
+  Escape: () => {
     S.edge = -1;
     renderAll();
-  } else if (k === 'n' || k === 'N') gotoUnc(e.shiftKey ? -1 : 1);
-  else if ((k === 'p' || k === 'P') && S.edge > 0) hearEdge(S.edge);
-  else if (k === 'Enter' && !e.target.closest('button,a')) {
+  },
+  Delete: () => atKey() > 0 && mergeBack(),
+  Backspace: () => atKey() > 0 && mergeBack(),
+  1: e => e.altKey || keyType(1),
+  2: e => e.altKey || keyType(2),
+  3: e => e.altKey || keyType(3),
+  4: e => e.altKey || keyType(4),
+  '[': () => keyStep(-1),
+  ']': () => keyStep(1),
+  b: () => atKey() > 0 && togglePart(atKey()),
+  e: () => mergeFwd(),
+  f: () => followNext(),
+  i: () => atKey() > 0 && setEdge(atKey(), vid.currentTime), // the start of the block
+  n: e => gotoUnc(e.shiftKey ? -1 : 1),
+  o: () => S.sel >= 0 && S.sel < S.blocks.length - 1 && setEdge(S.sel + 1, vid.currentTime), // its end
+  p: () => S.edge > 0 && hearEdge(S.edge),
+  q: () => mergeBack(),
+  s: () => splitHere()
+};
+const KEYS_HELD = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', '[', ']'], // go on while they are held down
+  KEYS_OURS = [' ', 'Enter', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']; // the browser would scroll, or press what has the focus
+function onKey(e) {
+  if (composing(e) || e.target.isContentEditable || e.target.closest('input,textarea,select,dialog,#console')) return;
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (KEYS_OURS.includes(k) && e.target.closest('button,summary,a,[role=tab],video')) return;
+  if (e.ctrlKey || e.metaKey) {
+    // everything else is the browser's own (Ctrl+S, Ctrl+F…)
+    if (k !== 'z' && k !== 'y') return;
     e.preventDefault();
-    okNext();
-  } else if (k === 'ArrowUp' || k === 'ArrowDown') {
-    e.preventDefault();
-    stepEdge(k === 'ArrowUp' ? -1 : 1);
-  } else if (k >= '1' && k <= '4' && !e.ctrlKey && !e.metaKey && !e.altKey) {
-    const i = S.edge > 0 ? S.edge : S.sel;
-    if (i >= 0) setType(i, Object.keys(TYPES)[+k - 1]);
-  } else if (k === 'f' || k === 'F') followNext();
-  else if (k === 'b' || k === 'B') {
-    const i = S.edge > 0 ? S.edge : S.sel;
-    if (i > 0) togglePart(i);
-  } else if (k === 'q' || k === 'Q') mergeBack();
-  else if (k === 'e' || k === 'E') mergeFwd();
-  else if ((k === 'i' || k === 'I') && S.edge > 0) setEdge(S.edge, vid.currentTime);
-  else if ((k === 'i' || k === 'I') && S.sel > 0) setEdge(S.sel, vid.currentTime);
-  else if ((k === 'o' || k === 'O') && S.sel >= 0 && S.sel < S.blocks.length - 1) setEdge(S.sel + 1, vid.currentTime);
-  else if (k === 's' || k === 'S') splitHere();
-  else if ((k === 'Delete' || k === 'Backspace') && (S.edge > 0 || S.sel > 0)) mergeBack();
-  else if (k === '[' || k === ']') {
-    S.edge = -1;
-    select(clamp(S.sel + (k === '[' ? -1 : 1), 0, S.blocks.length - 1), true);
+    k === 'y' || e.shiftKey ? redo() : undo();
+    return;
   }
-});
+  if (!KEYS[k] || !S.blocks.length || (!keysOn && /^[a-z0-9[\]]$/.test(k))) return;
+  if (KEYS_OURS.includes(k)) e.preventDefault();
+  // a key that is held down repeats about 30 times a second: what merges, cuts, retypes or confirms must not
+  if (!e.repeat || KEYS_HELD.includes(k)) KEYS[k](e);
+}
+document.addEventListener('keydown', onKey);
 function perfText() {
   const E = PERF.env,
     o = [
