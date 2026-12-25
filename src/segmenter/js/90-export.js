@@ -310,5 +310,6 @@ $('#xDl').onclick = () => {
   document.body.appendChild(a);
   a.click();
   a.remove();
+  if (expCache.mime === 'application/json') SAVED.lost = false; // the edits are in the downloaded project file
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 };

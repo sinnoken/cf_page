@@ -164,6 +164,7 @@ function showFile(f, src, envi) {
     return;
   }
   docReset({ names: true });
+  SAVED.lost = false; // another show
   S.cur = null;
   S.P = null;
   S.FM = null;
@@ -189,6 +190,7 @@ function showFile(f, src, envi) {
     keepV1(S.key, raw);
     applyProject(sv);
     renderAll();
+    if (!S.cur) curvesBack();
     if (sv.moved) toast('已載入' + movedNote(sv), true);
   };
   // the last result is loaded first: the new analysis then keeps its names and transcript, and can be undone or cancelled

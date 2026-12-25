@@ -1,6 +1,17 @@
 /* ---------- audio sources ---------- */
+/* a file that could be read when it was picked and cannot any more: the browser only says so in English and without a way out.
+   It refuses for good once the file was changed, so only picking it again helps */
+function fileGone(e) {
+  return /^(NotReadableError|NotFoundError)$/.test(e?.name)
+    ? new Error('讀不到這個檔案了：它被移動、改過，或所在的磁碟已經退出。請重新開啟這個檔案')
+    : e;
+}
 async function rb(f, p, n) {
-  return new Uint8Array(await f.slice(p, p + n).arrayBuffer());
+  try {
+    return new Uint8Array(await f.slice(p, p + n).arrayBuffer());
+  } catch (e) {
+    throw fileGone(e);
+  }
 }
 function snapFps(f) {
   const L = [23.976, 24, 25, 29.97, 30, 50, 59.94, 60];
@@ -24,17 +35,18 @@ function boxes(u, a, b, cb) {
     a += sz;
   }
 }
-function fragSamples(moovB, moofs, tid) {
+/* t0: where the table in moov ends, for a first moof that does not say its time */
+function fragSamples(moovB, moofs, tid, t0 = 0) {
   const D = {};
   const walk = (u, a, b) =>
     boxes(u, a, b, (ty, s, e, dv) => {
-      if (ty === 'mvex') walk(u, s, e);
+      if (ty === 'moov' || ty === 'mvex') walk(u, s, e);
       else if (ty === 'trex' && dv.getUint32(s + 4) === tid)
         ((D.dur = dv.getUint32(s + 12)), (D.size = dv.getUint32(s + 16)));
     });
   walk(moovB, 0, moovB.length);
   const sm = [];
-  let t = 0;
+  let t = t0;
   for (const [pos, u] of moofs)
     boxes(u, 0, u.length, (ty, s, e) => {
       if (ty !== 'moof') return;
@@ -42,6 +54,7 @@ function fragSamples(moovB, moofs, tid) {
         if (ty2 !== 'traf') return;
         let ok = false,
           base = pos,
+          next = -1, // where the run before this one ended: a run that names no place goes on from there
           dd = D.dur || 1024,
           ds = D.size || 0;
         boxes(u, s2, e2, (t3, a, b, dv) => {
@@ -68,7 +81,7 @@ function fragSamples(moovB, moofs, tid) {
           else if (t3 === 'trun' && ok) {
             const n = dv.getUint32(a + 4);
             let p = a + 8,
-              off = base;
+              off = next < 0 ? base : next;
             if (fl & 1) {
               off = base + dv.getInt32(p);
               p += 4;
@@ -95,6 +108,7 @@ function fragSamples(moovB, moofs, tid) {
               off += sz;
               t += du;
             }
+            next = off;
           }
         });
       });
@@ -152,9 +166,14 @@ async function openMP4(f) {
   const at = info.audioTracks[0];
   if (!at) throw new Error('這個檔案沒有音軌');
   const trak = mp.getTrackById(at.id);
-  let sm = trak.samples;
-  if ((!sm || !sm.length) && moofs.length) sm = fragSamples(moovB, moofs, at.id);
-  if (!sm || !sm.length) throw new Error('無法解析這個 MP4 的取樣表');
+  let sm = trak.samples || [];
+  if (moofs.length) {
+    // fragmented: the table is in the moof boxes. Some recorders put the first piece in moov (ffmpeg without empty_moov): the rest follows it
+    const z = sm[sm.length - 1],
+      end = z ? z.cts + z.duration : 0;
+    sm = sm.concat(fragSamples(moovB, moofs, at.id, end).filter(x => x.cts >= end));
+  }
+  if (!sm.length) throw new Error('無法解析這個 MP4 的取樣表');
   const dsi = d => {
     if (!d) return null;
     if (d.tag === 5 && d.data) return d.data;
@@ -196,7 +215,7 @@ async function openMP4(f) {
     whole = sm.filter(x => x.offset + x.size <= f.size),
     cut = whole.length < sm.length; // the table promises more than the file holds: a download that stopped
   if (!whole.length) throw new Error('這個檔案不完整，沒有可以讀的聲音');
-  sm = whole;
+  sm = markHoles(whole, ts);
   const last = sm[sm.length - 1],
     shift = editShift(trak, mp.moov.mvhd.timescale, ts),
     dur =
@@ -219,6 +238,15 @@ async function openMP4(f) {
     w: vt ? vt.track_width : null,
     h: vt ? vt.track_height : null
   };
+}
+/* Packets missing in the middle (a recorder that dropped out, a stream that stalled): mark the sample after each hole of more than
+   0.1 s. A table in moov cannot say "nothing here", it gives the sample before the hole a long duration; fragments just jump. */
+function markHoles(sm, ts) {
+  for (let k = 1; k < sm.length; k++) {
+    const d = sm[k].cts - sm[k - 1].cts;
+    if (d - Math.min(sm[k - 1].duration || d, sm[k].duration || d) > ts / 10) sm[k].hole = 1;
+  }
+  return sm;
 }
 /* Where the player puts the start of the sound, in seconds: the empty edits before it, less what the first real edit skips
    (measured in Chrome: it plays by these). Under 0.1 s it is the encoder's own delay, about 20 ms, and left as it always was. */
@@ -260,7 +288,9 @@ async function pickCodec(codec, desc, sr, ch) {
 async function openDecoded(f) {
   if (f.size > 1.6e9)
     throw new Error('這個格式只支援 1.5 GB 以內的檔案。請先轉成 MP4，例如：ffmpeg -i 輸入檔 -c copy 輸出.mp4');
-  const ab = await f.arrayBuffer();
+  const ab = await f.arrayBuffer().catch(e => {
+    throw fileGone(e);
+  });
   const ctx = new OfflineAudioContext(1, SR, SR);
   let buf;
   try {
@@ -390,7 +420,8 @@ async function readMP4(src, t0, t1, onChunk, opt) {
     ts = src.ts,
     pre = opt && opt.pre != null ? opt.pre : 3;
   let i = Math.max(0, lb(sm, t0 * ts) - pre);
-  const iEnd = Math.min(sm.length, lb(sm, t1 * ts) + 1);
+  const iEnd = Math.min(sm.length, lb(sm, t1 * ts) + 1),
+    hole = k => k < iEnd && sm[k].hole; // packets are missing before sample k: what follows keeps its own time
   // made when the first sound comes out: HE-AAC decodes to twice the rate its container states
   let rs = null,
     rs2 = null;
@@ -427,7 +458,7 @@ async function readMP4(src, t0, t1, onChunk, opt) {
         j = i + 1;
       while (j < iEnd) {
         const s = sm[j];
-        if (s.offset < end || s.offset - end > mg || s.offset + s.size - start > 12e6) break;
+        if (hole(j) || s.offset < end || s.offset - end > mg || s.offset + s.size - start > 12e6) break;
         end = s.offset + s.size;
         j++;
       }
@@ -447,7 +478,7 @@ async function readMP4(src, t0, t1, onChunk, opt) {
         );
       }
       pend += end - start;
-      if (pend < 6e5 && j < iEnd) {
+      if (pend < 6e5 && j < iEnd && !hole(j)) {
         i = j;
         continue;
       }
@@ -463,6 +494,11 @@ async function readMP4(src, t0, t1, onChunk, opt) {
           outN2 += p2.length;
         }
         if (p.length || (p2 && p2.length)) await onChunk(p, t, p2, t2);
+      }
+      if (hole(j)) {
+        // start again at the time of the next sample
+        tBase = rs = rs2 = null;
+        outN = outN2 = 0;
       }
       i = j;
     }

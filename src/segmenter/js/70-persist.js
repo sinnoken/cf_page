@@ -101,6 +101,7 @@ const movedNote = p => (p.moved ? `。這支影片的聲音從 ${(S.shift || 0).
 // p: from readProject
 function applyProject(p) {
   cancelText();
+  SAVED.lost = false; // another show
   S.dur = p.dur;
   S.shift = p.shift || 0;
   S.fps = p.fps || S.fps;
@@ -123,18 +124,65 @@ function applyProject(p) {
   showMode();
   if (!S.view.span || S.view.t0 + S.view.span > S.dur + 1) S.view = { t0: 0, span: Math.min(S.dur, 900) };
 }
+/* The browser gives a page about 5 MB here and a two-hour show takes 0.3 MB of it, nearly all curves: after some 17 shows
+   nothing more could be saved. So when it is full, the show saved longest ago gives up its curves. Its segments, names and
+   text stay; the curves come back from the stored analysis when it is opened again (curvesBack). False: nothing left to drop. */
+function makeRoom(keep) {
+  let old = null;
+  for (const k of Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i))) {
+    if (k === keep || !/^seg:.*\|\d+$/.test(k)) continue;
+    try {
+      const p = JSON.parse(localStorage.getItem(k));
+      if (p?.cur && Array.isArray(p.blocks) && (!old || String(p.saved) < String(old.p.saved))) old = { k, p };
+    } catch (_) {} // not a show
+  }
+  if (!old) return false;
+  localStorage.setItem(old.k, JSON.stringify({ ...old.p, cur: null }));
+  return true;
+}
+function store(k, v) {
+  for (;;)
+    try {
+      return localStorage.setItem(k, v);
+    } catch (e) {
+      if (!/quota/i.test(e.name) || !makeRoom(k)) throw e;
+    }
+}
+// a saved show that gave up its curves: build them again from its stored analysis, if the browser still has it
+async function curvesBack() {
+  const doc = S.docNo,
+    P = await ensureP();
+  if (!P || S.docNo !== doc || S.busy || S.cur) return;
+  useCurves(P);
+  UI.update();
+}
+const SAVED = {
+  lost: false, // the show on screen has edits that are stored nowhere: the browser refused, or it is a project file without its video
+  told: false // the user was told that the browser refuses
+};
 function save() {
-  if (!S.key || !S.blocks.length || S.busy) return;
+  if (!S.blocks.length || S.busy) return;
+  if (!S.key) return void (SAVED.lost = true);
   try {
-    localStorage.setItem('seg:' + S.key, JSON.stringify(project()));
+    store('seg:' + S.key, JSON.stringify(project()));
+    SAVED.lost = false;
   } catch (e) {
+    SAVED.lost = true;
     perr('save: ' + e.message);
-    if (!save.warned) {
-      save.warned = 1;
-      toast('無法儲存編輯（瀏覽器儲存空間不足或被停用），請用「匯出專案檔」', true);
+    if (!SAVED.told) {
+      SAVED.told = true;
+      toast('無法儲存編輯（瀏覽器儲存空間不足或被停用）。離開前請到「匯出」分頁下載專案檔', true);
     }
   }
 }
+/* closing or reloading the tab would lose something: an analysis, a transcription or a model download that is running, or edits
+   stored nowhere. Then the browser asks first; in every other case it must not */
+const leaveLoses = () => S.busy || TX.running || TX.fetching || SAVED.lost;
+addEventListener('beforeunload', e => {
+  if (!leaveLoses()) return;
+  e.preventDefault();
+  e.returnValue = true; // older browsers ask only for this
+});
 // the transcript as an older version stored it, kept once beside the show before it is saved in the new form
 function keepV1(k, p) {
   const T = p.v >= 2 ? [] : p.blocks.filter(b => b.text).map(({ s, e, text }) => ({ s, e, text }));

@@ -512,6 +512,6 @@ function rebuild(P, fin, upto) {
   });
   docChanged();
   if (!fin || !C.songs) return '';
-  if (edited) return '。你在分析中手動編輯過，所以沒有套用「歌曲數」，需要的話可到設定按「套用」重切';
-  return songCount(S.blocks) === C.songs ? '' : `。切不出指定的 ${C.songs} 首，這是最接近的結果`;
+  if (edited) return '你在分析中手動編輯過，所以沒有套用「歌曲數」，需要的話可到設定按「重算」';
+  return songCount(S.blocks) === C.songs ? '' : `切不出指定的 ${C.songs} 首，這是最接近的結果`;
 }

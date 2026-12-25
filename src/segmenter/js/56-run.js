@@ -16,7 +16,7 @@ async function runAnalysis() {
     startBlank(R);
     if (await fromCache(R)) return;
     const res = await (R.full ? analyseFull(R) : analyseQuick(R));
-    const note = rebuild(res.P, true);
+    R.note = rebuild(res.P, true);
     S.P = res.P;
     try {
       const { shift, outSr } = R.src;
@@ -25,14 +25,14 @@ async function runAnalysis() {
       perr('cache write: ' + e.message);
     }
     logResult(R);
-    const { songs, parts } = R.log;
+    const { songs, parts } = R.log,
+      more = closing(R);
     UI.notice(
       (R.full
         ? `完整分析完成：${songs} 首歌、${parts} 個分段`
         : `分析完成：${songs} 首歌、${parts} 個分段（抽樣 ${R.n.probes} 處）`) +
-        note +
-        kept(R),
-      !!(note || R.before)
+        more,
+      !!more
     );
   } catch (e) {
     const cancelled = e.message === CANCELLED;
@@ -41,7 +41,14 @@ async function runAnalysis() {
       console.error(e);
       perr('analysis: ' + e.message);
     }
-    UI.notice((cancelled ? '已取消分析' : '分析失敗：' + e.message) + (R.before || (!R.begun && S.blocks.length) ? '，原本的結果還在' : ''), !cancelled);
+    // a first analysis that stops leaves what it had found on screen: that must not pass for a result
+    const left =
+      R.before || (!R.begun && S.blocks.length)
+        ? '，原本的結果還在'
+        : !cancelled && S.blocks.length
+          ? '。畫面上是分析到一半的段落，請重新分析'
+          : '';
+    UI.notice((cancelled ? '已取消分析' : '分析失敗：' + e.message) + left, !cancelled);
   } finally {
     stopJob(R.ac); // reads that were started ahead
     RUN = null;
@@ -62,7 +69,16 @@ async function runAnalysis() {
     UI.update();
   }
 }
-const kept = R => (R.before ? '。對得上的歌名已保留，按復原可回到上次的結果' : '');
+// what the closing message adds to the numbers
+function closing(R) {
+  const more = [
+    R.note, // the song count the user asked for
+    R.before && '對得上的歌名已保留，按復原可回到上次的結果',
+    // fell back to the rules alone: the last word must not read like a normal result
+    R.noModel && `${MN[R.C.model]} 沒有載入（${R.noModel}），這是簡易模式的結果，比較粗略；排除後請按「重新分析」`
+  ];
+  return more.filter(Boolean).map(x => '。' + x).join('');
+}
 function newRun(C) {
   const f = S.file,
     log = {
@@ -118,6 +134,7 @@ async function loadModels(R) {
   } catch (e) {
     console.warn(e);
     perr(m + ' load: ' + e.message);
+    R.noModel = /Failed to fetch|NetworkError|Load failed|HTTP \d/.test(e.message) ? '連不上網路或檔案下載失敗' : e.message;
     UI.notice(`${MN[m]} 載入失敗，改用簡易模式：` + e.message, true);
   }
   const ok = R.models[m];
@@ -161,11 +178,12 @@ async function fromCache(R) {
   R.log.cachedProbes = P.length;
   if (!P.length) return false;
   UI.steps(4, 1, `用已儲存的分析結果重算（不讀影片）……`);
-  const note = rebuild(P, true);
+  R.note = rebuild(P, true);
   S.P = P;
   R.log.recomputeOnly = true;
   logResult(R);
-  UI.notice(`已用儲存的分析結果重算：${R.log.songs} 首歌、${R.log.parts} 個分段` + note + kept(R), !!(note || R.before));
+  const more = closing(R);
+  UI.notice(`已用儲存的分析結果重算：${R.log.songs} 首歌、${R.log.parts} 個分段` + more, !!more);
   return true;
 }
 // redraw the blocks from what is known so far

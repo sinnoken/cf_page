@@ -1,6 +1,6 @@
 /* ---------- transcription: talk blocks → sentences with times, lyric snippets. Reports through UI, no page access ---------- */
 // batch state. ac: stops the block being transcribed; lyric: the same for a lyric run (the two take turns: they share the model)
-const TX = { queue: [], cur: null, ac: null, lyric: null, running: false, done: 0, total: 0 };
+const TX = { queue: [], cur: null, ac: null, lyric: null, running: false, fetching: false, done: 0, total: 0 }; // fetching: the model is being downloaded or copied
 const asrLang = () => {
   try {
     return localStorage.getItem('seg:asrLang') || 'auto';

@@ -84,6 +84,8 @@ if (LOCAL || new URLSearchParams(location.search).has('hooks'))
     parseGT: (...a) => parseGT(...a),
     cfg: () => cfg(),
     labelStats: (...a) => labelStats(...a),
+    openMP4: f => openMP4(f),
+    openDecoded: f => openDecoded(f),
     readPCM: (...a) => readPCM(...a),
     getRange2: (...a) => getRange2(...a),
     transcribe: (...a) => transcribe(...a),

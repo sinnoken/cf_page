@@ -29,6 +29,7 @@ function modelCard() {
       sig = ac.signal;
     const run = async f => {
       lock(true);
+      TX.fetching = true;
       try {
         await f();
         res();
@@ -36,6 +37,8 @@ function modelCard() {
       } catch (e) {
         $('#asrErr').textContent = e.message;
         lock(false);
+      } finally {
+        TX.fetching = false;
       }
     };
     $('#asrDl').onclick = () => run(() => qwDownload(prog, sig));

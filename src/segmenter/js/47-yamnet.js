@@ -279,7 +279,7 @@ async function loadYAM(dev) {
         ).arrayBuffer()
       )
     : document.getElementById('yamModel')
-      ? await embBytes('yamModel')
+      ? await modelBytes('yamModel')
       : await fetchModel(YAM.url, '聲音分類（YAMNet）', YAM.sha);
   const sess = await tryDevices(dev, d => ort.InferenceSession.create(bytes, { executionProviders: [d] }), 'YAMNet', [
     ['webgpu', 'onnx'],

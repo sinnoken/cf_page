@@ -202,8 +202,17 @@ function frontSess(name) {
     }))
   );
 }
+/* a classifier's file, kept once it is here: the hosted page fetches it, and without this every analysis fetched it again,
+   so a page left open could not load its model any more when the network was gone */
+const MODELB = {};
+function modelBytes(id, local) {
+  return (MODELB[id] ||= embBytes(id, local).catch(e => {
+    delete MODELB[id];
+    throw e;
+  }));
+}
 function eatBytes() {
-  return embBytes('eatModel', '/models/eat_mn10.fp16.onnx');
+  return modelBytes('eatModel', '/models/eat_mn10.fp16.onnx');
 }
 async function loadEAT(dev) {
   const ort = await ortLib();
