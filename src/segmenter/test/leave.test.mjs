@@ -19,6 +19,7 @@ test('a running analysis, transcription or model download: ask', () => {
   X.setLS(ok()); open('a.mp4|5');
   X.S.busy = true; assert.equal(X.leaveLoses(), true); X.S.busy = false;
   X.TX.running = true; assert.equal(X.leaveLoses(), true); X.TX.running = false;
+  X.TX.lyric = new AbortController(); assert.equal(X.leaveLoses(), true, 'a lyric is being recognised'); X.TX.lyric = null;
   X.TX.fetching = true; assert.equal(X.leaveLoses(), true, 'the model is being downloaded'); X.TX.fetching = false;
   assert.equal(X.leaveLoses(), false);
 });

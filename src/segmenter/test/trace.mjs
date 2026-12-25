@@ -15,6 +15,7 @@ for (const mode of modes.split(',')) {
   const p = await b.newPage(), T = [], errs = [];
   await p.setViewport({ width: 1500, height: 1100 });
   p.on('pageerror', e => errs.push(e.message));
+  p.on('dialog', d => d.accept()); // leaving may ask
   await p.goto(url);
   await p.evaluate(async () => { localStorage.clear(); for (const d of await indexedDB.databases()) indexedDB.deleteDatabase(d.name); });
   await p.reload();

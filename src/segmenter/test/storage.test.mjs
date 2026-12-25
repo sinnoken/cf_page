@@ -80,9 +80,31 @@ test('with nothing left to drop the user is told, once', () => {
   assert.equal(X.SAVED.told, true);
   assert.equal(L.length, 0);
 });
+test('with nothing left to drop the older shows are not read again at every edit; when there is room again it saves', () => {
+  show(1);
+  const L = storage(200);
+  X.setLS(L);
+  L.setItem('seg:old.mp4|5', '{}');
+  let reads = 0;
+  const get = L.getItem;
+  L.getItem = k => (reads++, get(k));
+  X.SAVED.full = false;
+  X.save();
+  const n = reads;
+  assert.ok(n > 0);
+  X.save();
+  X.save();
+  assert.equal(reads, n);
+  const M = storage(1e9);
+  X.setLS(M);
+  X.save();
+  assert.equal(stored(M, 1).blocks[0].name, '歌 1');
+  assert.deepEqual([X.SAVED.full, X.SAVED.lost], [false, false]);
+});
 test('a storage that refuses everything is not searched for room', () => {
   show(1);
   let reads = 0;
+  X.SAVED.full = false;
   X.setLS({ get length() { reads++; return 0; }, key: () => null, getItem: () => null, setItem() { throw Object.assign(new Error('The operation is insecure.'), { name: 'SecurityError' }); } });
   X.SAVED.told = false;
   X.save();

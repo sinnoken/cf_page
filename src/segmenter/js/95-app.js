@@ -129,6 +129,7 @@ function showFile(f, src, envi) {
   const mine = S.projWait && S.blocks.length && belongs(S, S.projFile, f, src),
     was = mine ? project() : null,
     n = Math.ceil(src.dur * 10);
+  if (!mine && !mayDrop()) return openEnd();
   S.fragTold = 0;
   S.file = f;
   S.key = f.name + '|' + f.size;
@@ -221,6 +222,7 @@ async function openProject(f) {
   try {
     let p = readProject(JSON.parse(await f.text()));
     if (S.busy || S.opening) return toast('正在處理影片，請稍候再載入專案檔');
+    if (!mayDrop()) return;
     const fits = !!S.src && belongs(p, p.file, S.file, S.src),
       closed = !!S.src && !fits;
     if (closed) closeVideo(); // another show's: it must not be saved under this video
@@ -414,7 +416,10 @@ $('#cKeys').addEventListener('change', e => {
 // a button clicked with the mouse gives focus back, so Space/Enter/arrows keep driving the editor
 document.addEventListener('click', e => {
   const b = e.target.closest('button,[role=tab]');
-  if (b && e.detail > 0 && !b.closest('#console')) b.blur();
+  if (!b || !e.detail || b.closest('#console')) return;
+  b.blur();
+  // its panel was drawn again by the click: the button in its place has the focus now
+  if (!b.isConnected && document.activeElement?.tagName === 'BUTTON') document.activeElement.blur();
 });
 // an input method is using this key (choosing characters)
 function composing(e) {

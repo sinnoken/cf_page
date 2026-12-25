@@ -42,8 +42,8 @@ const URL_ = `http://localhost:${srv.address().port}/apps/segmenter/?hooks`,
   p = await b.newPage(), errs = [];
 await p.setViewport({ width: 1500, height: 1100 });
 p.on('pageerror', e => errs.push(e.message));
-let answer = true, asked = [];
-p.on('dialog', d => { asked.push(d.message()); return answer ? d.accept() : d.dismiss(); });
+let answer = true, asked = []; // answer: yes or no, or by the question; leaving the page asks 'leave?'
+p.on('dialog', d => { const q = d.type() === 'beforeunload' ? 'leave?' : d.message(); asked.push(q); return (typeof answer === 'function' ? answer(q) : answer) ? d.accept() : d.dismiss(); });
 const ev = (f, ...a) => p.evaluate(f, ...a),
   wait = ms => new Promise(r => setTimeout(r, ms)),
   until = (f, ...a) => p.waitForFunction(f, { timeout: 120000, polling: 50 }, ...a),
@@ -56,6 +56,7 @@ const ev = (f, ...a) => p.evaluate(f, ...a),
   toastText = () => ev(() => document.querySelector('#toast').firstChild?.textContent || ''),
   saved = f => ev(f => { const k = Object.keys(localStorage).find(k => k.startsWith('seg:' + f + '|')); return k ? JSON.parse(localStorage.getItem(k)) : null; }, f);
 const fresh = async (mode = 'quick') => {
+  answer = true;
   await p.goto(URL_);
   await ev(async () => { localStorage.clear(); for (const d of await indexedDB.databases()) indexedDB.deleteDatabase(d.name); });
   await p.goto(URL_);
@@ -122,9 +123,12 @@ await check('Ctrl+letter is left to the browser, Ctrl+Z still undoes', async () 
   await p.keyboard.press('b'); assert.deepEqual(await ev(() => __S.parts), [100]);
   await p.keyboard.down('Control'); await p.keyboard.press('z'); await p.keyboard.up('Control'); assert.deepEqual(await ev(() => __S.parts), []);
 });
+const ten = { dur: 1000, parts: [], blocks: Array.from({ length: 10 }, (_, i) => ({ id: i + 1, type: i % 2 ? 'talk' : 'song', s: i * 100, e: i * 100 + 100, name: '', conf: 1 })) },
+  hold = async k => { await p.keyboard.down(k); for (let i = 0; i < 6; i++) await p.keyboard.down(k); await p.keyboard.up(k); await wait(80); },
+  focus = s => ev(s => document.querySelector(s).focus(), s),
+  focused = () => ev(() => { const a = document.activeElement; return a.dataset.x || a.dataset.n || a.dataset.type || a.dataset.a || (a.hasAttribute('data-rmp') ? 'part ' + a.dataset.t : a.tagName); }),
+  confirmed = () => ev(() => __S.blocks.filter(b => b.rev).length);
 await check('a key held down does not merge, cut, retype or confirm again and again; arrows still repeat', async () => {
-  const ten = { dur: 1000, parts: [], blocks: Array.from({ length: 10 }, (_, i) => ({ id: i + 1, type: i % 2 ? 'talk' : 'song', s: i * 100, e: i * 100 + 100, name: '', conf: 1 })) };
-  const hold = async k => { await p.keyboard.down(k); for (let i = 0; i < 6; i++) await p.keyboard.down(k); await p.keyboard.up(k); await wait(80); };
   for (const k of ['q', 'e', 'Backspace', '1', 'Enter']) {
     await load(ten); await click('#rows tr.b[data-i="5"]'); await ev(() => document.activeElement.blur()); await hold(k);
     assert.ok(await ev(() => __S.blocks.length) >= 9, k + ' merged more than once'); assert.ok(await ev(() => __S.undo.length) <= 1, k + ' made more than one step');
@@ -132,6 +136,30 @@ await check('a key held down does not merge, cut, retype or confirm again and ag
   }
   await load(ten); await ev(() => { __S.edge = 5; __T.renderAll(); document.activeElement.blur(); }); await hold('ArrowRight');
   assert.ok(await ev(() => __S.blocks[5].s) > 501);
+});
+await check('a button pressed from the keyboard keeps the focus when its panel is drawn again, and held down it acts once', async () => {
+  await load(ten); await ev(() => { __S.edge = 5; __T.renderAll(); });
+  await focus('#edgeBar [data-x="ok"]'); await p.keyboard.press('Enter'); await wait(50); assert.deepEqual([await focused(), await confirmed()], ['ok', 1]);
+  await hold('Enter'); assert.deepEqual([await focused(), await confirmed()], ['ok', 2]);
+  await focus('#edgeBar [data-n="0.1"]'); await p.keyboard.press('Enter'); await p.keyboard.press('Enter'); await wait(50); assert.equal(await focused(), '0.1'); assert.equal(await ev(() => Math.round(__S.blocks[__S.edge].s * 10) % 10), 2);
+  await focus('#edgeBar [data-x="mb"]'); await hold('Enter'); assert.deepEqual([await focused(), await ev(() => __S.blocks.length)], ['mb', 9]);
+  await load({ ...ten, parts: [200, 400] }); await click('#rows tr.b[data-i="1"]'); await wait(50);
+  await focus('#sel [data-type="crowd"]'); await p.keyboard.press('Enter'); await wait(50); assert.deepEqual([await focused(), await ev(() => __S.blocks[1].type)], ['crowd', 'crowd']);
+  await focus('#rows [data-t="400"][data-rmp]'); await ev(() => __T.renderAll()); assert.equal(await focused(), 'part 400');
+  await p.keyboard.press('Enter'); await wait(50); assert.deepEqual([await focused(), await ev(() => __S.parts)], ['BODY', [200]], 'the button is gone: no other row gets the focus');
+});
+await check('after a mouse click Space and Enter drive the page, not the button that took the place of the clicked one', async () => {
+  await load(ten); await ev(() => { __S.edge = 3; __T.renderAll(); }); await (await p.$('#edgeBar [data-x="ok"]')).click(); await wait(80);
+  assert.deepEqual([await focused(), await confirmed()], ['BODY', 1]);
+  await p.keyboard.press('Space'); await wait(50); assert.equal(await confirmed(), 1);
+  await p.keyboard.press('Enter'); await wait(50); assert.equal(await confirmed(), 2);
+});
+await check('the time field: left alone it is drawn again without an edit; what was typed and left goes back when it is no time', async () => {
+  await load(ten); await ev(() => { __S.edge = 3; __T.renderAll(); }); await focus('#eT'); await ev(() => __T.renderAll()); await wait(50);
+  assert.deepEqual(await ev(() => [__S.undo.length, __S.blocks[3].s, document.querySelector('#eT').value]), [0, 300, '5:00.0']);
+  await (await p.$('#eT')).click({ count: 3 }); await p.keyboard.type('4:x'); await ev(() => __T.renderAll()); assert.equal(await ev(() => document.querySelector('#eT').value), '4:x');
+  await p.keyboard.press('Enter'); await wait(80); assert.deepEqual(await ev(() => [__S.undo.length, document.querySelector('#eT').value]), [0, '5:00.0']);
+  await (await p.$('#eT')).click({ count: 3 }); await p.keyboard.type('5:10'); await p.keyboard.press('Enter'); await wait(80); assert.deepEqual(await ev(() => [__S.blocks[3].s, document.querySelector('#eT').value]), [310, '5:10.0']);
 });
 /* ----- the time line ----- */
 const pointer = `(type, id, x, y) => document.querySelector('#tl').dispatchEvent(new PointerEvent(type, { pointerId: id, clientX: x, clientY: y, bubbles: true, pointerType: 'touch', isPrimary: id === 1, button: 0, buttons: 1 }))`;
@@ -202,12 +230,25 @@ await check("another show's project closes the video and is not saved under it",
 await check('a project of the same length but another file: the user says whether it is the same show', async () => {
   await fresh(); await open('a.m4a'); await name('A的歌'); await wait(50); const dur = await ev(() => __S.dur), a = await summary('a.m4a');
   const o = { dur, parts: [], blocks: [{ id: 1, type: 'song', s: 0, e: dur, name: '專案的歌', conf: 1 }], file: { name: 'part2.mp4', size: 5 } };
-  answer = false; asked = []; await load(o); await name('改'); await wait(50);
+  answer = q => /還沒存起來/.test(q); asked = []; await load(o); await name('改'); await wait(50);
   assert.equal(asked.length, 1); assert.match(asked[0], /取代它已有的結果/); assert.deepEqual(await summary('a.m4a'), a); assert.equal(await ev(() => __S.src), null);
-  await pick('a.m4a'); await until(() => __S.file?.name === 'a.m4a' && !document.querySelector('#resume').hidden); assert.equal(asked.length, 2); assert.deepEqual(await summary('a.m4a'), a);
+  await pick('a.m4a'); await until(() => __S.file?.name === 'a.m4a' && !document.querySelector('#resume').hidden); assert.equal(asked.length, 3); assert.match(asked[2], /還沒存起來/); assert.deepEqual(await summary('a.m4a'), a);
   answer = true; await click('#bResume'); await wait(100); await load(o); assert.match((await summary('a.m4a')).join(), /專案的歌/);
   await fresh(); await load(o); await pick('a.m4a'); await until(() => __S.file?.name === 'a.m4a'); await wait(200);
   assert.deepEqual(await ev(() => [__S.blocks[0].name, __S.busy]), ['專案的歌', false]); assert.match((await summary('a.m4a')).join(), /專案的歌/);
+});
+await check('edits that are stored nowhere: opening something else and leaving ask first, and no means no', async () => {
+  await fresh(); await load(); asked = []; await load(ten); assert.deepEqual(asked, [], 'nothing was changed yet');
+  await name('改'); await wait(50); answer = false;
+  await load(); assert.equal(asked.length, 1); assert.match(asked[0], /還沒存起來/);
+  await pick('a.m4a'); await until(() => !__S.opening); await wait(200); assert.equal(asked.length, 2);
+  assert.deepEqual(await ev(() => [__S.blocks.length, __S.blocks[0].name, __S.src]), [10, '改', null]);
+  await p.goto(URL_, { timeout: 4000 }).catch(() => {}); assert.equal(asked[2], 'leave?'); assert.equal(await ev(() => __S.blocks[0].name), '改');
+  answer = true; await pick('a.m4a'); await until(() => __S.file?.name === 'a.m4a'); await idle(); asked = []; await name('存了'); await wait(50); await p.goto(URL_); assert.deepEqual(asked, [], 'stored: no question');
+});
+await check('a name and a sentence that are still being typed are stored when the page is left', async () => {
+  await fresh(); await open('a.m4a'); await (await p.$('#rows input.nm')).click({ count: 3 }); await p.keyboard.type('打到一半'); await p.goto(URL_);
+  assert.match((await summary('a.m4a')).join(), /打到一半/);
 });
 await check('a project that is not one changes nothing', async () => {
   await fresh(); await open('a.m4a'); const n = await blocks();
@@ -230,7 +271,8 @@ await check('after a cancelled analysis everything still reads audio, and nothin
   assert.ok(await ev(() => !!__S.envi && !__T.perf().errors.some(e => /env check/.test(e))));
 });
 /* ----- work that must survive ----- */
-const rerun = async (f = () => {}) => { await click('#bRerun'); await until(() => __S.busy); await f(); await until(() => !__S.busy); await wait(100); };
+// busy from the click on; from the cache it can be over within 50 ms
+const rerun = async f => { await click('#bRerun'); if (f) { await until(() => __S.busy); await f(); } await until(() => !__S.busy); await wait(100); };
 await check('analysing again keeps names and the transcript, and can be undone', async () => {
   await fresh(); await open('a.m4a'); await name('我的歌'); await ev(() => { __S.text = { ranges: [{ s: 51, e: 60, lang: 'zh' }], lines: [{ s: 52, e: 55, t: '大家好' }] }; });
   await ev(() => { document.querySelector('#rows tr.b:last-of-type').click(); }); await click('#sel [data-type="talk"]'); await wait(50); const old = await blocks();

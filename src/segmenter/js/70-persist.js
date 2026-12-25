@@ -143,9 +143,12 @@ function makeRoom(keep) {
 function store(k, v) {
   for (;;)
     try {
-      return localStorage.setItem(k, v);
+      localStorage.setItem(k, v);
+      SAVED.full = false;
+      return;
     } catch (e) {
-      if (!/quota/i.test(e.name) || !makeRoom(k)) throw e;
+      if (!/quota/i.test(e.name) || SAVED.full) throw e;
+      SAVED.full = !makeRoom(k); // nothing left to drop: not looked for again at every edit
     }
 }
 // a saved show that gave up its curves: build them again from its stored analysis, if the browser still has it
@@ -158,7 +161,8 @@ async function curvesBack() {
 }
 const SAVED = {
   lost: false, // the show on screen has edits that are stored nowhere: the browser refused, or it is a project file without its video
-  told: false // the user was told that the browser refuses
+  told: false, // the user was told that the browser refuses
+  full: false // the browser's storage is full and no older show has curves left to give up
 };
 function save() {
   if (!S.blocks.length || S.busy) return;
@@ -177,12 +181,16 @@ function save() {
 }
 /* closing or reloading the tab would lose something: an analysis, a transcription or a model download that is running, or edits
    stored nowhere. Then the browser asks first; in every other case it must not */
-const leaveLoses = () => S.busy || TX.running || TX.fetching || SAVED.lost;
+const leaveLoses = () => S.busy || TX.running || !!TX.lyric || TX.fetching || SAVED.lost;
 addEventListener('beforeunload', e => {
+  document.activeElement?.blur?.(); // a name or sentence that is still being typed is stored now
   if (!leaveLoses()) return;
   e.preventDefault();
   e.returnValue = true; // older browsers ask only for this
 });
+// opening something else would drop edits that are stored nowhere
+const mayDrop = () =>
+  !SAVED.lost || confirm('目前這一場改過的內容還沒存起來，打開別的就會不見。\n\n按「取消」可以先到「匯出」分頁下載專案檔。要直接打開嗎？');
 // the transcript as an older version stored it, kept once beside the show before it is saved in the new form
 function keepV1(k, p) {
   const T = p.v >= 2 ? [] : p.blocks.filter(b => b.text).map(({ s, e, text }) => ({ s, e, text }));

@@ -1,4 +1,72 @@
 /* ---------- panels ---------- */
+/* The list, the junction bar and the segment panel are never redrawn under the user's hands: each says what makes it wait, and
+   settle() draws what was put off once the reason is gone. So a new reason to wait goes into wait(), nowhere else. */
+let pressed = false, // the mouse is down on one of them: the click would find its button gone
+  handing = false, // a name field hands its value over: the next field has no focus yet
+  typingTime = false, // the junction's time is being typed (from the first key on)
+  listHover = false; // the pointer is over the list, which an analysis keeps changing
+const focusIn = s => !!document.activeElement?.matches?.(s),
+  PANELS = {
+    list: { box: '#rows', draw: drawList, wait: () => handing || focusIn('input.nm,input.pn') || (S.busy && listHover) },
+    bar: { box: '#edgeBar', draw: drawEdgeBar, wait: () => typingTime },
+    sel: { box: '#sel', draw: drawSel, wait: () => focusIn('#sel .lx') } // correcting a sentence
+  };
+function redraw(name) {
+  const p = PANELS[name];
+  p.late = pressed || p.wait();
+  if (!p.late) keepFocus($(p.box), p.draw);
+}
+function settle() {
+  for (const name in PANELS) if (PANELS[name].late) redraw(name);
+}
+const settleSoon = () => setTimeout(settle, 0); // after the event that ends the waiting has been handled
+/* a redraw replaces the buttons. The one with the keyboard's focus gets it back, told by its data-…; when it is gone or switched off,
+   the first one does (not in the list, where that would be another row's) */
+function keepFocus(box, draw) {
+  const a = document.activeElement,
+    was = a?.tagName === 'BUTTON' && box.contains(a) ? Object.entries(a.dataset) : null;
+  draw();
+  if (!was) return;
+  const B = [...box.querySelectorAll('button:not(:disabled)')],
+    same = B.find(b => was.every(([k, v]) => b.dataset[k] === v));
+  (same || (box.id !== 'rows' && B[0]))?.focus?.({ preventScroll: true });
+}
+function renderList() {
+  redraw('list');
+}
+function renderEdgeBar() {
+  redraw('bar');
+}
+function renderSel() {
+  redraw('sel');
+}
+document.addEventListener('pointerdown', e => (pressed = !!e.target.closest?.('#rows,#edgeBar,#sel')), true);
+function letGo() {
+  if (!pressed) return;
+  pressed = false;
+  settleSoon(); // after the click
+}
+for (const ev of ['pointerup', 'pointercancel', 'dragend']) document.addEventListener(ev, letGo, true);
+document.addEventListener('pointermove', e => e.buttons || letGo(), true);
+window.addEventListener('blur', letGo);
+// Enter held down on a button here would press it again and again, now that it keeps the focus
+document.addEventListener(
+  'keydown',
+  e => {
+    if (e.repeat && e.key === 'Enter' && e.target.closest?.('#rows button,#edgeBar button,#sel button')) e.preventDefault();
+  },
+  true
+);
+function renderAll() {
+  draw();
+  renderList();
+  renderSel();
+  renderEdgeBar();
+  renderExp();
+  renderSet();
+  renderTextBox();
+  capsUpdate();
+}
 function uncList() {
   const o = [];
   S.blocks.forEach((b, i) => {
@@ -78,9 +146,8 @@ function splitHere() {
     gotoEdge(k, false);
   }
 }
-function renderEdgeBar() {
+function drawEdgeBar() {
   const el = $('#edgeBar');
-  if (renderEdgeBar.typing || whilePressed()) return;
   if (!S.blocks.length) {
     el.hidden = true;
     return;
@@ -129,16 +196,18 @@ $('#edgeBar').addEventListener('click', e => {
   else if (x === 'undo') undo();
   else if (x === 'redo') redo();
 });
-// while a time is being typed the bar is not redrawn
-$('#edgeBar').addEventListener('input', () => (renderEdgeBar.typing = true));
+$('#edgeBar').addEventListener('input', () => {
+  typingTime = true;
+  PANELS.bar.late = true; // drawn again when the field is left, whatever was typed
+});
 $('#edgeBar').addEventListener('focusout', () => {
-  if (!renderEdgeBar.typing) return;
-  renderEdgeBar.typing = false;
-  setTimeout(renderEdgeBar, 0);
+  if (!typingTime) return;
+  typingTime = false;
+  settleSoon();
 });
 $('#edgeBar').addEventListener('change', e => {
   if (e.target.id === 'eT') {
-    renderEdgeBar.typing = false;
+    typingTime = false;
     const t = parseT(e.target.value);
     if (isNaN(t)) return renderEdgeBar();
     const i = blockOf(e.target); // a running analysis may have changed the numbering since it was drawn
@@ -149,60 +218,22 @@ $('#edgeBar').addEventListener('change', e => {
     setEdge(i, t);
   }
 });
-/* between pressing the mouse on a list, the bar or the panel and letting go nothing there is redrawn: the click would find its
-   button gone (leaving a name field redraws the list at that very moment) */
-let pressed = false;
-function whilePressed() {
-  if (pressed) renderAll.pending = true;
-  return pressed;
-}
-function letGo() {
-  if (!pressed) return;
-  pressed = false;
-  setTimeout(() => renderAll.pending && renderAll(), 0); // after the click
-}
-document.addEventListener('pointerdown', e => (pressed = !!e.target.closest?.('#rows,#edgeBar,#sel')), true);
-for (const ev of ['pointerup', 'pointercancel', 'dragend']) document.addEventListener(ev, letGo, true);
-document.addEventListener('pointermove', e => e.buttons || letGo(), true);
-window.addEventListener('blur', letGo);
-function renderAll() {
-  renderAll.pending = false;
-  draw();
-  renderList();
-  renderSel();
-  renderEdgeBar();
-  renderExp();
-  renderSet();
-  renderTextBox();
-  capsUpdate();
-}
-/* the list is not redrawn under the user's hands: while a name field has focus, while one hands its value over (then the next
-   field has no focus yet), or under the pointer during an analysis. listSettle draws what was put off */
-const inName = () => !!document.activeElement?.matches?.('input.nm,input.pn');
-function listSettle() {
-  if (!renderList.pending) return;
-  renderList.pending = false;
-  renderList();
-}
+// an edit made by leaving a name field
 function fromField(fn) {
-  renderList.hold = true;
+  handing = true;
   try {
     fn();
   } finally {
     setTimeout(() => {
-      renderList.hold = false;
-      listSettle();
+      handing = false;
+      settle();
     }, 0);
   }
 }
 const blockOf = el => S.blocks.findIndex(b => b.id === +el.dataset.id),
   partRow = el => (+el.dataset.t ? S.parts.findIndex(t => Math.abs(t - el.dataset.t) < 0.05) + 1 || -1 : 0);
-function renderList() {
-  if (whilePressed()) return;
-  if ((S.busy && listHover) || renderList.hold || inName()) {
-    renderList.pending = true;
-    return;
-  }
+let shownSel = -1; // the selected row when the list was last drawn: a new one is brought into view
+function drawList() {
   const rows = [],
     at = S.sel;
   let pi = 0,
@@ -252,8 +283,8 @@ function renderList() {
     ? `${S.busy ? '（分析中）' : ''}${n} 首歌　${t} 段講話　分成 ${ps.length + 1} 段　全長 ${fmt(S.dur)}`
     : '';
   const sel = $('#rows tr.sel');
-  if (sel && at !== renderList.last) showRow(sel);
-  renderList.last = at;
+  if (sel && at !== shownSel) showRow(sel);
+  shownSel = at;
   markNow(true);
 }
 $('#rows').addEventListener('change', e => {
@@ -299,7 +330,7 @@ $('#rows').addEventListener('keydown', e => {
   e.stopPropagation();
 });
 $('#rows').addEventListener('focusout', e => {
-  if (e.target.matches?.('input.nm,input.pn')) setTimeout(listSettle, 0);
+  if (e.target.matches?.('input.nm,input.pn')) settleSoon();
 });
 $('#rows').addEventListener('click', e => {
   const rm = e.target.closest('[data-rmp]');
@@ -323,13 +354,12 @@ $('#rows').addEventListener('dblclick', e => {
     vid.play().catch(() => {});
   }
 });
-let listHover = false;
 $('.list').addEventListener('pointerenter', () => {
   listHover = true;
 });
 $('.list').addEventListener('pointerleave', () => {
   listHover = false;
-  listSettle();
+  settle();
 });
 /* the block under the playhead is marked in the list; while playing with the timeline following, the list follows too (not while the pointer is over the list) */
 function showRow(r) {
@@ -339,10 +369,11 @@ function showRow(r) {
     hd = L.querySelector('thead')?.getBoundingClientRect().height || 0;
   if (a.top < c.top + hd || a.bottom > c.bottom) L.scrollTop += a.top - c.top - L.clientHeight / 2 + a.height / 2;
 } // off screen → bring it to the middle, with rows above and below
+let nowRow = -1;
 function markNow(force) {
   const k = vid.src ? blockAt(vid.currentTime || 0) : -1;
-  if (!force && k === markNow.k) return;
-  markNow.k = k;
+  if (!force && k === nowRow) return;
+  nowRow = k;
   $$('#rows tr.now').forEach(r => r.classList.remove('now'));
   const r = k >= 0 && $(`#rows tr.b[data-i="${k}"]`);
   if (r) {
@@ -351,13 +382,10 @@ function markNow(force) {
   }
 }
 vid.addEventListener('timeupdate', () => markNow(false));
-function renderSel() {
+function drawSel() {
   const el = $('#sel'),
     i = S.sel,
     b = S.blocks[i];
-  if (whilePressed()) return;
-  // not under the hands of someone correcting a sentence; 87-text draws it when the field is left
-  if ((renderSel.pending = !!document.activeElement?.closest?.('#sel .lx'))) return;
   if (!b) {
     el.innerHTML = '<p class="mute" style="margin:0">點選段落以編輯。</p>';
     return;

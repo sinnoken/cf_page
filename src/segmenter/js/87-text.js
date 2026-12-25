@@ -168,7 +168,7 @@ $('#sel').addEventListener('input', e => {
 $('#sel').addEventListener('focusout', e => {
   const x = e.target.closest?.('.lx');
   if (!x) return;
-  if (renderSel.pending) setTimeout(renderSel, 0);
+  settleSoon();
   const li = x.closest('li'),
     l = selLines[+li.dataset.k],
     v = x.textContent.replace(/\s+/g, ' ').trim();
