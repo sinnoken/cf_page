@@ -43,7 +43,13 @@ async function openWav(f) {
     sm.push({ offset: data[0] + k * frame, size: n * frame, cts: k, duration: n });
   }
   if (!sm.length) throw new Error('這個檔案的音軌是空的');
-  return soundSrc(f, sm, { ts: P.rate, raw: P, shift: 0, full: frames / P.rate, cfg: { codec: 'pcm', sampleRate: P.rate, numberOfChannels: P.ch } });
+  return soundSrc(f, sm, {
+    ts: P.rate,
+    raw: P,
+    shift: 0,
+    full: frames / P.rate,
+    cfg: { codec: 'pcm', sampleRate: P.rate, numberOfChannels: P.ch }
+  });
 }
 // `fmt `: whole numbers (1), floats (3), or "extensible" (0xFFFE), which names one of the two further on. The width is that of the
 // container (24 bits may sit in 4 bytes)
@@ -53,7 +59,13 @@ function wavFormat(b) {
   let tag = dv.getUint16(0, true);
   if (tag === 0xfffe && b.length >= 26) tag = dv.getUint16(24, true);
   const ch = dv.getUint16(2, true),
-    P = { rate: dv.getUint32(4, true), ch, bits: ch ? (dv.getUint16(12, true) / ch) * 8 : 0, float: tag === 3, be: false };
+    P = {
+      rate: dv.getUint32(4, true),
+      ch,
+      bits: ch ? (dv.getUint16(12, true) / ch) * 8 : 0,
+      float: tag === 3,
+      be: false
+    };
   return (tag === 1 || tag === 3) && P.rate >= 1000 && (P.float ? [32, 64] : [16, 24, 32]).includes(P.bits) ? P : null;
 }
 // `COMM`: big-endian unless AIFC says `sowt`; the rate is an 80-bit float
@@ -61,6 +73,17 @@ function aiffFormat(b, kind) {
   const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
   if (b.length < 18) return null;
   const how = kind === 'AIFC' && b.length >= 22 ? four(b, 18).toLowerCase() : 'none',
-    P = { rate: (dv.getUint32(10) * 2 ** 32 + dv.getUint32(14)) * 2 ** ((dv.getUint16(8) & 0x7fff) - 16446), ch: dv.getUint16(0), bits: Math.ceil(dv.getUint16(6) / 8) * 8, float: how[0] === 'f', be: how !== 'sowt' };
-  return ['none', 'twos', 'sowt', 'fl32', 'fl64'].includes(how) && P.ch && P.rate >= 1000 && (P.float ? [32, 64] : [16, 24, 32]).includes(P.bits) ? P : null;
+    P = {
+      rate: (dv.getUint32(10) * 2 ** 32 + dv.getUint32(14)) * 2 ** ((dv.getUint16(8) & 0x7fff) - 16446),
+      ch: dv.getUint16(0),
+      bits: Math.ceil(dv.getUint16(6) / 8) * 8,
+      float: how[0] === 'f',
+      be: how !== 'sowt'
+    };
+  return ['none', 'twos', 'sowt', 'fl32', 'fl64'].includes(how) &&
+    P.ch &&
+    P.rate >= 1000 &&
+    (P.float ? [32, 64] : [16, 24, 32]).includes(P.bits)
+    ? P
+    : null;
 }

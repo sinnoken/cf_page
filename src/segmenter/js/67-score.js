@@ -44,7 +44,8 @@ function parseGT(text) {
       name = m[3] || '';
       // an English type word with more text after it may be the start of a title ("Talk to me", "Song for you"):
       // it is a label only in lower case, and "song …" keeps every word (the type is song either way); MC is always a label
-      if (name && /^[a-z]+$/i.test(m[2]) && !/^mc$/i.test(m[2]) && (ty === 'song' || m[2] !== m[2].toLowerCase())) ty = null;
+      if (name && /^[a-z]+$/i.test(m[2]) && !/^mc$/i.test(m[2]) && (ty === 'song' || m[2] !== m[2].toLowerCase()))
+        ty = null;
       // a YouTube-style set list ("00:04:12 song title / artist"): every line is a song start; intros/SE are not songs
       if (!ty) {
         name = (m[2] + ' ' + (m[3] || '')).trim();

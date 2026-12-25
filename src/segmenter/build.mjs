@@ -11,7 +11,11 @@ const SRC = path.dirname(fileURLToPath(import.meta.url)),
   rd = f => fs.readFileSync(path.join(SRC, f), 'utf8');
 const b64 = buf => '\n' + buf.toString('base64').replace(/.{1,1000}/g, '$&\n');
 
-const js = rd('js/ORDER').split('\n').filter(Boolean).map(n => rd(`js/${n}.js`)).join('');
+const js = rd('js/ORDER')
+  .split('\n')
+  .filter(Boolean)
+  .map(n => rd(`js/${n}.js`))
+  .join('');
 new Function(js.replace(/\bimport\.meta\b/g, '({})')); // syntax check: a broken module would only fail in the browser
 
 const page = rd('index.html').replace(/@@([^@]+)@@/g, (_, k) => {
@@ -24,7 +28,9 @@ const page = rd('index.html').replace(/@@([^@]+)@@/g, (_, k) => {
   throw new Error('unknown placeholder ' + k);
 });
 // every block the code reads with embBytes('id', …) must exist: a missing one only fails when it is used
-const missing = [...js.matchAll(/embBytes\('(\w+)'/g)].map(m => m[1]).filter(id => !page.includes(`<script id="${id}"`));
+const missing = [...js.matchAll(/embBytes\('(\w+)'/g)]
+  .map(m => m[1])
+  .filter(id => !page.includes(`<script id="${id}"`));
 if (missing.length) throw new Error('page is missing data blocks: ' + missing.join(', '));
 
 const out = path.join(APP, 'index.html'),

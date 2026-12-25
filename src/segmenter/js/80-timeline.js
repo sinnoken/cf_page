@@ -16,7 +16,9 @@ function fit() {
 new ResizeObserver(fit).observe(fig);
 // moved to a screen of another density: sharp again, though the size stays the same
 (function watch() {
-  matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`).addEventListener('change', () => (fit(), watch()), { once: true });
+  matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`).addEventListener('change', () => (fit(), watch()), {
+    once: true
+  });
 })();
 const LY = { ov: [2, 18], ru: [30, 20], bl: [52, 64], cu: [120, 48] };
 const tx = t => ((t - S.view.t0) / S.view.span) * W,

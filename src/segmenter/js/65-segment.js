@@ -82,7 +82,7 @@ function segment(c, C, ctx = coreCtx()) {
       items.push({ k: 'gap', s: r.s, e: r.e, d });
     }
   }
-  for (let chg = true; chg;) {
+  for (let chg = true; chg; ) {
     chg = false;
     for (let i = 1; i < items.length - 1; i++) {
       const g = items[i],
@@ -371,8 +371,7 @@ function bestCuts(T, sc, pri, most, end = T) {
   }
   return Array.from(best[n - 1], (v, m) => {
     const cuts = [];
-    if (v > -Infinity)
-      for (let b = arg[n - 1][m], k = m; b > 0; b = arg[b][k], count && k--) cuts.unshift(b);
+    if (v > -Infinity) for (let b = arg[n - 1][m], k = m; b > 0; b = arg[b][k], count && k--) cuts.unshift(b);
     return { v: m && v < -1e8 ? -Infinity : v, cuts }; // a number that takes songs under 30 s is not offered
   });
 }
@@ -418,7 +417,7 @@ function splitB(B, ctx = coreCtx(), want = 0) {
   // a stretch = songs plus the short non-talk gaps between them (< talkRunMin): the rules' short gaps are candidates too, kept only if chosen
   const isGap = b => b.type !== 'song' && b.type !== 'talk' && b.e - b.s < P.talkRunMin,
     items = []; // the show in order: blocks that stay as they are, and stretches
-  for (let i = 0; i < B.length;) {
+  for (let i = 0; i < B.length; ) {
     if (B[i].type !== 'song') {
       items.push(B[i]);
       i++;
@@ -608,8 +607,7 @@ function resegment(msg, names) {
   const C = UI.cfg(),
     gen = decide(S.cur, C),
     n = songCount(gen);
-  if (C.songs && n !== C.songs)
-    msg = `切不出 ${C.songs} 首，已切成最接近的 ${n} 首${names ? '，並依序套用歌名' : ''}`;
+  if (C.songs && n !== C.songs) msg = `切不出 ${C.songs} 首，已切成最接近的 ${n} 首${names ? '，並依序套用歌名' : ''}`;
   docEdit(() => {
     opPartsAuto([]);
     docGenerated(gen, { parts: B => planParts(B, C) });

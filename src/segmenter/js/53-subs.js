@@ -149,11 +149,13 @@ function subCharTimes(l, c, L) {
   // after), so a pause that follows is not counted as speech
   if (Array.isArray(l.w)) {
     const p = ch => /[\p{P}\p{S}\s]/u.test(ch);
-    for (let i = 1; i < n; i++) if (st[i] == null && en[i - 1] != null && p(c[i]) && !SUB_OPEN.test(c[i])) st[i] = en[i] = en[i - 1];
-    for (let i = n - 2; i >= 0; i--) if (st[i] == null && st[i + 1] != null && SUB_OPEN.test(c[i])) st[i] = en[i] = st[i + 1];
+    for (let i = 1; i < n; i++)
+      if (st[i] == null && en[i - 1] != null && p(c[i]) && !SUB_OPEN.test(c[i])) st[i] = en[i] = en[i - 1];
+    for (let i = n - 2; i >= 0; i--)
+      if (st[i] == null && st[i + 1] != null && SUB_OPEN.test(c[i])) st[i] = en[i] = st[i + 1];
   }
   // fill runs without timing proportionally between the neighbouring known times (or the sentence ends)
-  for (let i = 0; i < n;) {
+  for (let i = 0; i < n; ) {
     if (st[i] != null) {
       i++;
       continue;
@@ -213,7 +215,10 @@ function subLayout(c, a, b, cuts, L, o) {
   return best ? [S(a, best.k), S(best.k, b)] : null;
 }
 function subCues(lines, lang, opts) {
-  const o = Object.assign({ fps: 30, maxLines: 2, minDur: 5 / 6, maxDur: 7, chainGap: 0.5, gapFrames: 2, pause: 0.5 }, opts || {});
+  const o = Object.assign(
+    { fps: 30, maxLines: 2, minDur: 5 / 6, maxDur: 7, chainGap: 0.5, gapFrames: 2, pause: 0.5 },
+    opts || {}
+  );
   const gap = o.gapFrames / o.fps,
     r3 = x => Math.round(x * 1000) / 1000,
     all = [];

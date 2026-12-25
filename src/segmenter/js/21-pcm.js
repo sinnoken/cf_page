@@ -3,7 +3,21 @@
    not count such a track as sound, and it makes one object per audio frame (3 GB for ten minutes), so these tracks are hidden from
    it and read here: the description (stsd), the table (stts, stsc, stco/co64, stsz) and the numbers themselves. What comes out has
    the shape of a compressed track (src.sm) and a stand-in for the decoder, so that reading, holes and cut-off files work as for AAC. */
-const UNCOMPRESSED = ['sowt', 'twos', 'in24', 'in32', 'fl32', 'fl64', 'lpcm', 'ipcm', 'fpcm', 'raw ', 'NONE', 'ulaw', 'alaw'];
+const UNCOMPRESSED = [
+  'sowt',
+  'twos',
+  'in24',
+  'in32',
+  'fl32',
+  'fl64',
+  'lpcm',
+  'ipcm',
+  'fpcm',
+  'raw ',
+  'NONE',
+  'ulaw',
+  'alaw'
+];
 const four = (u, a) => String.fromCharCode(u[a], u[a + 1], u[a + 2], u[a + 3]);
 /* every sound track of a moov, in the order of the file: { at: where the word "trak" stands, id, fmt, ts, len, elst, stsd, stts, … }
    (the boxes as [start, end) of their content) */
@@ -36,7 +50,9 @@ function soundV2(u, T) {
   if (!T) return null;
   const dv = new DataView(u.buffer, u.byteOffset, u.byteLength),
     a = T.stsd[0] + 8;
-  return T.fmt !== 'ipcm' && T.fmt !== 'fpcm' && a + 72 <= T.stsd[1] && dv.getUint16(a + 16) === 2 ? { rate: dv.getFloat64(a + 40), ch: dv.getUint32(a + 48) } : null;
+  return T.fmt !== 'ipcm' && T.fmt !== 'fpcm' && a + 72 <= T.stsd[1] && dv.getUint16(a + 16) === 2
+    ? { rate: dv.getFloat64(a + 40), ch: dv.getUint32(a + 48) }
+    : null;
 }
 /* How the numbers are stored: { rate, ch, bits, float, be }, or { bad: why } for a kind that is not read here.
    QuickTime has three versions of the description; in version 2 the real values stand behind the old header. Byte order: the name
@@ -48,7 +64,13 @@ function pcmFormat(u, T) {
     fmt = T.fmt,
     iso = fmt === 'ipcm' || fmt === 'fpcm',
     ver = iso ? 0 : dv.getUint16(a + 16),
-    P = { rate: dv.getUint32(a + 32) / 65536, ch: dv.getUint16(a + 24), bits: dv.getUint16(a + 26), float: fmt[0] === 'f', be: true };
+    P = {
+      rate: dv.getUint32(a + 32) / 65536,
+      ch: dv.getUint16(a + 24),
+      bits: dv.getUint16(a + 26),
+      float: fmt[0] === 'f',
+      be: true
+    };
   let p = a + 36 + (ver === 1 ? 16 : 0),
     flags = 0,
     enda = 0,
@@ -82,7 +104,8 @@ function pcmFormat(u, T) {
     P.be = enda !== 1;
     P.bits = +fmt.slice(2);
   } else if (fmt !== 'twos') return { bad: `${fmt.trim()} ${P.bits} 位元` }; // 8-bit, µ-law and the like: old telephone and game formats
-  if (!P.bits || !(P.float ? [32, 64] : [16, 24, 32]).includes(P.bits)) return { bad: fmt.trim() + (P.bits ? ` ${P.bits} 位元` : '') };
+  if (!P.bits || !(P.float ? [32, 64] : [16, 24, 32]).includes(P.bits))
+    return { bad: fmt.trim() + (P.bits ? ` ${P.bits} 位元` : '') };
   if (!(P.rate >= 1000) || !P.ch) return { bad: '取樣率或聲道數不明' };
   return P;
 }
@@ -147,8 +170,10 @@ function pcmPlane(u, P, c, m) {
   if (P.float) for (let k = 0; k < n; k++, p += step) m[k] = B === 4 ? dv.getFloat32(p, le) : dv.getFloat64(p, le);
   else if (B === 2) for (let k = 0; k < n; k++, p += step) m[k] = dv.getInt16(p, le) / 32768;
   else if (B === 4) for (let k = 0; k < n; k++, p += step) m[k] = dv.getInt32(p, le) / 2147483648;
-  else if (le) for (let k = 0; k < n; k++, p += step) m[k] = (((u[p] | (u[p + 1] << 8) | (u[p + 2] << 16)) << 8) >> 8) / 8388608;
-  else for (let k = 0; k < n; k++, p += step) m[k] = ((((u[p] << 16) | (u[p + 1] << 8) | u[p + 2]) << 8) >> 8) / 8388608;
+  else if (le)
+    for (let k = 0; k < n; k++, p += step) m[k] = (((u[p] | (u[p + 1] << 8) | (u[p + 2] << 16)) << 8) >> 8) / 8388608;
+  else
+    for (let k = 0; k < n; k++, p += step) m[k] = ((((u[p] << 16) | (u[p + 1] << 8) | u[p + 2]) << 8) >> 8) / 8388608;
 }
 /* in place of an AudioDecoder (see getDec): a "packet" is a piece of the table, what comes out looks like AudioData */
 function pcmDecoder(src) {
@@ -159,7 +184,14 @@ function pcmDecoder(src) {
     state: 'configured',
     decode({ timestamp, data }) {
       const n = Math.floor(data.length / ((P.bits >> 3) * P.ch));
-      o.h?.({ numberOfFrames: n, numberOfChannels: P.ch, sampleRate: P.rate, timestamp, copyTo: (m, { planeIndex }) => pcmPlane(data, P, planeIndex, m), close() {} });
+      o.h?.({
+        numberOfFrames: n,
+        numberOfChannels: P.ch,
+        sampleRate: P.rate,
+        timestamp,
+        copyTo: (m, { planeIndex }) => pcmPlane(data, P, planeIndex, m),
+        close() {}
+      });
     },
     async flush() {},
     close() {}
@@ -168,7 +200,12 @@ function pcmDecoder(src) {
 /* what openMP4 needs of an uncompressed track: { sm, ts, cfg, raw, full, edits }; throws when it is a kind that cannot be read */
 function pcmTrack(u, T, fragmented, f, how) {
   const P = pcmFormat(u, T),
-    no = why => needsFfmpeg(f, `這個檔案的聲音是未壓縮的 ${T.fmt.trim()}，但${why}，這裡讀不了。可以${how === 'keep' ? '只把音軌轉成 AAC、影片不重新編碼' : '先轉成 AAC'}`, how);
+    no = why =>
+      needsFfmpeg(
+        f,
+        `這個檔案的聲音是未壓縮的 ${T.fmt.trim()}，但${why}，這裡讀不了。可以${how === 'keep' ? '只把音軌轉成 AAC、影片不重新編碼' : '先轉成 AAC'}`,
+        how
+      );
   if (['raw ', 'NONE', 'ulaw', 'alaw'].includes(T.fmt)) throw noCodec(f, T.fmt.trim(), how === 'keep'); // old telephone and game formats
   if (P.bad) throw no(`是少見的存法（${P.bad}）`);
   /* What the description says about width and rate is often not what was written: version 1 says 16 bits for in24 and fl32, a
@@ -184,7 +221,22 @@ function pcmTrack(u, T, fragmented, f, how) {
   if (!sm.length) throw no(fragmented ? '存成一小段一小段' : '取樣表的寫法很少見');
   const entries = [];
   if (T.elst)
-    for (let k = 0, v = u[T.elst[0]], p = T.elst[0] + 8, n = dv.getUint32(T.elst[0] + 4); k < n && p + (v ? 20 : 12) <= T.elst[1]; k++, p += v ? 20 : 12)
-      entries.push(v ? { segment_duration: Number(dv.getBigUint64(p)), media_time: Number(dv.getBigInt64(p + 8)) } : { segment_duration: dv.getUint32(p), media_time: dv.getInt32(p + 4) });
-  return { sm, ts: T.ts, raw: P, full: T.len / T.ts, edits: { edts: { elst: { entries } } }, cfg: { codec: 'pcm', sampleRate: P.rate, numberOfChannels: P.ch } };
+    for (
+      let k = 0, v = u[T.elst[0]], p = T.elst[0] + 8, n = dv.getUint32(T.elst[0] + 4);
+      k < n && p + (v ? 20 : 12) <= T.elst[1];
+      k++, p += v ? 20 : 12
+    )
+      entries.push(
+        v
+          ? { segment_duration: Number(dv.getBigUint64(p)), media_time: Number(dv.getBigInt64(p + 8)) }
+          : { segment_duration: dv.getUint32(p), media_time: dv.getInt32(p + 4) }
+      );
+  return {
+    sm,
+    ts: T.ts,
+    raw: P,
+    full: T.len / T.ts,
+    edits: { edts: { elst: { entries } } },
+    cfg: { codec: 'pcm', sampleRate: P.rate, numberOfChannels: P.ch }
+  };
 }

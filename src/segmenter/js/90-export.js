@@ -25,9 +25,7 @@ function renderExp() {
   $('#xDf').disabled = !(fps === 29.97 || fps === 59.94);
   // only the fields and the note that matter for the chosen format
   // srt/vtt keep the frame rate (2-frame gaps between subtitles) but not the timecode options
-  $$('[data-pane=exp] .xtc').forEach(
-    l => (l.hidden = !(TCF[f] || []).includes(l.querySelector('input,select').id))
-  );
+  $$('[data-pane=exp] .xtc').forEach(l => (l.hidden = !(TCF[f] || []).includes(l.querySelector('input,select').id)));
   $('#xNote').textContent =
     {
       yt: '選某一個分段時，時間從該分段開頭算起。',
@@ -44,7 +42,12 @@ function renderExp() {
   $$('[data-pane=exp] .xsn').forEach(l => (l.hidden = !['srt', 'vtt'].includes(f)));
   const x =
       f === 'json'
-        ? { text: S.blocks.length ? JSON.stringify(project()) : '', name: `${baseName()}${part ? `_part${part}` : ''}.json`, mime: 'application/json', warn: [] }
+        ? {
+            text: S.blocks.length ? JSON.stringify(project()) : '',
+            name: `${baseName()}${part ? `_part${part}` : ''}.json`,
+            mime: 'application/json',
+            warn: []
+          }
         : exportText(f, s, { fps, df, hour: $('#x1h').checked, talk: $('#xTalk').checked, part }),
     w = [...x.warn];
   $('#xOut').value = f === 'json' ? '（專案檔包含分析曲線，請直接下載。之後可用「載入專案檔」打開。）' : x.text;

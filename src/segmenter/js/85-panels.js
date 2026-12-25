@@ -58,7 +58,8 @@ window.addEventListener('blur', letGo);
 document.addEventListener(
   'keydown',
   e => {
-    if (e.repeat && e.key === 'Enter' && e.target.closest?.('#rows button,#edgeBar button,#sel button')) e.preventDefault();
+    if (e.repeat && e.key === 'Enter' && e.target.closest?.('#rows button,#edgeBar button,#sel button'))
+      e.preventDefault();
   },
   true
 );
@@ -404,7 +405,8 @@ function drawSel() {
     i = S.sel,
     b = S.blocks[i];
   if (!b) {
-    el.innerHTML = '<p class="mute" style="margin:0">在時間軸或清單點一個段落，就能改類型、加分段點、轉錄或辨識歌詞。</p>';
+    el.innerHTML =
+      '<p class="mute" style="margin:0">在時間軸或清單點一個段落，就能改類型、加分段點、轉錄或辨識歌詞。</p>';
     return;
   }
   const cut = S.parts.some(t => Math.abs(t - b.s) < 1),

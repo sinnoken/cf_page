@@ -103,7 +103,8 @@ async function recogniseLyric(i, how) {
   const b = S.blocks[i];
   if (!b || !S.src || S.opening) return toast('請先開啟這支影片');
   if (S.busy) return toast('分析完成後才能辨識');
-  const a = how === 'all' ? b.s : how === 'here' ? clamp(vid.currentTime, b.s, b.e) : Math.max(b.s, (b.s + b.e) / 2 - 15),
+  const a =
+      how === 'all' ? b.s : how === 'here' ? clamp(vid.currentTime, b.s, b.e) : Math.max(b.s, (b.s + b.e) / 2 - 15),
     z = how === 'all' ? b.e : Math.min(b.e, a + 30);
   if (z - a < 3) return toast('可辨識的範圍太短');
   if (!(await lyricSnippet(b, a, z))) return;

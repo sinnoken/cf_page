@@ -20,7 +20,16 @@ async function runAnalysis() {
     S.P = res.P;
     try {
       const { shift, outSr, chan } = R.src;
-      await idb.set(R.key, { ...res.store, dur: R.dur, mode: R.mode, env: S.env, at: Date.now(), shift, outSr, chan: chan || undefined });
+      await idb.set(R.key, {
+        ...res.store,
+        dur: R.dur,
+        mode: R.mode,
+        env: S.env,
+        at: Date.now(),
+        shift,
+        outSr,
+        chan: chan || undefined
+      });
     } catch (e) {
       perr('cache write: ' + e.message);
     }
@@ -30,8 +39,7 @@ async function runAnalysis() {
     UI.notice(
       (R.full
         ? `完整分析完成：${songs} 首歌、${parts} 個分段`
-        : `分析完成：${songs} 首歌、${parts} 個分段（抽樣 ${R.n.probes} 處）`) +
-        more,
+        : `分析完成：${songs} 首歌、${parts} 個分段（抽樣 ${R.n.probes} 處）`) + more,
       !!more
     );
   } catch (e) {
@@ -79,7 +87,10 @@ function closing(R) {
     // fell back to the rules alone: the last word must not read like a normal result
     R.noModel && `${MN[R.C.model]} 沒有載入（${R.noModel}），這是簡易模式的結果，比較粗略；排除後請按「重新分析」`
   ];
-  return more.filter(Boolean).map(x => '。' + x).join('');
+  return more
+    .filter(Boolean)
+    .map(x => '。' + x)
+    .join('');
 }
 function newRun(C) {
   const f = S.file,
@@ -137,7 +148,9 @@ async function loadModels(R) {
   } catch (e) {
     console.warn(e);
     perr(m + ' load: ' + e.message);
-    R.noModel = /Failed to fetch|NetworkError|Load failed|HTTP \d/.test(e.message) ? '連不上網路或檔案下載失敗' : e.message;
+    R.noModel = /Failed to fetch|NetworkError|Load failed|HTTP \d/.test(e.message)
+      ? '連不上網路或檔案下載失敗'
+      : e.message;
     UI.notice(`${MN[m]} 載入失敗，改用簡易模式：` + e.message, true);
   }
   const ok = R.models[m];

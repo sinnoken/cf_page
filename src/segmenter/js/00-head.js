@@ -62,7 +62,12 @@ const S = {
     this.selId = this.blocks[i]?.id ?? null;
   },
   get edge() {
-    return Math.max(0, this.blocks.findIndex(b => b.id === this.edgeId)) || -1;
+    return (
+      Math.max(
+        0,
+        this.blocks.findIndex(b => b.id === this.edgeId)
+      ) || -1
+    );
   },
   set edge(i) {
     this.edgeId = (i > 0 && this.blocks[i]?.id) || null;

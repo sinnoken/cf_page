@@ -167,7 +167,10 @@ async function openMP4(f) {
     pos += size;
   }
   // the table of where everything lies is written last: without it no program can read the file, so no advice to convert it
-  if (!moov && media) throw new Error('這個影片不完整：沒有下載完，或錄影時中斷了，缺少讀取需要的索引。請重新下載，或先用修復工具（例如 untrunc）處理');
+  if (!moov && media)
+    throw new Error(
+      '這個影片不完整：沒有下載完，或錄影時中斷了，缺少讀取需要的索引。請重新下載，或先用修復工具（例如 untrunc）處理'
+    );
   if (!moov) return null;
   const tot = parts.reduce((a, p) => a + p.length, 0),
     ab = new ArrayBuffer(tot),
@@ -210,7 +213,10 @@ async function openMP4(f) {
       end = z ? z.cts + z.duration : 0;
     sm = sm.concat(fragSamples(moovB, moofs, at.id, end).filter(x => x.cts >= end));
   }
-  if (!sm.length) throw moofs.length ? needsFfmpeg(f, '讀不懂這個 MP4，檔案可能不完整。可以先重新封裝再開', 'mp4') : new Error('這個檔案的音軌是空的');
+  if (!sm.length)
+    throw moofs.length
+      ? needsFfmpeg(f, '讀不懂這個 MP4，檔案可能不完整。可以先重新封裝再開', 'mp4')
+      : new Error('這個檔案的音軌是空的');
   const dsi = d => {
     if (!d) return null;
     if (d.tag === 5 && d.data) return d.data;
@@ -228,11 +234,21 @@ async function openMP4(f) {
   }
   if (!('AudioDecoder' in window)) throw new Error('這個瀏覽器讀不了影片的聲音，請改用 Chrome 或 Edge');
   // QuickTime's version 2 description keeps the real rate and channels where mp4box does not look
-  const v2 = soundV2(moovB, snd.find(T => T.id === at.id)),
+  const v2 = soundV2(
+      moovB,
+      snd.find(T => T.id === at.id)
+    ),
     cfg = await pickCodec(at.codec || 'mp4a', desc, v2?.rate || at.audio.sample_rate, v2?.ch || at.audio.channel_count);
   if (!cfg) throw noCodec(f, at.codec, vt);
   const ts = trak.mdia.mdhd.timescale;
-  return soundSrc(f, sm, { ts, cfg, shift: editShift(trak, mp.moov.mvhd.timescale, ts), full: at.duration > 0 ? at.duration / at.timescale : 0, frag: moofs.length, vt });
+  return soundSrc(f, sm, {
+    ts,
+    cfg,
+    shift: editShift(trak, mp.moov.mvhd.timescale, ts),
+    full: at.duration > 0 ? at.duration / at.timescale : 0,
+    frag: moofs.length,
+    vt
+  });
 }
 /* The part of opening that compressed and uncompressed sound share: how the sound lies in the file, what is missing at its end,
    where it starts. o: ts, cfg, shift, full (the length the file states, 0 = unknown), frag (number of moof boxes), vt (the picture),
@@ -340,7 +356,14 @@ async function pickCodec(codec, desc, sr, ch) {
 }
 // .codec: openSound may still try to decode the whole file
 const noCodec = (f, codec, vt) =>
-  Object.assign(needsFfmpeg(f, `瀏覽器無法解碼這個檔案的聲音（${codec}）。可以${vt ? '只把音軌轉成 AAC、影片不重新編碼' : '先轉成 AAC'}，幾分鐘就好`, vt ? 'keep' : 'sound'), { codec });
+  Object.assign(
+    needsFfmpeg(
+      f,
+      `瀏覽器無法解碼這個檔案的聲音（${codec}）。可以${vt ? '只把音軌轉成 AAC、影片不重新編碼' : '先轉成 AAC'}，幾分鐘就好`,
+      vt ? 'keep' : 'sound'
+    ),
+    { codec }
+  );
 /* The sound of a file, whatever it is: MP4/MOV and WAV/AIFF piece by piece, anything else decoded whole. So is a small MP4 whose sound the
    piecewise decoder refuses but the whole-file one may know (AAC at 96 kHz, Apple Lossless, FLAC); when that fails too, the first
    reason is the one to tell. Not for the rest (AC-3, DTS): a big video would be read into memory only to fail. */
@@ -363,8 +386,7 @@ async function openSound(f, onWhole) {
   }
 }
 async function openDecoded(f) {
-  if (f.size > 1.6e9)
-    throw needsFfmpeg(f, '這個格式只支援 1.5 GB 以內的檔案。請先換成 MP4（不重新編碼，很快）', 'mp4');
+  if (f.size > 1.6e9) throw needsFfmpeg(f, '這個格式只支援 1.5 GB 以內的檔案。請先換成 MP4（不重新編碼，很快）', 'mp4');
   const ab = await f.arrayBuffer().catch(e => {
     throw fileGone(e);
   });
@@ -608,7 +630,11 @@ async function readMP4(src, t0, t1, onChunk, opt) {
       src.st.bytes += end - start;
       for (let k = i; k < j; k++) {
         const s = sm[k];
-        const pk = { type: 'key', timestamp: Math.round((s.cts * 1e6) / ts), data: buf.subarray(s.offset - start, s.offset - start + s.size) };
+        const pk = {
+          type: 'key',
+          timestamp: Math.round((s.cts * 1e6) / ts),
+          data: buf.subarray(s.offset - start, s.offset - start + s.size)
+        };
         dec.decode(src.raw ? pk : new EncodedAudioChunk(pk));
       }
       pend += end - start;

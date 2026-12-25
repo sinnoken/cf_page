@@ -38,6 +38,8 @@
 
 改程式後要把 `js/45-perf.js` 的 `VER` 一起更新，重新打包，再連同原始碼一起提交。
 
+排版用 `prettier --print-width 120 --single-quote --arrow-parens avoid --trailing-comma none --write js/*.js style.css`。
+
 ## 檔案
 
 - `index.html`：頁面骨架，`@@…@@` 是打包時填入的位置

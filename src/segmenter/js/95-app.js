@@ -93,7 +93,19 @@ async function openFile(f) {
     if (no !== openNo) return;
     openEnd();
     // a message that ends in an ffmpeg line: it can be copied, and stays long enough for that
-    return toast(e.message, true, e.cmd && { label: '複製指令', ms: 30000, fn: () => navigator.clipboard.writeText(e.cmd).then(() => toast('已複製指令'), () => toast(e.cmd, true)) });
+    return toast(
+      e.message,
+      true,
+      e.cmd && {
+        label: '複製指令',
+        ms: 30000,
+        fn: () =>
+          navigator.clipboard.writeText(e.cmd).then(
+            () => toast('已複製指令'),
+            () => toast(e.cmd, true)
+          )
+      }
+    );
   }
   try {
     setProg(0.5, '檢測環境（GPU、硬碟、音訊解碼）…');
@@ -239,7 +251,10 @@ async function openProject(f) {
       $('#fname').textContent = (p.file?.name || '專案') + '（尚未開啟影片，開啟同一支影片即可預覽與辨識歌詞）';
     }
     renderAll();
-    toast(closed ? '已載入專案檔。它和剛才的影片不是同一場，影片已關閉' : '已載入專案檔' + movedNote(p), closed || !!(p.moved || p.heard));
+    toast(
+      closed ? '已載入專案檔。它和剛才的影片不是同一場，影片已關閉' : '已載入專案檔' + movedNote(p),
+      closed || !!(p.moved || p.heard)
+    );
   } catch (err) {
     toast('無法載入專案檔：' + err.message, true);
   }

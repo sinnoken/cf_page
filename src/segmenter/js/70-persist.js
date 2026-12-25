@@ -18,9 +18,7 @@ function storedCurves(c) {
   }
   return {
     ...q,
-    env: S.env
-      ? b64e(Uint8Array.from(S.env, v => (isNaN(v) ? 0 : clamp(Math.round((v + 80) * 3), 1, 255))))
-      : undefined
+    env: S.env ? b64e(Uint8Array.from(S.env, v => (isNaN(v) ? 0 : clamp(Math.round((v + 80) * 3), 1, 255)))) : undefined
   };
 }
 function project() {
@@ -47,7 +45,8 @@ function project() {
 function readProject(p) {
   const num = v => typeof v === 'number' && isFinite(v);
   if (!Array.isArray(p?.blocks)) throw new Error('不是演出分段器的專案檔');
-  if (p.blocks.some(b => !b || !Object.hasOwn(TYPES, b.type) || !num(b.s) || !num(b.e))) throw new Error('段落資料不完整');
+  if (p.blocks.some(b => !b || !Object.hasOwn(TYPES, b.type) || !num(b.s) || !num(b.e)))
+    throw new Error('段落資料不完整');
   const B = p.blocks
     .map(b => {
       const o = { ...b, name: String(b.name ?? ''), conf: num(b.conf) ? b.conf : 1 };
@@ -56,7 +55,9 @@ function readProject(p) {
           ...o.text,
           s: num(o.text.s) ? o.text.s : b.s,
           e: num(o.text.e) ? o.text.e : b.e,
-          lines: (Array.isArray(o.text.lines) ? o.text.lines : []).filter(l => num(l?.s) && num(l.e) && typeof l.t === 'string'),
+          lines: (Array.isArray(o.text.lines) ? o.text.lines : []).filter(
+            l => num(l?.s) && num(l.e) && typeof l.t === 'string'
+          ),
           r: (Array.isArray(o.text.r) ? o.text.r : []).filter(r => num(r?.s) && num(r.e) && r.e > r.s)
         };
       return o;
@@ -92,7 +93,12 @@ function rebase(p, src) {
     blocks = p.blocks
       .map(b => {
         const o = { ...b, s: r1(b.s), e: r1(b.e) };
-        if (b.text) o.text = { ...mv(b.text), lines: b.text.lines.map(l => ({ ...mv(l), ...(l.w ? { w: l.w.map(mv) } : {}) })), r: b.text.r.map(mv) };
+        if (b.text)
+          o.text = {
+            ...mv(b.text),
+            lines: b.text.lines.map(l => ({ ...mv(l), ...(l.w ? { w: l.w.map(mv) } : {}) })),
+            r: b.text.r.map(mv)
+          };
         return o;
       })
       .filter(b => b.e > 0);
@@ -112,8 +118,9 @@ function rebase(p, src) {
   };
 }
 const movedNote = p =>
-  (p.moved ? `。這支影片的聲音從 ${(S.shift || 0).toFixed(1)} 秒開始，時間已對齊畫面${S.cur ? '' : '；要調參數或重算請先重新分析'}` : '') +
-  (p.heard && !S.cur ? '。上次分析聽的是另一個聲道（幾乎沒有聲音），曲線和波形已清掉，請重新分析' : '');
+  (p.moved
+    ? `。這支影片的聲音從 ${(S.shift || 0).toFixed(1)} 秒開始，時間已對齊畫面${S.cur ? '' : '；要調參數或重算請先重新分析'}`
+    : '') + (p.heard && !S.cur ? '。上次分析聽的是另一個聲道（幾乎沒有聲音），曲線和波形已清掉，請重新分析' : '');
 // p: from readProject
 function applyProject(p) {
   cancelText();
@@ -206,7 +213,10 @@ addEventListener('beforeunload', e => {
 });
 // opening something else would drop edits that are stored nowhere
 const mayDrop = () =>
-  !SAVED.lost || confirm('目前這一場改過的內容還沒存起來，打開別的就會不見。\n\n按「取消」可以先到「匯出」分頁下載專案檔。要直接打開嗎？');
+  !SAVED.lost ||
+  confirm(
+    '目前這一場改過的內容還沒存起來，打開別的就會不見。\n\n按「取消」可以先到「匯出」分頁下載專案檔。要直接打開嗎？'
+  );
 // the transcript as an older version stored it, kept once beside the show before it is saved in the new form
 function keepV1(k, p) {
   const T = p.v >= 2 ? [] : p.blocks.filter(b => b.text).map(({ s, e, text }) => ({ s, e, text }));

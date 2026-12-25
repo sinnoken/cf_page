@@ -85,7 +85,10 @@ function vttText(a, z) {
   return (
     'WEBVTT\n\n' +
     allCues(a, z)
-      .map(c => `${vttTime(c.s)} --> ${vttTime(c.e)}\n${c.text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}\n`)
+      .map(
+        c =>
+          `${vttTime(c.s)} --> ${vttTime(c.e)}\n${c.text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}\n`
+      )
       .join('\n')
   );
 }

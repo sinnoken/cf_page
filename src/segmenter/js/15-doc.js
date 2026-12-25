@@ -38,7 +38,8 @@ function docLoad(p) {
   S.blocks = p.blocks || [];
   const ids = new Set(); // every block needs an id of its own: edits find it by id
   for (const b of S.blocks) {
-    if (!Number.isInteger(b.id) || ids.has(b.id)) b.id = 1 + Math.max(0, ...ids, ...S.blocks.map(x => (Number.isInteger(x.id) ? x.id : 0)));
+    if (!Number.isInteger(b.id) || ids.has(b.id))
+      b.id = 1 + Math.max(0, ...ids, ...S.blocks.map(x => (Number.isInteger(x.id) ? x.id : 0)));
     ids.add(b.id);
   }
   S.text = p.v >= 2 ? textIn(S.blocks) : textV1(S.blocks);
@@ -198,7 +199,11 @@ function docLine(l, text) {
    r: the exact ranges */
 function blocksOut() {
   const B = S.blocks.map(b => ({ ...b })),
-    at = t => Math.max(0, B.findLastIndex(b => b.s <= t)),
+    at = t =>
+      Math.max(
+        0,
+        B.findLastIndex(b => b.s <= t)
+      ),
     put = (i, k, v) => ((B[i].text ||= { s: B[i].s, e: B[i].s, lang: 'auto', lines: [], r: [] })[k].push(v), B[i].text);
   if (!B.length) return B;
   for (const l of S.text.lines) put(at(midOf(l)), 'lines', l);
