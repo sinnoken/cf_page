@@ -14,8 +14,7 @@ async function ortInline() {
   const js = document.getElementById('ortJs');
   if (!js) return import(ORT_URL);
   const u = URL.createObjectURL(new Blob([await embBytes('ortJs')], { type: 'text/javascript' })),
-    ort = await import(u);
-  URL.revokeObjectURL(u);
+    ort = await import(u); // u stays: with several threads ONNX Runtime starts each of them from it
   ort.env.wasm.wasmBinary = await gunzip(await embBytes('ortWasm'));
   return ort;
 }
