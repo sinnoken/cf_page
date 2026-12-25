@@ -48,7 +48,12 @@ test('a song count from the user: exactly that many, none under 30 s, and as goo
       assert.ok(B[0].s <= 0.01 && Math.abs(B.at(-1).e - fx.dur) < 1.1 && B.every((b, i) => !i || (Math.abs(b.s - B[i - 1].e) < 0.01 && b.e > b.s)), `${nm}, ${k} songs: gaps or overlaps`);
     }
     // more or fewer than the show allows: the nearest number, and never an error
-    for (const k of [lo - 1, hi + 1, 99999]) if (k) assert.ok(X.songCount(run(fx, { songs: k })) > 0);
+    for (const k of [lo - 1, hi + 1, hi + 20, 99999]) {
+      if (!k) continue;
+      const S = run(fx, { songs: k }).filter(b => b.type === 'song');
+      assert.ok(S.length > 0 && (k < lo || S.length >= hi), `${nm}: asked for ${k}, got ${S.length}`);
+      assert.ok(Math.min(...S.map(b => b.e - b.s)) >= 30, `${nm}, ${k} songs asked: one is under 30 s`);
+    }
     if (lo > 1) assert.equal(X.songCount(run(fx, { songs: lo - 1 })), lo, nm);
   }
   for (const [mode, least] of [['quick', 92], ['full', 100]]) {

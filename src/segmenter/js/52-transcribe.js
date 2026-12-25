@@ -77,7 +77,6 @@ function toLines(text, a, z, flag) {
     return l;
   });
 }
-// one range of a block → lines
 /* one range of a block → lines. The language is detected on the first clean piece and then kept for the
    rest of the range (a known language goes into the prompt, which the model's README recommends).
    A piece that hit the length limit runs again with twice the limit; one that looped is split at its

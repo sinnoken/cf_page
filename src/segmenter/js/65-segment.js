@@ -1,6 +1,6 @@
 /* ---------- segmentation ---------- */
 /* what the decision layer reads besides the curves: the 0.1-s loudness envelope, the show length and an id source.
-   The app passes its own state; tests or a native shell can pass their own (ADR-002). */
+   The app passes its own state; tests or a native shell can pass their own. */
 function coreCtx() {
   return { env: S.env, dur: S.dur, nextId: docId };
 }
@@ -15,7 +15,7 @@ function segment(c, C, ctx = coreCtx()) {
       si = c.si[s],
       mu = c.mu[s],
       cr = c.cr[s];
-    lab[s] = labOf(sp, si, mu, cr, c.db[s], qth, ref);
+    lab[s] = labOf(sp, si, mu, cr, c.db[s], qth);
   }
   const sm = new Uint8Array(n),
     SR2 = Math.round(PRM.smooth);
@@ -160,7 +160,7 @@ function segment(c, C, ctx = coreCtx()) {
   }
   for (let i = 1; i < out.length; i++)
     if (out[i].type === 'song' && out[i - 1].type === 'song')
-      out[i].conf = Math.round((out[i - 1].confNext ?? 0.5) * 100) / 100;
+      out[i].conf = Math.round(clamp(out[i - 1].confNext ?? 0.5) * 100) / 100;
   out.forEach(b => delete b.confNext);
   if (out.length) {
     out[0].s = 0;
@@ -518,6 +518,8 @@ function regionTable(s, e, nov) {
   for (let j = 1; j < J; j++) {
     const inner = j < J - 1;
     for (let i = 0; i < j; i++) {
+      // a cut never leaves a song under half a minute (as in splitB), however many songs were asked for
+      if (P[j].t - P[i].t < 30 && (i > 0 || inner)) continue;
       const base = pr(P[j].t - P[i].t) + (inner ? PRM.novW * (P[j].v - PRM.novTh) : 0);
       for (let m = 0; m <= K; m++) {
         if (dp[i][m] === -Infinity) continue;
@@ -534,7 +536,7 @@ function regionTable(s, e, nov) {
   const res = [];
   for (let m = 0; m <= K; m++) {
     if (dp[J - 1][m] === -Infinity) {
-      res.push({ v: -1e9, cuts: [] });
+      res.push({ v: -Infinity, cuts: [] }); // cannot be cut that often
       continue;
     }
     const cuts = [];

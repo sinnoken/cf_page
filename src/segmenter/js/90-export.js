@@ -50,8 +50,11 @@ function fmtH(t) {
   t = Math.round(t);
   return `${Math.floor(t / 3600)}:${pad(Math.floor((t % 3600) / 60))}:${pad(t % 60)}`;
 }
-function tc(t, fps, df, hour) {
-  let f = Math.round(t * fps);
+// frames per second as editing programs count them: 29.97 is 30000/1001, so a mark three hours in still lands on its frame
+const realFps = fps => ({ 23.976: 24000 / 1001, 29.97: 30000 / 1001, 59.94: 60000 / 1001 })[fps] || fps,
+  frameAt = (t, fps) => Math.round(t * realFps(fps));
+const tc = (t, fps, df, hour) => tcOf(frameAt(t, fps), fps, df, hour);
+function tcOf(f, fps, df, hour) {
   const nom = Math.round(fps);
   if (df) {
     const d = fps > 40 ? 4 : 2,
@@ -72,12 +75,12 @@ function edl(a, b, talk, fps, df, hour) {
   const ev = [];
   let n = 1;
   const add = (t, len, colr, lbl) => {
-    const x = t - a,
-      i1 = tc(x, fps, df, hour),
-      i2 = tc(x + 1 / fps, fps, df, hour),
+    const f = frameAt(t - a, fps), // the event is one frame long, whatever the rounding
+      i1 = tcOf(f, fps, df, hour),
+      i2 = tcOf(f + 1, fps, df, hour),
       num = String(n++).padStart(3, '0');
     ev.push(
-      `${num}  001      V     C        ${i1} ${i2} ${i1} ${i2}  \n |C:${colr} |M:${lbl.replace(/\|/g, '/')} |D:${Math.max(1, Math.round(len * fps))}`
+      `${num}  001      V     C        ${i1} ${i2} ${i1} ${i2}  \n |C:${colr} |M:${lbl.replace(/\|/g, '/')} |D:${Math.max(1, frameAt(len, fps))}`
     );
   };
   const marks = [
@@ -105,7 +108,7 @@ function fcp(a, b, talk, fps) {
     59.94: [1001, 60000],
     60: [100, 6000]
   }[fps] || [100, Math.round(fps * 100)];
-  const R = t => `${Math.round(t * fps) * FD[0]}/${FD[1]}s`,
+  const R = t => `${frameAt(t, fps) * FD[0]}/${FD[1]}s`,
     x = s => esc(s).replace(/'/g, '&apos;'),
     nm = S.file?.name || S.projFile?.name || 'concert.mp4',
     dur = b - a;
@@ -157,7 +160,7 @@ function csv(a, b, fps) {
   const q = s => `"${String(s).replace(/"/g, '""')}"`,
     r = [['類型', '歌曲編號', '名稱', '開始', '結束', '長度', '開始時間碼', '信心', '歌詞片段'].map(q).join(',')];
   let k = 0;
-  S.blocks.forEach((x, i) => {
+  S.blocks.forEach(x => {
     if (x.type === 'song') k++;
     if (x.e <= a + 1 || x.s >= b - 1) return;
     const s = Math.max(a, x.s) - a,

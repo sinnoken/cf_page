@@ -10,6 +10,7 @@ const SUB_MAXC = { zh: 16, yue: 16, ja: 13, ko: 16, en: 42, other: 42 },
   SUB_CLOSE = /^[。，、！？」』）),.!?；;：:…]$/, // never starts a line
   SUB_OPEN = /^[「『（(“‘《〈【]$/; // never ends a line
 let SUBM = null; // name → parsed model, or null when not available
+// the tests hand the models in (they have no page to read them from); so would a native shell
 function subSetModels(m) {
   SUBM = {};
   for (const k of ['ja', 'zht']) SUBM[k] = m && m[k] ? subModel(m[k]) : null;
@@ -22,12 +23,6 @@ function subModel(raw) {
     for (const x of g[k].values()) tot += x;
   }
   return { g, tot };
-}
-const SUB_WM = new WeakMap(); // raw model object → parsed, for models passed in per call
-function subModelOf(raw) {
-  if (!raw) return null;
-  if (!SUB_WM.has(raw)) SUB_WM.set(raw, subModel(raw));
-  return SUB_WM.get(raw);
 }
 function subGetModel(k) {
   if (!SUBM) SUBM = {};
@@ -95,12 +90,12 @@ function subWidth(str, L) {
 }
 const subAlnum = ch => /^[A-Za-z0-9À-ɏ'’]$/.test(ch || '');
 // phrase start indices (into the character array c), always beginning with 0
-function subCuts(c, L, models) {
+function subCuts(c, L) {
   if (!c.length) return [];
   let cuts;
   if (SUB_CJK[L] && L !== 'ko') {
     const k = L === 'ja' ? 'ja' : 'zht',
-      M = models ? subModelOf(models[k]) : subGetModel(k);
+      M = subGetModel(k);
     // without a model: every character is a phrase (Latin words stay whole below)
     cuts = M ? subBudoux(M, c) : c.map((_, i) => i).slice(1);
     // never inside a Latin word or number, never before closing / after opening punctuation, never before a space
@@ -117,9 +112,10 @@ function subCuts(c, L, models) {
   }
   return [0, ...cuts];
 }
-function subPhrases(text, L, models) {
+// used by the tests only
+function subPhrases(text, L) {
   const c = Array.from(String(text || '')),
-    cuts = subCuts(c, L, models);
+    cuts = subCuts(c, L);
   return cuts.map((a, j) => c.slice(a, j + 1 < cuts.length ? cuts[j + 1] : c.length).join(''));
 }
 // per-character start/end times: from word/char timing l.w when present, else proportional to width within [s, e]
@@ -215,7 +211,7 @@ function subLayout(c, a, b, cuts, L, o) {
   }
   return best ? [S(a, best.k), S(best.k, b)] : null;
 }
-function subCues(lines, lang, opts, models) {
+function subCues(lines, lang, opts) {
   const o = Object.assign({ fps: 30, maxLines: 2, minDur: 5 / 6, maxDur: 7, chainGap: 0.5, gapFrames: 2, pause: 0.5 }, opts || {});
   const gap = o.gapFrames / o.fps,
     r3 = x => Math.round(x * 1000) / 1000,
@@ -226,7 +222,7 @@ function subCues(lines, lang, opts, models) {
     const L = subLang(lang, text),
       lo = Object.assign({}, o, { maxChars: (opts && opts.maxChars) || SUB_MAXC[L] }),
       c = Array.from(text),
-      cuts = subCuts(c, L, models),
+      cuts = subCuts(c, L),
       { st, en } = subCharTimes(l, c, L);
     // a phrase wider than a line is split by characters (last resort)
     const ph = [];

@@ -397,8 +397,7 @@ tr.part td {
 .kv input {
   width: 100%;
 }
-.txt,
-.lyr {
+.txt {
   border-top: 1px solid var(--line);
   margin-top: 12px;
   padding-top: 12px;

@@ -20,7 +20,7 @@ test('the core does not touch the page (embedded data blocks aside)', () => {
 test('the core calls nothing defined in the UI files; it reports through UI', () => {
   const up = new Set(ui.flatMap(f => [...code[f].matchAll(/^(?:async )?function (\w+)|^(?:const|let) (\w+)/gm)].map(m => m[1] || m[2])));
   // names that are also local variables or parameters in the core
-  const local = { '20-audio': [], '49-qwen': ['cv'], '53-subs': ['W'], '55-probing': ['tx'] };
+  const local = { '53-subs': ['W'], '55-probing': ['tx'] };
   const bad = core.flatMap(f => [...new Set([...code[f].matchAll(/(?<![.\w])(\w+)\(/g)].map(m => m[1]))].filter(n => up.has(n) && !(local[f] || []).includes(n)).map(n => `${f}: ${n}`));
   assert.deepEqual(bad, []);
 });
@@ -30,6 +30,18 @@ test('only 15-doc changes the segments', () => {
   assert.deepEqual(find(others, /\bS\.(?:blocks|text\.lines|text\.ranges|parts|undo|redo)\.(?:push|pop|splice|shift|unshift|sort|reverse)\(|\bS\.(?:parts|pn|blocks)\[[^\]]+\](?:\.\w+)?\s*=(?!=)/g), []);
   // b, a … is how blocks are named in the panels and the text code
   assert.deepEqual(find([...ui.filter(f => f !== '97-selftest'), '52-transcribe', '56-run'], /\bb\.(?:s|e|type|name|conf|rev|text|lyric)\s*=(?!=)/g), []);
+});
+
+test('the panels handle exactly the buttons they draw (no branch for a button that no longer exists)', () => {
+  const src = order.map(f => code[f]).join('\n'),
+    drawn = k => new Set([...src.matchAll(new RegExp(`data-${k}="(\\w+)"`, 'g'))].map(m => m[1])),
+    handled = (f, v) => new Set([...code[f].matchAll(new RegExp(`\\b${v} === '(\\w+)'`, 'g'))].map(m => m[1]));
+  assert.deepEqual([...handled('85-panels', 'a')].sort(), [...drawn('a')].sort());
+  assert.deepEqual([...handled('85-panels', 'x')].sort(), [...drawn('x')].sort());
+  // ids a handler asks for exist in the page or are drawn by the code
+  const html = fs.readFileSync(path.join(SRC, 'index.html'), 'utf8'),
+    ids = [...new Set([...src.matchAll(/\bid === '(\w+)'/g)].map(m => m[1]))];
+  assert.deepEqual(ids.filter(id => !html.includes(`id="${id}"`) && !src.includes(`id="${id}"`)), []);
 });
 
 // the code with the text of strings, templates, regular expressions and comments blanked; ${…} parts stay

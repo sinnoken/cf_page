@@ -1,5 +1,5 @@
 /* Qwen3-ASR-0.6B (Alibaba Qwen, Apache-2.0), ONNX layout v2 by jiangzhuo9357 (q4f16, WebGPU with shader-f16).
-   Pure pipeline: log-mel → encoder → prompt embeddings → greedy decode → text. No DOM here (the CLI and tests load it too). */
+   Pure pipeline: log-mel → encoder → prompt embeddings → greedy decode → text. No DOM here. */
 const QW = {
   repo: 'https://huggingface.co/jiangzhuo9357/Qwen3-ASR-0.6B-ONNX/resolve/4a01b95fafe2c9e3af77e33c18bbb7de349c62f6/', // pinned revision
   files: [
@@ -156,10 +156,6 @@ function qwArgmax(lg) {
   }
   return best;
 }
-const qwTokens = T => {
-  const cv = t => Math.floor((t + 1) / 2);
-  return cv(cv(cv(T % 100))) + 13 * Math.floor(T / 100);
-};
 // GPT-2 byte-level BPE: token string → bytes
 const QW_BYTE = (() => {
   const bs = [];
@@ -255,8 +251,7 @@ async function qwRun1(Q, pcm, lang, sig, opt, held) {
   const { ort, pc } = Q,
     P = pc.prompt,
     H = QW.H,
-    mel = qwMel(pcm, Q.filt),
-    A = qwTokens(mel.T);
+    mel = qwMel(pcm, Q.filt);
   if (mel.T < 10) return { text: '', finish: 'short', tokens: 0 };
   const ef = await Q.enc.run({ mel: new ort.Tensor('float32', mel.data, [1, 128, mel.T]) }),
     af = ef.audio_features,

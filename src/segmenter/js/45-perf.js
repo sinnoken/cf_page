@@ -9,13 +9,14 @@ const PERF = (() => {
   } catch (_) {}
   return { fmt: PERF_FMT, v: VER, runs: [], lyr: [], loads: [], errors: [], env: {} };
 })();
+let renderPerf = null; // draws the log in the console; 95-app sets it
 function perfSave() {
   for (const k of ['runs', 'lyr', 'loads']) if (PERF[k].length > 15) PERF[k] = PERF[k].slice(-15);
   if (PERF.errors.length > 30) PERF.errors = PERF.errors.slice(-30);
   try {
     localStorage.setItem('seg:perf', JSON.stringify(PERF));
   } catch (_) {}
-  if (window.renderPerf) renderPerf();
+  renderPerf?.();
 }
 function perr(m) {
   PERF.errors.push(new Date().toLocaleString() + ' ' + String(m).slice(0, 300));

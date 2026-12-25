@@ -227,7 +227,6 @@ function paint() {
     g.strokeRect(tx(b.s) + 1.25, by + 1.25, tx(b.e) - tx(b.s) - 2.5, bh - 2.5);
   }
   const FR = S.frontier;
-  let hatch = null;
   if (FR != null) {
     const pc = document.createElement('canvas');
     pc.width = pc.height = 8;
@@ -238,8 +237,7 @@ function paint() {
     q.moveTo(0, 8);
     q.lineTo(8, 0);
     q.stroke();
-    hatch = g.createPattern(pc, 'repeat');
-    g.fillStyle = hatch;
+    g.fillStyle = g.createPattern(pc, 'repeat');
     g.fillRect(ox(FR), oy, W - ox(FR), oh);
     const fx = tx(FR);
     if (fx < W) {
@@ -314,16 +312,15 @@ function paint() {
   S.parts.forEach((t, i) => {
     const x = tx(t);
     if (x < -40 || x > W + 40) return;
-    const pc0 = partColor(i + 1);
+    const pc = partColor(i + 1);
     g.fillStyle = C.ink;
     g.fillRect(x - 2, ry, 4, cy + ch - ry);
-    g.fillStyle = pc0;
+    g.fillStyle = pc;
     g.fillRect(x - 1, ry, 2, cy + ch - ry);
     const lbl = `⋮⋮ 第 ${i + 2} 段`;
     g.font = '600 12px system-ui,"Microsoft JhengHei UI","PingFang TC",sans-serif';
     const tw = g.measureText(lbl).width + 12;
-    const lx = Math.min(W - tw, x + 3),
-      pc = partColor(i + 1);
+    const lx = Math.min(W - tw, x + 3);
     g.fillStyle = pc;
     g.fillRect(lx, ry + 2, tw, rh - 4);
     g.fillStyle = inkOn(pc);

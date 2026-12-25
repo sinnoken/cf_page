@@ -36,7 +36,7 @@ function toast(m, long, act) {
   toastT = setTimeout(() => el.classList.remove('on', 'act'), act ? 6000 : long ? 7000 : 3200);
 }
 /* the core layers report through UI: the web app shows progress, steps and notices as its progress bar and toasts;
-   a native shell can print them instead (ADR-002) */
+   a native shell can print them instead */
 const UI = {
   started: () => ($('#resume').hidden = true),
   // bar: a single progress bar instead of the step list (full analysis)

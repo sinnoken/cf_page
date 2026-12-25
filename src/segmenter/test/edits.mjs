@@ -122,6 +122,17 @@ await check('Ctrl+letter is left to the browser, Ctrl+Z still undoes', async () 
   await p.keyboard.press('b'); assert.deepEqual(await ev(() => __S.parts), [100]);
   await p.keyboard.down('Control'); await p.keyboard.press('z'); await p.keyboard.up('Control'); assert.deepEqual(await ev(() => __S.parts), []);
 });
+await check('a key held down does not merge, cut, retype or confirm again and again; arrows still repeat', async () => {
+  const ten = { dur: 1000, parts: [], blocks: Array.from({ length: 10 }, (_, i) => ({ id: i + 1, type: i % 2 ? 'talk' : 'song', s: i * 100, e: i * 100 + 100, name: '', conf: 1 })) };
+  const hold = async k => { await p.keyboard.down(k); for (let i = 0; i < 6; i++) await p.keyboard.down(k); await p.keyboard.up(k); await wait(80); };
+  for (const k of ['q', 'e', 'Backspace', '1', 'Enter']) {
+    await load(ten); await click('#rows tr.b[data-i="5"]'); await ev(() => document.activeElement.blur()); await hold(k);
+    assert.ok(await ev(() => __S.blocks.length) >= 9, k + ' merged more than once'); assert.ok(await ev(() => __S.undo.length) <= 1, k + ' made more than one step');
+    assert.ok(await ev(() => __S.blocks.filter(b => b.rev).length) <= 1, k + ' confirmed more than one junction');
+  }
+  await load(ten); await ev(() => { __S.edge = 5; __T.renderAll(); document.activeElement.blur(); }); await hold('ArrowRight');
+  assert.ok(await ev(() => __S.blocks[5].s) > 501);
+});
 /* ----- the time line ----- */
 const pointer = `(type, id, x, y) => document.querySelector('#tl').dispatchEvent(new PointerEvent(type, { pointerId: id, clientX: x, clientY: y, bubbles: true, pointerType: 'touch', isPrimary: id === 1, button: 0, buttons: 1 }))`;
 const onEdge = async t => { const c = await (await p.$('#tl')).boundingBox(); return ev((t, c) => { document.querySelector('#tl').setPointerCapture = () => {}; return { x: c.x + ((t - __S.view.t0) / __S.view.span) * c.width, y: c.y + c.height * 0.4 }; }, t, c); };

@@ -80,7 +80,7 @@ function savePrm() {
     );
   } catch (_) {}
 }
-function labOf(sp, si, mu, cr, db, qth, ref) {
+function labOf(sp, si, mu, cr, db, qth) {
   const P = PRM,
     talk = sp > P.tsp && sp > si * P.spRatio;
   if (db < qth) return talk ? 1 : 3;

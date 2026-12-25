@@ -377,21 +377,6 @@ function renderSel() {
 <button class="ghost" data-a="cut"${i ? '' : ' disabled'}>${cut ? '移除這裡的分段點' : '從這裡開始新的一段'} <kbd>B</kbd></button></div>
   ${textSection(i)}`;
 }
-$('#sel').addEventListener('change', e => {
-  const i = S.sel,
-    b = S.blocks[i];
-  if (!b) return;
-  const id = e.target.id;
-  if (id === 'sType') setType(i, e.target.value);
-  else if (id === 'sName') docEdit(() => opName(i, e.target.value));
-  else if (id === 'sStart' || id === 'sEnd') {
-    const t = parseT(e.target.value);
-    if (isNaN(t)) return renderSel();
-    const j = id === 'sStart' ? i : i + 1;
-    if (j < 1 || j >= S.blocks.length) return;
-    setEdge(j, t);
-  }
-});
 function setType(i, ty) {
   const b = S.blocks[i];
   if (!b || b.type === ty) return;
@@ -403,41 +388,11 @@ $('#sel').addEventListener('click', e => {
     setType(S.sel, tb.dataset.type);
     return;
   }
-  const nb = e.target.closest('[data-n]'),
-    ne = e.target.closest('.nud');
-  if (nb && ne) {
-    nudgeEdge(+ne.dataset.e, +nb.dataset.n);
-    return;
-  }
   const a = e.target.closest('[data-a]')?.dataset.a,
     i = S.sel,
     b = S.blocks[i];
   if (!a || !b) return;
-  if (ne && a === 'toPlay') {
-    setEdge(+ne.dataset.e, vid.currentTime);
-    return;
-  }
-  if (ne && a === 'hear') {
-    S.edge = +ne.dataset.e;
-    hearEdge(S.edge);
-    renderAll();
-    return;
-  }
-  if (a === 'eS' || a === 'eE') {
-    S.edge = a === 'eS' ? i : i + 1;
-    renderAll();
-    return;
-  }
-  if (a === 'play') {
-    seek(b.s);
-    vid.play().catch(() => {});
-  } else if (a === 'edge') {
-    seek(b.s - 5);
-    vid.play().catch(() => {});
-  } else if (a === 'split') splitAt(vid.currentTime);
-  else if (a === 'prev') mergeNext(i - 1);
-  else if (a === 'next') mergeNext(i);
-  else if (a === 'cut') togglePart(i);
+  if (a === 'cut') togglePart(i);
   else if (a === 'lyr' || a === 'lyrHere' || a === 'lyrAll')
     recogniseLyric(i, { lyr: 'mid', lyrHere: 'here', lyrAll: 'all' }[a]);
   else if (a === 'txThis') transcribe([b.id]);

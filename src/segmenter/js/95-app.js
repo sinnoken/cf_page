@@ -51,7 +51,6 @@ async function startAuto() {
       if (S.docNo !== doc) return; // another file was opened meanwhile
       if (c && c.FM && cacheFits(c, S.src)) {
         $('#cMode').value = 'full';
-        applyMode();
         toast('這支影片做過完整分析，直接用那份結果重算');
       }
     }
@@ -419,6 +418,7 @@ document.addEventListener('click', e => {
 function composing(e) {
   return e.isComposing || e.keyCode === 229;
 }
+const HELD_OK = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', '[', ']'];
 document.addEventListener('keydown', e => {
   if (composing(e) || e.target.isContentEditable || e.target.closest('input,textarea,select,dialog,#console')) return;
   const k = e.key;
@@ -440,6 +440,11 @@ document.addEventListener('keydown', e => {
   }
   if (e.ctrlKey || e.metaKey) return; // the browser's own (Ctrl+S, Ctrl+F…)
   if (!S.blocks.length) return;
+  // a key that is held down repeats about 30 times a second: moving and stepping may, what merges, cuts, retypes or confirms may not
+  if (e.repeat && !HELD_OK.includes(k)) {
+    if (k === ' ') e.preventDefault(); // or the page scrolls
+    return;
+  }
   if (k === ' ') {
     e.preventDefault();
     vid.paused ? vid.play().catch(() => {}) : vid.pause();
@@ -498,7 +503,7 @@ function perfText() {
   for (const x of PERF.errors) o.push(x);
   return o.join('\n');
 }
-window.renderPerf = () => {
+renderPerf = () => {
   const r = PERF.runs[PERF.runs.length - 1],
     E = PERF.env,
     g = E.gpu && typeof E.gpu === 'object' ? [E.gpu.vendor, E.gpu.arch].filter(Boolean).join(' ') : E.gpu || '無';
@@ -673,7 +678,7 @@ $('#tuReset').onclick = () => {
     el.dispatchEvent(new Event('change'));
   }
   $('#cFresh').checked = false;
-  applyMode();
+  renderEnv();
   renderPrm();
   if (S.src) retune('已全部恢復預設');
   else toast('已全部恢復預設');
@@ -723,7 +728,7 @@ $('#tuAuto').onclick = async () => {
   try {
     for (let round = 0; round < 3; round++) {
       let improved = false;
-      for (const [k, l, d, mn, mx, st] of PRM_DEF.filter(
+      for (const [k, , , mn, mx, st] of PRM_DEF.filter(
         x => PRM_BASIC.includes(x[0]) && !(songOnlyGT && TALK_PRM.includes(x[0]))
       )) {
         for (const m of [-3, -2, -1, 1, 2, 3]) {
@@ -777,12 +782,9 @@ function cfg() {
   };
 }
 const CFG_IDS = ['cMode', 'cDev', 'cMin', 'cMax'];
-/* two modes: quick = YAMNet sampling + a loudness scan; full = EfficientAT over the whole file (retired options: docs/候選模型與參考.md) */
-function applyMode() {
-  if (S.envi) renderEnv();
-}
+// two modes: quick = YAMNet on samples of the show plus a loudness scan; full = EfficientAT over the whole file
 $('#cMode').addEventListener('change', () => {
-  applyMode();
+  renderEnv();
   showMode();
 });
 $('#modeSw').addEventListener('click', () => {
@@ -798,7 +800,6 @@ if (!['quick', 'full'].includes($('#cMode').value)) $('#cMode').value = 'quick';
 try {
   if (!localStorage.getItem('seg:cfg') && navigator.gpu) $('#cMode').value = 'full';
 } catch (_) {}
-applyMode();
 CFG_IDS.forEach(id =>
   $('#' + id).addEventListener('change', () => {
     try {

@@ -46,7 +46,7 @@ function heurP(f) {
   return { sp, si: mu * 0.6 * (1 - sp), mu: mu * (1 - sp * 0.5), cr };
 }
 function plab(p, ref) {
-  return labOf(p.sp, p.si, p.mu, p.cr, p.db, Math.max(-62, ref - PRM.quietDb), ref);
+  return labOf(p.sp, p.si, p.mu, p.cr, p.db, Math.max(-62, ref - PRM.quietDb));
 }
 function ioReport(IO) {
   const best = Math.max(0, ...Object.values(IO.mbps));
@@ -66,12 +66,14 @@ function ioReport(IO) {
 const idb = (() => {
   let dbp = null;
   const open = () =>
-    dbp ||
-    (dbp = new Promise((res, rej) => {
+    (dbp ||= new Promise((res, rej) => {
       const r = indexedDB.open('seg-probes', 1);
       r.onupgradeneeded = () => r.result.createObjectStore('p');
       r.onsuccess = () => res(r.result);
       r.onerror = () => rej(r.error);
+    }).catch(e => {
+      dbp = null; // tried again next time
+      throw e;
     }));
   const tx = async (mode, fn) => {
     const db = await open();
@@ -236,7 +238,6 @@ async function runFull({ models: MS, dur, src, sig }, FM, cb) {
   const need2 = !!MS.eat,
     R2 = MS.eat ? MS.eat.sr2 : 32000,
     G = FULL.grid,
-    W = WIN / SR,
     st = { read: 0, wait: 0, inf: {} },
     nx = { g: 0, eat: 0 };
   FM.vecModel = MS.eat ? 'eat' : null;
@@ -379,11 +380,7 @@ function fuseP(FM) {
       };
     });
   }
-  const ref = pct(
-      G.map(g => g.db),
-      0.75
-    ),
-    vm = FM.vecModel;
+  const vm = FM.vecModel;
   return G.map((g, i) => {
     const o = {
       t: g.t,
@@ -480,7 +477,7 @@ function labelStats(c) {
   const ref = pct(c.db, 0.75),
     q = Math.max(-62, ref - PRM.quietDb),
     n = [0, 0, 0, 0];
-  for (let s = 0; s < c.n; s++) n[labOf(c.sp[s], c.si[s], c.mu[s], c.cr[s], c.db[s], q, ref)]++;
+  for (let s = 0; s < c.n; s++) n[labOf(c.sp[s], c.si[s], c.mu[s], c.cr[s], c.db[s], q)]++;
   let sp = 0;
   for (let s = 0; s < c.n; s++) if (c.sp[s] > sp) sp = c.sp[s];
   return {

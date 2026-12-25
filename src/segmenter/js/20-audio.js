@@ -402,7 +402,6 @@ async function readMP4(src, t0, t1, onChunk, opt) {
   let tBase = null,
     outN = 0,
     outN2 = 0,
-    err = null,
     pend = 0;
   const q = [];
   const dec = getDec(src);
