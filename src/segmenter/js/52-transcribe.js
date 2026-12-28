@@ -145,6 +145,12 @@ function textState(b) {
   if (textGap(b) > 2) return 'stale';
   return L.some(l => l.flag) ? 'flag' : 'ok';
 }
+// how long `sec` seconds of talk take on this computer, from its own past runs; before there are any: half their length
+function asrTime(sec, dev) {
+  const L = PERF.lyr.filter(l => l.kind === 'mc' && l.dev === dev && l.inferSec),
+    sum = k => L.reduce((s, l) => s + l[k], 0);
+  return L.length ? (sec * sum('inferSec')) / sum('audioSec') : sec / 2;
+}
 /* the batch: talk blocks in order, one at a time; the analysis has the GPU first */
 async function transcribe(ids) {
   if (S.busy) return UI.notice('分析完成後才能轉錄');
@@ -189,9 +195,13 @@ async function transcribe(ids) {
         loadSec: Q.loadSec
       };
     try {
-      const r = await transcribeRange(Q, S.src, a, z, lang, signal, f =>
-        UI.progress((TX.done + f) / TX.total, `轉錄 MC ${TX.done + 1} / ${TX.total}：${fmt(a)}–${fmt(z)}`)
-      );
+      const r = await transcribeRange(Q, S.src, a, z, lang, signal, f => {
+        const next = TX.queue.map(i => S.blocks.find(x => x.id === i)).reduce((s, x) => s + (x ? x.e - x.s : 0), 0);
+        UI.progress(
+          (TX.done + f) / TX.total,
+          `轉錄 MC ${TX.done + 1} / ${TX.total}：${fmt(a)}–${fmt(z)}，約還要 ${fmtD(asrTime((z - a) * (1 - f) + next, Q.ep))}`
+        );
+      });
       if (S.docNo !== doc) throw new Error(CANCELLED); // another show was opened
       docText(a, z, { lang: r.lang || lang, auto: lang === 'auto', at: Date.now(), lines: r.lines });
       L.inferSec = +((ms0() - t0) / 1000).toFixed(1);

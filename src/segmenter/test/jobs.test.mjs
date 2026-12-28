@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { app } from './load.mjs';
-const X = app(['S', 'UI', 'TX', 'docReset', 'docLoad', 'docEdit', 'docPatch', 'undo', 'opName', 'textState', 'textOf', 'transcribe', 'cancelText', 'lyricSnippet', 'readProject', 'applyProject', 'pMap', 'readPCM', 'QWQ: () => QWQ', 'setModel: (q, run) => { QWQ = q; qwRun = run; }', 'setHave: f => (getQwen = f)', 'stopJob', 'gpuLost: () => (gpuLostAt = performance.now() + 1)']),
+const X = app(['S', 'UI', 'PERF', 'TX', 'docReset', 'docLoad', 'docEdit', 'docPatch', 'undo', 'opName', 'textState', 'textOf', 'transcribe', 'cancelText', 'lyricSnippet', 'readProject', 'applyProject', 'pMap', 'readPCM', 'QWQ: () => QWQ', 'setModel: (q, run) => { QWQ = q; qwRun = run; }', 'setHave: f => (getQwen = f)', 'stopJob', 'gpuLost: () => (gpuLostAt = performance.now() + 1)']),
   plain = v => JSON.parse(JSON.stringify(v));
 let notes = [], runs = 0;
 Object.assign(X.UI, { save() {}, update() {}, edited() {}, notice: m => notes.push(m), progress() {}, done() {}, mode() {}, started() {}, lyric: m => notes.push('lyric ' + m), fps: () => 30, soundCues: () => false });
@@ -28,6 +28,16 @@ test('a batch transcribes every block', async () => {
   start(); await X.transcribe([1, 2, 3, 4]);
   assert.deepEqual(states(), ['ok', 'ok', 'ok', 'ok']);
   assert.equal(X.TX.running, false);
+});
+test('a batch says how long it will still take: at this computer\'s own pace, else half the length of the talk', async () => {
+  const said = [], own = X.UI.progress; X.UI.progress = (f, t) => said.push(t);
+  try {
+    X.PERF.lyr.length = 0; start(); await X.transcribe([1, 2]); // 30 s each
+    assert.match(said[0], /^轉錄 MC 1 \/ 2：0:00–0:30，約還要 2\d 秒$/); assert.match(said.at(-1), /約還要 0 秒$/);
+    X.PERF.lyr.splice(0, 99, { kind: 'mc', dev: 'test', audioSec: 100, inferSec: 1000 }, { kind: 'mc', dev: 'webgpu', audioSec: 100, inferSec: 1 }, { kind: 'mc', dev: 'test', audioSec: 50, err: 'x' });
+    said.length = 0; start(); await X.transcribe([1, 2]);
+    assert.match(said[0], /約還要 (9\.\d|8\.\d) 分鐘$/); // 10 s of work for each second
+  } finally { X.UI.progress = own; X.PERF.lyr.length = 0; }
 });
 test('cancelling stops the batch, and the next request works', async () => {
   start(k => { if (k === 2) X.cancelText(); }); await X.transcribe([1, 2, 3, 4]);

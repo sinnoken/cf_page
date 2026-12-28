@@ -1,7 +1,4 @@
 /* ---------- file open / tabs / keys ---------- */
-function fmtD(x) {
-  return x < 60 ? Math.round(x) + ' 秒' : (x / 60).toFixed(x < 600 ? 1 : 0) + ' 分鐘';
-}
 function renderEnv() {
   const E = S.envi,
     el = $('#envBox');
@@ -547,7 +544,7 @@ function perfText() {
   for (const x of PERF.loads) o.push(JSON.stringify(x));
   o.push('## 分析');
   for (const x of PERF.runs) o.push(JSON.stringify(x));
-  o.push('## 歌詞辨識');
+  o.push('## 轉錄、歌詞辨識');
   for (const x of PERF.lyr) o.push(JSON.stringify(x));
   if (PERF.selftest) o.push('## 自我檢查', JSON.stringify(PERF.selftest));
   o.push('## 錯誤');

@@ -58,21 +58,24 @@ function msPerWin(m, gpu) {
     )
       return ((F.inferSec[m] + (F.inferSec[m + 'Spec'] || 0)) * 1000) / F.windows[m];
   }
-  return MSW[gpu ? 'gpu' : 'cpu'][m];
+  // the graphics built into Intel processors took 64 ms (Gen12, 2026-12-28)
+  return gpu && m === 'eat' && PERF.env.gpu?.vendor === 'intel' ? 60 : MSW[gpu ? 'gpu' : 'cpu'][m];
 }
-/* self-calibration: how far the last estimates on this browser were off, per mode (actual ÷ estimated, median of the last 5, kept within ×0.5–×3) */
+/* self-calibration: how far the estimates are off on this browser, per mode: actual ÷ what the same recording would be given now, median
+   of the last 5, kept within ×0.5–×3. Not ÷ what it was told then: the model's speed has been measured since and would count twice */
 function estK(mode) {
   const k = PERF.runs
     .filter(
       r =>
         r.status === 'done' &&
-        r.est &&
+        r.envi &&
+        r.cfg?.dev === UI.cfg().dev &&
         r.cache !== 'hit' &&
         !r.recomputeOnly &&
         (mode === 'full' ? r.full : !r.full && r.probes)
     )
     .slice(-5)
-    .map(r => r.totalSec / r.est[mode])
+    .map(r => r.totalSec / estimate(r.envi, r.file.durMin * 60, r.file.MB, true)[mode])
     .filter(isFinite)
     .sort((a, b) => a - b);
   return k.length ? Math.min(3, Math.max(0.5, k[k.length >> 1])) : 1;

@@ -7,6 +7,10 @@ function fmt(t) {
     s = t % 60;
   return h ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
 }
+// how long something takes
+function fmtD(x) {
+  return x < 60 ? Math.round(x) + ' 秒' : (x / 60).toFixed(x < 600 ? 1 : 0) + ' 分鐘';
+}
 // with a tenth of a second
 function fmtP(t) {
   t = Math.max(0, Math.round(t * 10) / 10);
