@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { app, gz } from './load.mjs';
-const X = app(['S', 'UI', 'decide', 'score', 'parseGT', 'songCount', 'shareCuts', 'resegment', 'rebuild', 'docLoad', 'coreCtx', 'PRM0', 'setPRM: v => (PRM = v)']);
+const X = app(['S', 'UI', 'decide', 'score', 'parseGT', 'songCount', 'shareCuts', 'resegment', 'rebuild', 'docLoad', 'coreCtx', 'partPlan', 'PRM0', 'setPRM: v => (PRM = v)']);
 const C = { songs: 0, tsp: 0.35, pmin: 20, pmax: 30 },
   F = a => Float32Array.from(a, v => (v == null ? NaN : v));
 function run(fx, cfg = {}) {
@@ -112,4 +112,10 @@ test('set list: a title that starts with a type word keeps it; labels still work
   const types = t => Array.from(X.parseGT(t), b => [b.type, b.name]);
   assert.deepEqual(types('0:10 Talk to me\n1:00 Song for you\n2:00 Quiet Night'), [['song', 'Talk to me'], ['song', 'Song for you'], ['song', 'Quiet Night']]);
   assert.deepEqual(types('0:00 歌 甲\n1:00 MC 打招呼\n2:00 song\n3:00 talk\n4:00 Song\n5:00 講話'), [['song', '甲'], ['talk', '打招呼'], ['song', ''], ['talk', ''], ['song', ''], ['talk', '']]);
+});
+/* the parts of the two shows. Show 1: the second group comes on at 34:53, straight after a song. Show 2: the groups change at
+   24:39, 47:35, 1:07:56, 1:26:45 and 2:03:00 (they say goodbye); a part starts with the music after that */
+test('parts of the two shows: the two longest breaks are clear in both modes, the rest are marked as guesses', () => {
+  const of = (fx, o = {}) => { const B = run(fx); return Array.from(X.partPlan(B, { ...C, ...o }, fx.dur), p => (p.clear ? '*' : '') + Math.round(p.t)); };
+  assert.deepEqual({ one: of(one.full), oneQ: of(one.quick), two: of(two.full), twoQ: of(two.quick), oneAs2: of(one.full, { parts: 2 }), twoAs6: of(two.full, { parts: 6 }) }, { one: ['2127'], oneQ: ['2130'], two: ['*1644', '2932', '4124', '*5418', '6587'], twoQ: ['*1646', '2613', '3832', '*5418', '6586'], oneAs2: ['2127'], twoAs6: ['*1644', '2611', '4124', '*5418', '6587'] });
 });

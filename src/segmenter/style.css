@@ -1092,3 +1092,13 @@ body.app .work > .prog {
     outline-offset: -2px;
   }
 }
+.pwhy {
+  display: block;
+  padding: 0 0 4px 10px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--mute);
+}
+.pwhy .tst {
+  margin-left: 0;
+}

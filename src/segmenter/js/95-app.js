@@ -441,8 +441,11 @@ $('#bReseg').onclick = () => {
 };
 $('#bParts').onclick = () => {
   if (!S.blocks.length) return;
-  docEdit(() => opPartsAuto(planParts(S.blocks, cfg())));
-  toast('已重排分組點');
+  const C = cfg();
+  partsByHand.clear();
+  docEdit(() => opPartsAuto(planParts(S.blocks, C)));
+  const n = S.parts.length + 1;
+  toast(C.parts && n !== C.parts ? `分不出 ${C.parts} 組，最多 ${n} 組` : `已重排分組點：${n} 組`);
 };
 $('#bRerun').onclick = () => {
   if (!S.src || S.opening) return toast('請先開啟影片');
@@ -714,6 +717,7 @@ const CFG_DEF = () => ({
   cMode: navigator.gpu ? 'full' : 'quick',
   cDev: navigator.gpu ? 'webgpu' : 'wasm',
   cSongs: '',
+  cParts: '',
   cMin: '20',
   cMax: '30'
 });
@@ -825,6 +829,7 @@ function cfg() {
     hop: $('#cMode').value === 'full' ? 'full' : 'std',
     fresh: $('#cFresh').checked,
     songs: parseInt($('#cSongs').value) || 0,
+    parts: clamp(parseInt($('#cParts').value) || 0, 0, 99),
     tsp: PRM.tsp,
     pmin: Math.max(1, +$('#cMin').value || 20),
     pmax: Math.max(2, +$('#cMax').value || 30)

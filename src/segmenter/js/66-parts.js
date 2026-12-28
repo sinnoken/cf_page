@@ -1,0 +1,118 @@
+/* ---------- parts (第 1 組、第 2 組…): one group's whole set, or a section between the big breaks of a solo show ----------
+   Pure: from the blocks and the settings alone, so why a part starts where it does is worked out again when it is shown.
+   Reviewed 2026-12-29 on two shows with six real changes of group: the length of a break alone does not tell a change of group from
+   a talk (53–227 s against 80–140 s); a break far longer than the others of the same show, or one followed by entrance music, does.
+   The constants are judgement; doubling or halving them left the clear breaks where they were. */
+const PT = {
+  se: 90, // a stretch of music shorter than this beside a break belongs to it: entrance music, a jingle
+  min: 20, // seconds without music that make a break
+  crowd: 0.5, // applause counts half: quick and full mode disagree on it most
+  def: 60, // the usual break, in a show with fewer than three
+  music: 1, // what entrance music after a break adds
+  song: -2.5, // a part that starts between two songs: only when nothing better is near
+  floor: -2,
+  clear: 2, // a break this many times the usual one is clear; with entrance music 1.5 times is enough
+  clearSE: 1.5,
+  anchor: 5, // clear breaks come first, the wished length second
+  k: 10 // how much a part outside the wished length costs
+};
+// the places a part can start: between two songs, or with the music after a break
+function partPlaces(B) {
+  const quietAt = i => B[i] && B[i].type !== 'song',
+    song = B.map((b, i) => b.type === 'song' && !(b.e - b.s < PT.se && (quietAt(i - 1) || quietAt(i + 1)))),
+    last = song.lastIndexOf(true),
+    out = [];
+  for (let i = song.indexOf(true) + 1; i > 0 && i <= last; i++) {
+    if (song[i]) {
+      out.push({ t: B[i].s, non: 0 });
+      continue;
+    }
+    let non = 0,
+      music = 0,
+      se = null;
+    const len = { talk: 0, quiet: 0, crowd: 0 };
+    for (; !song[i]; i++) {
+      const b = B[i],
+        L = b.e - b.s;
+      if (b.type === 'song') {
+        music++;
+        if (non >= PT.min) se ??= b.s;
+      } else {
+        len[b.type] += L;
+        non += b.type === 'crowd' ? PT.crowd * L : L;
+      }
+    }
+    if (music !== 1) se = null;
+    out.push({ t: se ?? B[i].s, non, len, se: se != null });
+  }
+  return out;
+}
+// the same with what speaks for each: q, clear, and why in words
+function partRated(B) {
+  const P = partPlaces(B),
+    long = P.map(p => p.non)
+      .filter(x => x >= PT.min)
+      .sort((a, b) => a - b),
+    m = long.length >> 1,
+    med = long.length < 3 ? PT.def : long.length % 2 ? long[m] : (long[m - 1] + long[m]) / 2,
+    usual = clamp(med, 30, 120);
+  for (const p of P) {
+    p.clear = p.non >= (p.se ? PT.clearSE : PT.clear) * Math.max(30, med);
+    p.q = p.non ? Math.max(PT.floor, Math.log(Math.max(p.non, 1) / usual)) + (p.se ? PT.music : 0) : PT.song;
+    if (p.clear) p.q += PT.anchor;
+    const kind = p.len && Object.keys(p.len).reduce((x, y) => (p.len[y] > p.len[x] ? y : x));
+    p.why = kind
+      ? `前面有${TYPES[kind]} ${fmt(p.len[kind])}${p.se ? '，接著是進場音樂' : ''}`
+      : '前面沒有空檔，照長度建議';
+  }
+  return P;
+}
+// how the parts would be laid out: [{ t, clear, why }]. partial: the analysis is not at the end yet
+function partPlan(B, C, dur, partial) {
+  const lo = C.pmin * 60,
+    hi = Math.max(C.pmax, C.pmin + 1) * 60,
+    want = partial ? 0 : C.parts || 0;
+  if (want === 1 || (!want && dur <= hi)) return [];
+  const P = partRated(B);
+  const mean = want ? dur / want : (lo + hi) / 2,
+    a = want ? 0.7 * mean : lo,
+    z = want ? 1.3 * mean : hi,
+    // free inside the wished length, but for a slight pull to its middle: equal places are otherwise a toss-up
+    cost = (L, end) =>
+      (L < a ? (end && partial ? 0 : PT.k * ((a - L) / a) ** 2) : L > z ? PT.k * ((L - z) / z) ** 2 : 0) +
+      0.05 * ((L - mean) / mean) ** 2,
+    T = [0, ...P.map(p => p.t), dur],
+    n = T.length,
+    M = want ? Math.min(want - 1, P.length) : 0,
+    best = Array.from({ length: n }, () => new Float64Array(M + 1).fill(-Infinity)),
+    from = Array.from({ length: n }, () => new Int32Array(M + 1).fill(-1));
+  best[0][0] = 0;
+  for (let j = 1; j < n; j++) {
+    const end = j === n - 1,
+      q = end ? 0 : P[j - 1].q,
+      step = want && !end ? 1 : 0;
+    for (let i = 0; i < j; i++) {
+      const c = q - cost(T[j] - T[i], end);
+      for (let k = step; k <= M; k++)
+        if (best[i][k - step] + c > best[j][k]) {
+          best[j][k] = best[i][k - step] + c;
+          from[j][k] = i;
+        }
+    }
+  }
+  const out = [];
+  for (let j = from[n - 1][M], k = M; j > 0; j = from[j][k], want && k--) out.unshift(P[j - 1]);
+  return out;
+}
+function planParts(B, C, end, partial) {
+  return partPlan(B, C, end ?? S.dur, partial).map(p => p.t);
+}
+/* what speaks for the part that starts at t, whatever the settings are now; undefined for one the user put there, or where there is
+   neither a break nor a change of song. Asked for on every redraw, so it is kept until the blocks change */
+let RATED = { key: '' };
+const partsByHand = new Set(); // since the page was opened
+function partNote(t) {
+  const key = S.docNo + (S.busy ? 'b' : '') + S.blocks.map(b => b.type[0] + b.s).join();
+  if (RATED.key !== key) RATED = { key, list: S.busy ? [] : partRated(S.blocks) };
+  return partsByHand.has(S.docNo + pk(t)) ? undefined : RATED.list.find(p => Math.abs(p.t - t) < 1);
+}

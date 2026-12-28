@@ -21,7 +21,7 @@
   <div class="empty">
     <div class="drop" id="drop">
       <h1>把演出錄影拖進來</h1>
-      <p>自動找出歌曲、講話和觀眾聲，分成 20～30 分鐘一組，再匯出 YouTube 章節或剪輯軟體的標記。影片只在你的電腦上處理，不會上傳。</p>
+      <p>自動找出歌曲、講話和觀眾聲，依團體或大空檔分組，再匯出 YouTube 章節或剪輯軟體的標記。影片只在你的電腦上處理，不會上傳。</p>
       <div class="strip" aria-hidden="true"><i style="flex:9;background:var(--song)"></i><i style="flex:1;background:var(--crowd)"></i><i style="flex:8;background:var(--song2)"></i><i style="flex:3;background:var(--talk)"></i><i style="flex:10;background:var(--song)"></i><i style="flex:1;background:var(--crowd)"></i><i style="flex:7;background:var(--song2)"></i></div>
       <p class="mute sm">MP4、MOV、M4A、MKV、WAV 不限大小；MP3、FLAC 等其他格式限 1.5 小時、1.5 GB 以內。建議用 Chrome 或 Edge；Firefox 和 Safari 要用最新版。</p>
     </div>
@@ -76,7 +76,7 @@
 </main>
 <dialog id="helpDlg" class="dlg" aria-labelledby="helpH">
   <h2 id="helpH">操作說明</h2>
-  <p>歌曲照組別上色，同一組裡深淺交替；講話深灰、觀眾淺灰、安靜最淺。▲ 是不確定的換歌點，✓ 是確認過的接點。</p>
+  <p>歌曲照組別上色，同一組裡深淺交替；講話深灰、觀眾淺灰、安靜最淺。▲ 是不確定的換歌點，✓ 是確認過的接點。「第幾組」後面有 ? 的不太確定，請聽一下再決定。</p>
   <p>按 <kbd>Enter</kbd> 開始逐一檢查接點，每到一個會從前 3 秒開始播放。</p>
   <dl class="keys"><dt><kbd>Enter</kbd></dt><dd>確認，到下一個接點</dd><dt><kbd>↑</kbd><kbd>↓</kbd></dt><dd>上／下一個接點</dd><dt><kbd>P</kbd></dt><dd>再聽一次</dd><dt><kbd>N</kbd></dt><dd>下一個不確定的換歌點（<kbd>Shift</kbd> 上一個）</dd><dt><kbd>←</kbd><kbd>→</kbd></dt><dd>接點移 0.5 秒（<kbd>Shift</kbd> 2 秒、<kbd>Alt</kbd> 0.1 秒）；沒在檢查時，播放位置移 5 秒（<kbd>Shift</kbd> 30 秒）</dd><dt><kbd>I</kbd></dt><dd>接點設在播放位置</dd><dt><kbd>Q</kbd></dt><dd>前合併：這段併進前一段（<kbd>Delete</kbd> 也可以）</dd><dt><kbd>E</kbd></dt><dd>後合併：下一段併進這段</dd><dt><kbd>S</kbd></dt><dd>在播放位置切開</dd><dt><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd></dt><dd>改成歌曲、講話、觀眾、安靜</dd><dt><kbd>B</kbd></dt><dd>加上或移除分組點</dd><dt><kbd>[</kbd><kbd>]</kbd></dt><dd>上／下一個段落</dd><dt><kbd>O</kbd></dt><dd>段落結尾設在播放位置</dd><dt><kbd>Space</kbd></dt><dd>播放／暫停</dd><dt><kbd>F</kbd></dt><dd>切換播放線跟隨</dd><dt><kbd>Ctrl</kbd>+<kbd>Z</kbd></dt><dd>復原（再加 <kbd>Shift</kbd> 重做）</dd><dt><kbd>Esc</kbd></dt><dd>結束檢查</dd></dl>
   <p>點色塊會選取那一段並跳到點的位置（按住 <kbd>Alt</kbd> 只選取）；連按兩下從那段開頭播放，清單也一樣；拖曳接點的把手，或時間軸上「第 2 組」的標籤，可以直接移動；靠近接點、分組點或播放線會自動吸附（按住 <kbd>Alt</kbd> 不吸附）。</p>
@@ -109,11 +109,13 @@
         </div>
         <p class="note" id="modeNote" style="margin:-4px 0 6px"></p>
         <div class="note" id="fragTip" hidden><b>建議先抽出聲音</b>　<span id="fragWhy"></span><div class="row" style="margin-top:4px"><code id="fragCmd" style="user-select:all;word-break:break-all"></code><button type="button" class="ghost sm" id="fragCopy">複製</button></div></div>
-        <div class="three">
+        <div class="two">
           <label class="f"><span>歌曲數（可空白）</span><input id="cSongs" type="number" min="1" max="99" placeholder="自動估計"></label>
-          <label class="f"><span>每組最短（分）</span><input id="cMin" type="number" min="1" value="20"></label>
-          <label class="f"><span>每組最長（分）</span><input id="cMax" type="number" min="2" value="30"></label>
+          <label class="f"><span>共幾組（可空白）</span><input id="cParts" type="number" min="1" max="99" placeholder="自動估計"></label>
+          <label class="f"><span>每組希望最短（分）</span><input id="cMin" type="number" min="1" value="20"></label>
+          <label class="f"><span>每組希望最長（分）</span><input id="cMax" type="number" min="2" value="30"></label>
         </div>
+        <p class="note" style="margin:-4px 0 6px">一組是一個團體的整段演出。知道有幾組就填，會照那個數量分；改完按「重排分組點」。長度只是建議，找到明顯的空檔時會以空檔為準。</p>
         <details class="prmBox" id="prmBox"><summary><b>判斷參數</b> <span class="sm mute" id="prmChg"></span></summary>
           <div class="list prmT"><table><thead><tr><th>常用</th><th class="n">值</th><th class="n">預設</th></tr></thead><tbody id="prmRows"></tbody></table></div>
           <details class="prmAdv"><summary class="sm mute">進階</summary><div class="list prmT"><table><tbody id="prmRowsAdv"></tbody></table></div></details>

@@ -320,12 +320,17 @@ function paint() {
   S.parts.forEach((t, i) => {
     const x = tx(t);
     if (x < -40 || x > W + 40) return;
-    const pc = partColor(i + 1);
-    g.fillStyle = C.ink;
-    g.fillRect(x - 2, ry, 4, cy + ch - ry);
-    g.fillStyle = pc;
-    g.fillRect(x - 1, ry, 2, cy + ch - ry);
-    const lbl = `⋮⋮ 第 ${i + 2} 組`;
+    const pc = partColor(i + 1),
+      guess = partNote(t)?.clear === false;
+    // a guess is a dashed line
+    for (let y = ry; y < cy + ch; y += 10) {
+      const h = Math.min(guess ? 6 : 10, cy + ch - y);
+      g.fillStyle = C.ink;
+      g.fillRect(x - 2, y, 4, h);
+      g.fillStyle = pc;
+      g.fillRect(x - 1, y, 2, h);
+    }
+    const lbl = `⋮⋮ 第 ${i + 2} 組${guess ? ' ?' : ''}`;
     g.font = '600 12px system-ui,"Microsoft JhengHei UI","PingFang TC",sans-serif';
     const tw = g.measureText(lbl).width + 12;
     const lx = Math.min(W - tw, x + 3);
@@ -637,6 +642,7 @@ cv.addEventListener('pointerup', e => {
     d.snap = dragFrom(d);
     if (!d.snap) return renderAll();
     if (d.h.k === 'part') {
+      partsByHand.add(S.docNo + pk(d.pt));
       docDragEnd(d.snap, true);
       UI.edited(`分組點移到 ${fmtP(d.pt)}（${byHow(d.pt - d.t0)}）`);
       return;

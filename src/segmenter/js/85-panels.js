@@ -253,8 +253,14 @@ function drawList() {
   let pi = 0,
     k = 0;
   const ps = S.parts;
+  const note = t => {
+    const p = partNote(t);
+    if (!p) return '';
+    const s = p.clear ? '<span class="tst ok">明顯空檔</span>' : '<span class="tst unc"><i>▲</i> 待確認</span>';
+    return `<span class="pwhy">${s} ${p.why}</span>`;
+  };
   const prow = (k, a, e) =>
-    `<tr class="part"><td colspan="4" style="box-shadow:inset 5px 0 0 ${partColor(k)}"><div class="prow"><input class="pn" data-t="${a}" value="${esc(partName(k))}" aria-label="組名"><span class="mute">${fmt(a)}–${fmt(e)}（${fmt(e - a)}）</span>${k ? `<button class="ghost x" data-rmp data-t="${a}" title="移除這個分組點（併入上一組）" aria-label="移除分組點">×</button>` : ''}</div></td></tr>`;
+    `<tr class="part"><td colspan="4" style="box-shadow:inset 5px 0 0 ${partColor(k)}"><div class="prow"><input class="pn" data-t="${a}" value="${esc(partName(k))}" aria-label="組名"><span class="mute">${fmt(a)}–${fmt(e)}（${fmt(e - a)}）</span>${k ? `<button class="ghost x" data-rmp data-t="${a}" title="移除這個分組點（併入上一組）" aria-label="移除分組點">×</button>` : ''}</div>${k ? note(a) : ''}</td></tr>`;
   if (ps.length) rows.push(prow(0, 0, ps[0]));
   const CC = colors();
   S.blocks.forEach((b, i) => {

@@ -1099,6 +1099,16 @@ body.app .work > .prog {
     outline-offset: -2px;
   }
 }
+.pwhy {
+  display: block;
+  padding: 0 0 4px 10px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--mute);
+}
+.pwhy .tst {
+  margin-left: 0;
+}
 </style>
 </head>
 <body>
@@ -1115,7 +1125,7 @@ body.app .work > .prog {
   <div class="empty">
     <div class="drop" id="drop">
       <h1>把演出錄影拖進來</h1>
-      <p>自動找出歌曲、講話和觀眾聲，分成 20～30 分鐘一組，再匯出 YouTube 章節或剪輯軟體的標記。影片只在你的電腦上處理，不會上傳。</p>
+      <p>自動找出歌曲、講話和觀眾聲，依團體或大空檔分組，再匯出 YouTube 章節或剪輯軟體的標記。影片只在你的電腦上處理，不會上傳。</p>
       <div class="strip" aria-hidden="true"><i style="flex:9;background:var(--song)"></i><i style="flex:1;background:var(--crowd)"></i><i style="flex:8;background:var(--song2)"></i><i style="flex:3;background:var(--talk)"></i><i style="flex:10;background:var(--song)"></i><i style="flex:1;background:var(--crowd)"></i><i style="flex:7;background:var(--song2)"></i></div>
       <p class="mute sm">MP4、MOV、M4A、MKV、WAV 不限大小；MP3、FLAC 等其他格式限 1.5 小時、1.5 GB 以內。建議用 Chrome 或 Edge；Firefox 和 Safari 要用最新版。</p>
     </div>
@@ -1170,7 +1180,7 @@ body.app .work > .prog {
 </main>
 <dialog id="helpDlg" class="dlg" aria-labelledby="helpH">
   <h2 id="helpH">操作說明</h2>
-  <p>歌曲照組別上色，同一組裡深淺交替；講話深灰、觀眾淺灰、安靜最淺。▲ 是不確定的換歌點，✓ 是確認過的接點。</p>
+  <p>歌曲照組別上色，同一組裡深淺交替；講話深灰、觀眾淺灰、安靜最淺。▲ 是不確定的換歌點，✓ 是確認過的接點。「第幾組」後面有 ? 的不太確定，請聽一下再決定。</p>
   <p>按 <kbd>Enter</kbd> 開始逐一檢查接點，每到一個會從前 3 秒開始播放。</p>
   <dl class="keys"><dt><kbd>Enter</kbd></dt><dd>確認，到下一個接點</dd><dt><kbd>↑</kbd><kbd>↓</kbd></dt><dd>上／下一個接點</dd><dt><kbd>P</kbd></dt><dd>再聽一次</dd><dt><kbd>N</kbd></dt><dd>下一個不確定的換歌點（<kbd>Shift</kbd> 上一個）</dd><dt><kbd>←</kbd><kbd>→</kbd></dt><dd>接點移 0.5 秒（<kbd>Shift</kbd> 2 秒、<kbd>Alt</kbd> 0.1 秒）；沒在檢查時，播放位置移 5 秒（<kbd>Shift</kbd> 30 秒）</dd><dt><kbd>I</kbd></dt><dd>接點設在播放位置</dd><dt><kbd>Q</kbd></dt><dd>前合併：這段併進前一段（<kbd>Delete</kbd> 也可以）</dd><dt><kbd>E</kbd></dt><dd>後合併：下一段併進這段</dd><dt><kbd>S</kbd></dt><dd>在播放位置切開</dd><dt><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd></dt><dd>改成歌曲、講話、觀眾、安靜</dd><dt><kbd>B</kbd></dt><dd>加上或移除分組點</dd><dt><kbd>[</kbd><kbd>]</kbd></dt><dd>上／下一個段落</dd><dt><kbd>O</kbd></dt><dd>段落結尾設在播放位置</dd><dt><kbd>Space</kbd></dt><dd>播放／暫停</dd><dt><kbd>F</kbd></dt><dd>切換播放線跟隨</dd><dt><kbd>Ctrl</kbd>+<kbd>Z</kbd></dt><dd>復原（再加 <kbd>Shift</kbd> 重做）</dd><dt><kbd>Esc</kbd></dt><dd>結束檢查</dd></dl>
   <p>點色塊會選取那一段並跳到點的位置（按住 <kbd>Alt</kbd> 只選取）；連按兩下從那段開頭播放，清單也一樣；拖曳接點的把手，或時間軸上「第 2 組」的標籤，可以直接移動；靠近接點、分組點或播放線會自動吸附（按住 <kbd>Alt</kbd> 不吸附）。</p>
@@ -1203,11 +1213,13 @@ body.app .work > .prog {
         </div>
         <p class="note" id="modeNote" style="margin:-4px 0 6px"></p>
         <div class="note" id="fragTip" hidden><b>建議先抽出聲音</b>　<span id="fragWhy"></span><div class="row" style="margin-top:4px"><code id="fragCmd" style="user-select:all;word-break:break-all"></code><button type="button" class="ghost sm" id="fragCopy">複製</button></div></div>
-        <div class="three">
+        <div class="two">
           <label class="f"><span>歌曲數（可空白）</span><input id="cSongs" type="number" min="1" max="99" placeholder="自動估計"></label>
-          <label class="f"><span>每組最短（分）</span><input id="cMin" type="number" min="1" value="20"></label>
-          <label class="f"><span>每組最長（分）</span><input id="cMax" type="number" min="2" value="30"></label>
+          <label class="f"><span>共幾組（可空白）</span><input id="cParts" type="number" min="1" max="99" placeholder="自動估計"></label>
+          <label class="f"><span>每組希望最短（分）</span><input id="cMin" type="number" min="1" value="20"></label>
+          <label class="f"><span>每組希望最長（分）</span><input id="cMax" type="number" min="2" value="30"></label>
         </div>
+        <p class="note" style="margin:-4px 0 6px">一組是一個團體的整段演出。知道有幾組就填，會照那個數量分；改完按「重排分組點」。長度只是建議，找到明顯的空檔時會以空檔為準。</p>
         <details class="prmBox" id="prmBox"><summary><b>判斷參數</b> <span class="sm mute" id="prmChg"></span></summary>
           <div class="list prmT"><table><thead><tr><th>常用</th><th class="n">值</th><th class="n">預設</th></tr></thead><tbody id="prmRows"></tbody></table></div>
           <details class="prmAdv"><summary class="sm mute">進階</summary><div class="list prmT"><table><tbody id="prmRowsAdv"></tbody></table></div></details>
@@ -3728,7 +3740,7 @@ class Feat {
   }
 }
 /* ---------- performance log (local only; user copies it back to Claude) ---------- */
-const VER = '2026-12-29b';
+const VER = '2026-12-29c';
 // the log survives version updates (the time estimates calibrate on it); PERF_FMT changes only when its shape changes
 const PERF_FMT = 1;
 const PERF = (() => {
@@ -7921,55 +7933,6 @@ function regionTable(s, e, nov) {
   }
   return res;
 }
-function planParts(blocks, C, end, partial) {
-  const dur = end ?? S.dur,
-    mn = C.pmin * 60,
-    mx = Math.max(C.pmax, C.pmin + 1) * 60;
-  if (dur <= mx) return [];
-  const c = [];
-  blocks.forEach((b, i) => {
-    if (b.type !== 'song') {
-      if (i === 0 || !blocks.slice(i + 1).some(x => x.type === 'song')) return;
-      const L = b.e - b.s;
-      c.push({ t: b.type === 'talk' ? b.s : b.e, q: 1 + Math.min(L, 20) / 40 });
-    } else if (i > 0 && blocks[i - 1].type === 'song') c.push({ t: b.s, q: 0.3 * b.conf });
-  });
-  const P = [{ t: 0, q: 0 }, ...c, { t: dur, q: 0 }],
-    tgt = (mn + mx) / 2;
-  const solve = (lo, hi, lastLo) => {
-    const J = P.length,
-      dp = new Float64Array(J).fill(-Infinity),
-      bk = new Int32Array(J).fill(-1);
-    dp[0] = 0;
-    for (let j = 1; j < J; j++)
-      for (let i = 0; i < j; i++) {
-        if (dp[i] === -Infinity) continue;
-        const L = P[j].t - P[i].t;
-        if (L > hi) continue;
-        if (L < (j === J - 1 ? lastLo : lo)) continue;
-        const v = dp[i] + P[j].q - 2 * ((L - tgt) / tgt) ** 2;
-        if (v > dp[j]) {
-          dp[j] = v;
-          bk[j] = i;
-        }
-      }
-    if (dp[J - 1] === -Infinity) return null;
-    const r = [];
-    let j = bk[J - 1];
-    while (j > 0) {
-      r.unshift(P[j].t);
-      j = bk[j];
-    }
-    return r;
-  };
-  return (
-    solve(mn, mx, partial ? 0 : mn) ||
-    solve(mn, mx, Math.min(mn, 300)) ||
-    solve(mn * 0.75, mx * 1.25, 300) ||
-    solve(0, mx * 1.6, 0) ||
-    []
-  );
-}
 // cut again from the stored curves with the current settings, as one edit; names (a set list) go onto the songs in order
 function resegment(msg, names) {
   const C = UI.cfg(),
@@ -7981,6 +7944,124 @@ function resegment(msg, names) {
     docGenerated(gen, { parts: B => planParts(B, C) });
     if (names) opSongNames(names);
   }, msg);
+}
+/* ---------- parts (第 1 組、第 2 組…): one group's whole set, or a section between the big breaks of a solo show ----------
+   Pure: from the blocks and the settings alone, so why a part starts where it does is worked out again when it is shown.
+   Reviewed 2026-12-29 on two shows with six real changes of group: the length of a break alone does not tell a change of group from
+   a talk (53–227 s against 80–140 s); a break far longer than the others of the same show, or one followed by entrance music, does.
+   The constants are judgement; doubling or halving them left the clear breaks where they were. */
+const PT = {
+  se: 90, // a stretch of music shorter than this beside a break belongs to it: entrance music, a jingle
+  min: 20, // seconds without music that make a break
+  crowd: 0.5, // applause counts half: quick and full mode disagree on it most
+  def: 60, // the usual break, in a show with fewer than three
+  music: 1, // what entrance music after a break adds
+  song: -2.5, // a part that starts between two songs: only when nothing better is near
+  floor: -2,
+  clear: 2, // a break this many times the usual one is clear; with entrance music 1.5 times is enough
+  clearSE: 1.5,
+  anchor: 5, // clear breaks come first, the wished length second
+  k: 10 // how much a part outside the wished length costs
+};
+// the places a part can start: between two songs, or with the music after a break
+function partPlaces(B) {
+  const quietAt = i => B[i] && B[i].type !== 'song',
+    song = B.map((b, i) => b.type === 'song' && !(b.e - b.s < PT.se && (quietAt(i - 1) || quietAt(i + 1)))),
+    last = song.lastIndexOf(true),
+    out = [];
+  for (let i = song.indexOf(true) + 1; i > 0 && i <= last; i++) {
+    if (song[i]) {
+      out.push({ t: B[i].s, non: 0 });
+      continue;
+    }
+    let non = 0,
+      music = 0,
+      se = null;
+    const len = { talk: 0, quiet: 0, crowd: 0 };
+    for (; !song[i]; i++) {
+      const b = B[i],
+        L = b.e - b.s;
+      if (b.type === 'song') {
+        music++;
+        if (non >= PT.min) se ??= b.s;
+      } else {
+        len[b.type] += L;
+        non += b.type === 'crowd' ? PT.crowd * L : L;
+      }
+    }
+    if (music !== 1) se = null;
+    out.push({ t: se ?? B[i].s, non, len, se: se != null });
+  }
+  return out;
+}
+// the same with what speaks for each: q, clear, and why in words
+function partRated(B) {
+  const P = partPlaces(B),
+    long = P.map(p => p.non)
+      .filter(x => x >= PT.min)
+      .sort((a, b) => a - b),
+    m = long.length >> 1,
+    med = long.length < 3 ? PT.def : long.length % 2 ? long[m] : (long[m - 1] + long[m]) / 2,
+    usual = clamp(med, 30, 120);
+  for (const p of P) {
+    p.clear = p.non >= (p.se ? PT.clearSE : PT.clear) * Math.max(30, med);
+    p.q = p.non ? Math.max(PT.floor, Math.log(Math.max(p.non, 1) / usual)) + (p.se ? PT.music : 0) : PT.song;
+    if (p.clear) p.q += PT.anchor;
+    const kind = p.len && Object.keys(p.len).reduce((x, y) => (p.len[y] > p.len[x] ? y : x));
+    p.why = kind
+      ? `前面有${TYPES[kind]} ${fmt(p.len[kind])}${p.se ? '，接著是進場音樂' : ''}`
+      : '前面沒有空檔，照長度建議';
+  }
+  return P;
+}
+// how the parts would be laid out: [{ t, clear, why }]. partial: the analysis is not at the end yet
+function partPlan(B, C, dur, partial) {
+  const lo = C.pmin * 60,
+    hi = Math.max(C.pmax, C.pmin + 1) * 60,
+    want = partial ? 0 : C.parts || 0;
+  if (want === 1 || (!want && dur <= hi)) return [];
+  const P = partRated(B);
+  const mean = want ? dur / want : (lo + hi) / 2,
+    a = want ? 0.7 * mean : lo,
+    z = want ? 1.3 * mean : hi,
+    // free inside the wished length, but for a slight pull to its middle: equal places are otherwise a toss-up
+    cost = (L, end) =>
+      (L < a ? (end && partial ? 0 : PT.k * ((a - L) / a) ** 2) : L > z ? PT.k * ((L - z) / z) ** 2 : 0) +
+      0.05 * ((L - mean) / mean) ** 2,
+    T = [0, ...P.map(p => p.t), dur],
+    n = T.length,
+    M = want ? Math.min(want - 1, P.length) : 0,
+    best = Array.from({ length: n }, () => new Float64Array(M + 1).fill(-Infinity)),
+    from = Array.from({ length: n }, () => new Int32Array(M + 1).fill(-1));
+  best[0][0] = 0;
+  for (let j = 1; j < n; j++) {
+    const end = j === n - 1,
+      q = end ? 0 : P[j - 1].q,
+      step = want && !end ? 1 : 0;
+    for (let i = 0; i < j; i++) {
+      const c = q - cost(T[j] - T[i], end);
+      for (let k = step; k <= M; k++)
+        if (best[i][k - step] + c > best[j][k]) {
+          best[j][k] = best[i][k - step] + c;
+          from[j][k] = i;
+        }
+    }
+  }
+  const out = [];
+  for (let j = from[n - 1][M], k = M; j > 0; j = from[j][k], want && k--) out.unshift(P[j - 1]);
+  return out;
+}
+function planParts(B, C, end, partial) {
+  return partPlan(B, C, end ?? S.dur, partial).map(p => p.t);
+}
+/* what speaks for the part that starts at t, whatever the settings are now; undefined for one the user put there, or where there is
+   neither a break nor a change of song. Asked for on every redraw, so it is kept until the blocks change */
+let RATED = { key: '' };
+const partsByHand = new Set(); // since the page was opened
+function partNote(t) {
+  const key = S.docNo + (S.busy ? 'b' : '') + S.blocks.map(b => b.type[0] + b.s).join();
+  if (RATED.key !== key) RATED = { key, list: S.busy ? [] : partRated(S.blocks) };
+  return partsByHand.has(S.docNo + pk(t)) ? undefined : RATED.list.find(p => Math.abs(p.t - t) < 1);
 }
 /* ---------- answer key: parse a set list, score a segmentation against it (pure; only needs the show length S.dur) ---------- */
 const TMAP = {
@@ -8417,6 +8498,7 @@ function togglePart(i) {
   docEdit(
     () => {
       const k = S.parts.findIndex(t => Math.abs(t - b.s) < 1);
+      if (k < 0) partsByHand.add(S.docNo + pk(b.s));
       opParts(k >= 0 ? S.parts.filter((_, j) => j !== k) : [...S.parts, b.s]);
     },
     had ? '已移除這個分組點' : `已在 ${fmt(b.s)} 新增分組點`
@@ -8799,12 +8881,17 @@ function paint() {
   S.parts.forEach((t, i) => {
     const x = tx(t);
     if (x < -40 || x > W + 40) return;
-    const pc = partColor(i + 1);
-    g.fillStyle = C.ink;
-    g.fillRect(x - 2, ry, 4, cy + ch - ry);
-    g.fillStyle = pc;
-    g.fillRect(x - 1, ry, 2, cy + ch - ry);
-    const lbl = `⋮⋮ 第 ${i + 2} 組`;
+    const pc = partColor(i + 1),
+      guess = partNote(t)?.clear === false;
+    // a guess is a dashed line
+    for (let y = ry; y < cy + ch; y += 10) {
+      const h = Math.min(guess ? 6 : 10, cy + ch - y);
+      g.fillStyle = C.ink;
+      g.fillRect(x - 2, y, 4, h);
+      g.fillStyle = pc;
+      g.fillRect(x - 1, y, 2, h);
+    }
+    const lbl = `⋮⋮ 第 ${i + 2} 組${guess ? ' ?' : ''}`;
     g.font = '600 12px system-ui,"Microsoft JhengHei UI","PingFang TC",sans-serif';
     const tw = g.measureText(lbl).width + 12;
     const lx = Math.min(W - tw, x + 3);
@@ -9116,6 +9203,7 @@ cv.addEventListener('pointerup', e => {
     d.snap = dragFrom(d);
     if (!d.snap) return renderAll();
     if (d.h.k === 'part') {
+      partsByHand.add(S.docNo + pk(d.pt));
       docDragEnd(d.snap, true);
       UI.edited(`分組點移到 ${fmtP(d.pt)}（${byHow(d.pt - d.t0)}）`);
       return;
@@ -9482,8 +9570,14 @@ function drawList() {
   let pi = 0,
     k = 0;
   const ps = S.parts;
+  const note = t => {
+    const p = partNote(t);
+    if (!p) return '';
+    const s = p.clear ? '<span class="tst ok">明顯空檔</span>' : '<span class="tst unc"><i>▲</i> 待確認</span>';
+    return `<span class="pwhy">${s} ${p.why}</span>`;
+  };
   const prow = (k, a, e) =>
-    `<tr class="part"><td colspan="4" style="box-shadow:inset 5px 0 0 ${partColor(k)}"><div class="prow"><input class="pn" data-t="${a}" value="${esc(partName(k))}" aria-label="組名"><span class="mute">${fmt(a)}–${fmt(e)}（${fmt(e - a)}）</span>${k ? `<button class="ghost x" data-rmp data-t="${a}" title="移除這個分組點（併入上一組）" aria-label="移除分組點">×</button>` : ''}</div></td></tr>`;
+    `<tr class="part"><td colspan="4" style="box-shadow:inset 5px 0 0 ${partColor(k)}"><div class="prow"><input class="pn" data-t="${a}" value="${esc(partName(k))}" aria-label="組名"><span class="mute">${fmt(a)}–${fmt(e)}（${fmt(e - a)}）</span>${k ? `<button class="ghost x" data-rmp data-t="${a}" title="移除這個分組點（併入上一組）" aria-label="移除分組點">×</button>` : ''}</div>${k ? note(a) : ''}</td></tr>`;
   if (ps.length) rows.push(prow(0, 0, ps[0]));
   const CC = colors();
   S.blocks.forEach((b, i) => {
@@ -10038,6 +10132,9 @@ function renderExp() {
           }),
     w = [...x.warn];
   $('#xOut').value = f === 'json' ? '（專案檔包含分析曲線，請直接下載。之後可用「載入專案檔」打開。）' : x.text;
+  const long = [0, ...S.parts].map((t, i) => [i, ((S.parts[i] ?? S.dur) - t) / 60]).filter(([, m]) => m > cfg().pmax);
+  if (S.parts.length && long.length && !cfg().parts)
+    w.push(long.map(([i, m]) => `${partName(i)} ${Math.round(m)} 分鐘`).join('、') + '，比希望的長度長');
   if (S.busy) w.unshift('分析尚未完成，接點之後還會再調整');
   $('#xWarn').textContent = w.join('；');
   expCache = x;
@@ -10527,8 +10624,11 @@ $('#bReseg').onclick = () => {
 };
 $('#bParts').onclick = () => {
   if (!S.blocks.length) return;
-  docEdit(() => opPartsAuto(planParts(S.blocks, cfg())));
-  toast('已重排分組點');
+  const C = cfg();
+  partsByHand.clear();
+  docEdit(() => opPartsAuto(planParts(S.blocks, C)));
+  const n = S.parts.length + 1;
+  toast(C.parts && n !== C.parts ? `分不出 ${C.parts} 組，最多 ${n} 組` : `已重排分組點：${n} 組`);
 };
 $('#bRerun').onclick = () => {
   if (!S.src || S.opening) return toast('請先開啟影片');
@@ -10800,6 +10900,7 @@ const CFG_DEF = () => ({
   cMode: navigator.gpu ? 'full' : 'quick',
   cDev: navigator.gpu ? 'webgpu' : 'wasm',
   cSongs: '',
+  cParts: '',
   cMin: '20',
   cMax: '30'
 });
@@ -10911,6 +11012,7 @@ function cfg() {
     hop: $('#cMode').value === 'full' ? 'full' : 'std',
     fresh: $('#cFresh').checked,
     songs: parseInt($('#cSongs').value) || 0,
+    parts: clamp(parseInt($('#cParts').value) || 0, 0, 99),
     tsp: PRM.tsp,
     pmin: Math.max(1, +$('#cMin').value || 20),
     pmax: Math.max(2, +$('#cMax').value || 30)

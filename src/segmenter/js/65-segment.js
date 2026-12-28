@@ -553,55 +553,6 @@ function regionTable(s, e, nov) {
   }
   return res;
 }
-function planParts(blocks, C, end, partial) {
-  const dur = end ?? S.dur,
-    mn = C.pmin * 60,
-    mx = Math.max(C.pmax, C.pmin + 1) * 60;
-  if (dur <= mx) return [];
-  const c = [];
-  blocks.forEach((b, i) => {
-    if (b.type !== 'song') {
-      if (i === 0 || !blocks.slice(i + 1).some(x => x.type === 'song')) return;
-      const L = b.e - b.s;
-      c.push({ t: b.type === 'talk' ? b.s : b.e, q: 1 + Math.min(L, 20) / 40 });
-    } else if (i > 0 && blocks[i - 1].type === 'song') c.push({ t: b.s, q: 0.3 * b.conf });
-  });
-  const P = [{ t: 0, q: 0 }, ...c, { t: dur, q: 0 }],
-    tgt = (mn + mx) / 2;
-  const solve = (lo, hi, lastLo) => {
-    const J = P.length,
-      dp = new Float64Array(J).fill(-Infinity),
-      bk = new Int32Array(J).fill(-1);
-    dp[0] = 0;
-    for (let j = 1; j < J; j++)
-      for (let i = 0; i < j; i++) {
-        if (dp[i] === -Infinity) continue;
-        const L = P[j].t - P[i].t;
-        if (L > hi) continue;
-        if (L < (j === J - 1 ? lastLo : lo)) continue;
-        const v = dp[i] + P[j].q - 2 * ((L - tgt) / tgt) ** 2;
-        if (v > dp[j]) {
-          dp[j] = v;
-          bk[j] = i;
-        }
-      }
-    if (dp[J - 1] === -Infinity) return null;
-    const r = [];
-    let j = bk[J - 1];
-    while (j > 0) {
-      r.unshift(P[j].t);
-      j = bk[j];
-    }
-    return r;
-  };
-  return (
-    solve(mn, mx, partial ? 0 : mn) ||
-    solve(mn, mx, Math.min(mn, 300)) ||
-    solve(mn * 0.75, mx * 1.25, 300) ||
-    solve(0, mx * 1.6, 0) ||
-    []
-  );
-}
 // cut again from the stored curves with the current settings, as one edit; names (a set list) go onto the songs in order
 function resegment(msg, names) {
   const C = UI.cfg(),

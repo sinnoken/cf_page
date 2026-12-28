@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { app } from './load.mjs';
 import { rng } from './formats.mjs';
-const X = app(['S', 'decide', 'segment', 'splitB', 'planParts', 'regionTable', 'applyFix', 'carry', 'FIX0', 'PRM_DEF', 'PRM0', 'setPRM: v => (PRM = v)']),
+const X = app(['S', 'decide', 'segment', 'splitB', 'planParts', 'partPlan', 'regionTable', 'applyFix', 'carry', 'FIX0', 'PRM_DEF', 'PRM0', 'setPRM: v => (PRM = v)']),
   plain = v => JSON.parse(JSON.stringify(v)),
   TYPES = ['song', 'talk', 'crowd', 'quiet'];
 
@@ -111,7 +111,7 @@ test('song changes found from the loudness never leave a song under half a minut
   }
 });
 /* ----- parts ----- */
-test('parts: every start is a cut of the show, in order; lengths stay in the range whenever the cuts allow it', () => {
+test('parts: every start is a cut of the show, in order; none for a show that fits in one', () => {
   X.setPRM({ ...X.PRM0 });
   for (let seed = 1; seed <= 12; seed++) {
     const r = rng(seed), n = r.pick([600, 3000, 9000]),
@@ -127,11 +127,34 @@ test('parts: every start is a cut of the show, in order; lengths stay in the ran
     }
   }
 });
-test('parts: a show of even songs is cut into parts inside the range', () => {
+// type and minutes, one block after the other
+const show = (...L) => { let t = 0; return L.map(([type, m], i) => ({ id: i + 1, type, s: t, e: (t += m * 60), name: '', conf: 1 })); },
+  plan = (B, o = {}) => plain(X.partPlan(B, { pmin: 20, pmax: 30, ...o }, B.at(-1)?.e ?? 0)),
+  songs = n => Array.from({ length: n }, () => ['song', 4.5]);
+test('parts: the longest break is taken even when a part gets longer than wished; a run of songs stays together', () => {
+  const B = show(...songs(4), ['talk', 1.2], ...songs(4), ['talk', 5], ...songs(3), ['quiet', 0.2], ...songs(2), ['talk', 1.3], ...songs(1)),
+    P = plan(B);
+  assert.ok(P.some(p => p.t === B[10].s && p.clear), JSON.stringify(P)); // the song after the 5-minute talk; the talk stays with the part before
+  assert.ok(P.every(p => p.clear || B.find(b => b.s === p.t) && !/沒有空檔/.test(p.why)), JSON.stringify(P));
+  assert.match(P.find(p => p.clear).why, /講話 5:00/);
+});
+test('parts: with entrance music the part starts there; ordinary talks are never called clear, with or without a jingle', () => {
+  const B = show(...songs(5), ['talk', 2], ['song', 1], ['quiet', 0.2], ...songs(5), ['talk', 1], ...songs(3), ['talk', 1], ...songs(3)), P = plan(B);
+  assert.equal(P[0].t, B[6].s); assert.equal(P[0].clear, true); assert.match(P[0].why, /進場音樂/);
+  const even = plan(show(...[1, 2, 3, 4, 5, 6].flatMap(i => [...songs(3), ['talk', 4], ...(i === 3 ? [['song', 1], ['quiet', 0.1]] : [])]), ...songs(3)));
+  assert.ok(even.length && even.every(p => !p.clear), JSON.stringify(even));
+});
+test('parts: a number of groups from the user, also in a short show; one group is none; more than there are places gives what there is', () => {
+  const B = show(...songs(4), ['talk', 1], ...songs(1));
+  assert.deepEqual(plan(B), []); assert.equal(plan(B, { parts: 2 }).length, 1); assert.deepEqual(plan(B, { parts: 1 }), []); assert.equal(plan(B, { parts: 99 }).length, 4);
+  const L = show(...songs(20)); for (const k of [2, 3, 5]) assert.equal(plan(L, { parts: k }).length, k - 1);
+  assert.deepEqual(plan([], { parts: 3 }), []); assert.deepEqual(plan(show(['talk', 90])), []);
+});
+test('parts: a show of even songs is cut into parts of about the wished length', () => {
   const B = Array.from({ length: 40 }, (_, i) => ({ id: i + 1, type: 'song', s: i * 240, e: (i + 1) * 240, name: '', conf: 0.5 })),
     P = plain(X.planParts(B, { pmin: 20, pmax: 30 }, 9600)),
     L = [0, ...P, 9600].slice(1).map((t, i) => t - [0, ...P][i]);
-  assert.ok(P.length >= 5 && L.every(x => x >= 1200 && x <= 1800), `parts of ${L} s`);
+  assert.ok(P.length >= 4 && L.every(x => x >= 1200 && x <= 1980), `parts of ${L} s`);
   assert.deepEqual(plain(X.planParts(B, { pmin: 20, pmax: 30 }, 1700)), []);
 });
 
