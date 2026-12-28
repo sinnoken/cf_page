@@ -442,7 +442,7 @@ $('#bReseg').onclick = () => {
 $('#bParts').onclick = () => {
   if (!S.blocks.length) return;
   docEdit(() => opPartsAuto(planParts(S.blocks, cfg())));
-  toast('已重排分段點');
+  toast('已重排分組點');
 };
 $('#bRerun').onclick = () => {
   if (!S.src || S.opening) return toast('請先開啟影片');

@@ -371,7 +371,7 @@ function opPartName(k, name) {
   const st = k ? S.parts[k - 1] : 0;
   S.partsManual = true;
   S.pn = S.pn || {};
-  if (name && name !== `第 ${k + 1} 段`) S.pn[pk(st)] = name;
+  if (name && name !== `第 ${k + 1} 組`) S.pn[pk(st)] = name;
   else delete S.pn[pk(st)];
 }
 // a drag changes the blocks live, then becomes one undo step
@@ -444,7 +444,7 @@ function applyFix(B) {
 /* what things are called */
 function partName(k) {
   const st = k ? S.parts[k - 1] : 0;
-  return (S.pn || {})[pk(st)] || `第 ${k + 1} 段`;
+  return (S.pn || {})[pk(st)] || `第 ${k + 1} 組`;
 }
 function labelOf(i) {
   const b = S.blocks[i];

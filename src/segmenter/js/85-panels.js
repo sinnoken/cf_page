@@ -243,7 +243,7 @@ function drawSum() {
   const n = songCount(S.blocks),
     t = S.blocks.filter(b => b.type === 'talk').length;
   $('#sum').textContent = S.blocks.length
-    ? `${S.busy ? '（分析中）' : ''}${n} 首歌　${t} 段講話　${S.parts.length + 1} 個分段　全長 ${fmt(S.dur)}`
+    ? `${S.busy ? '（分析中）' : ''}${n} 首歌　${t} 段講話　${S.parts.length + 1} 組　全長 ${fmt(S.dur)}`
     : '';
 }
 let shownSel = -1; // the selected row when the list was last drawn: a new one is brought into view
@@ -254,7 +254,7 @@ function drawList() {
     k = 0;
   const ps = S.parts;
   const prow = (k, a, e) =>
-    `<tr class="part"><td colspan="4" style="box-shadow:inset 5px 0 0 ${partColor(k)}"><div class="prow"><input class="pn" data-t="${a}" value="${esc(partName(k))}" aria-label="分段名稱"><span class="mute">${fmt(a)}–${fmt(e)}（${fmt(e - a)}）</span>${k ? `<button class="ghost x" data-rmp data-t="${a}" title="移除這個分段點（併入上一段）" aria-label="移除分段點">×</button>` : ''}</div></td></tr>`;
+    `<tr class="part"><td colspan="4" style="box-shadow:inset 5px 0 0 ${partColor(k)}"><div class="prow"><input class="pn" data-t="${a}" value="${esc(partName(k))}" aria-label="組名"><span class="mute">${fmt(a)}–${fmt(e)}（${fmt(e - a)}）</span>${k ? `<button class="ghost x" data-rmp data-t="${a}" title="移除這個分組點（併入上一組）" aria-label="移除分組點">×</button>` : ''}</div></td></tr>`;
   if (ps.length) rows.push(prow(0, 0, ps[0]));
   const CC = colors();
   S.blocks.forEach((b, i) => {
@@ -355,7 +355,7 @@ function clickRow(e) {
   if (rm) {
     const k = partRow(rm);
     if (k < 1) return;
-    docEdit(() => opParts(S.parts.filter((_, j) => j !== k - 1)), '已移除分段點');
+    docEdit(() => opParts(S.parts.filter((_, j) => j !== k - 1)), '已移除分組點');
     return;
   }
   if (e.target.closest('input.nm,input.pn') || e.detail > 1) return; // the second click of a double click: drawn again, its row would be gone
@@ -406,7 +406,7 @@ function drawSel() {
     b = S.blocks[i];
   if (!b) {
     el.innerHTML =
-      '<p class="mute" style="margin:0">在時間軸或清單點一個段落，就能改類型、加分段點、轉錄或辨識歌詞。</p>';
+      '<p class="mute" style="margin:0">在時間軸或清單點一個段落，就能改類型、加分組點、轉錄或辨識歌詞。</p>';
     return;
   }
   const cut = S.parts.some(t => Math.abs(t - b.s) < 1),
@@ -421,7 +421,7 @@ function drawSel() {
     .join('')}</span></div>
   <div class="row" style="margin-top:6px"><span class="sm">${fmtP(b.s)}–${fmtP(b.e)}（${fmt(b.e - b.s)}）</span>
   ${song && i > 0 && S.blocks[i - 1].type === 'song' ? `<p class="note">和上一首直接相接（中間沒有講話或觀眾聲），接點信心 ${Math.round(b.conf * 100)}%。</p>` : ''}
-<button class="ghost" data-a="cut"${i ? '' : ' disabled'}>${cut ? '移除這裡的分段點' : '在這裡加分段點'} <kbd>B</kbd></button></div>
+<button class="ghost" data-a="cut"${i ? '' : ' disabled'}>${cut ? '移除這裡的分組點' : '在這裡加分組點'} <kbd>B</kbd></button></div>
   ${textSection(i)}`;
 }
 function setType(i, ty) {

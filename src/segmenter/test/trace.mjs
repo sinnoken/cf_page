@@ -92,7 +92,7 @@ for (const mode of modes.split(',')) {
     await click('.tabs [data-tab="exp"]'); // the text is made while this tab is open
     for (const f of await p.evaluate(() => [...document.querySelectorAll('#xFmt option')].map(o => o.value))) {
       await setv('#xFmt', f); await wait(60);
-      T.push({ step: 'export ' + f, text: (await p.evaluate(() => (document.querySelector('#xOut, #xText, [data-pane=exp] textarea, [data-pane=exp] pre')?.value || document.querySelector('[data-pane=exp] pre')?.textContent || ''))).replace(/"saved":\s*"[^"]*"/, '').replace(/"id":\s*\d+/g, '').replace(/uid="[^"]*"|UUID[^"]*/g, '') });
+      T.push({ step: 'export ' + f, text: (await p.evaluate(() => (document.querySelector('#xOut')?.value || document.querySelector('[data-pane=exp] pre')?.textContent || ''))).replace(/"saved":\s*"[^"]*"/, '').replace(/"id":\s*\d+/g, '').replace(/uid="[^"]*"|UUID[^"]*/g, '') });
     }
     await click('.tabs [data-tab="list"]');
     await step('rerun (cached)', async () => { await click('#bRerun'); await wait(200); await idle(); }); T.at(-1).run = await run();

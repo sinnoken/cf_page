@@ -38,8 +38,17 @@ function ytText(a, b, talk, warn) {
   }
   while (o.length > 1 && b - a - o[o.length - 1].t < 10) o.pop();
   if (o.length < 3) warn.push('YouTube 至少需要 3 個章節才會顯示');
-  const long = b - a >= 3600;
-  return o.map(x => `${long ? fmtH(x.t) : fmt(x.t)} ${x.n}`).join('\n');
+  const long = b - a >= 3600,
+    L = [];
+  // above the first chapter of each part its name, without a time: YouTube only reads the lines that start with one
+  let last = -1;
+  for (const x of o) {
+    const k = S.parts.filter(p => p <= x.t + a + 0.5).length;
+    if (S.parts.some(p => p > a && p < b) && k !== last) L.push(...(L.length ? [''] : []), partName(k));
+    last = k;
+    L.push(`${long ? fmtH(x.t) : fmt(x.t)} ${x.n}`);
+  }
+  return L.join('\n');
 }
 function fmtH(t) {
   t = Math.round(t);
@@ -198,17 +207,21 @@ function csv(a, b, fps) {
 const baseName = () => (S.file?.name || S.projFile?.name || 'concert').replace(/\.[^.]+$/, '');
 /* every format of the export tab except the project file (that is project()). [a, b): the stretch; part: 0 for the whole show.
    → the text, the name and type of its file, and what the user should know about it */
-function exportText(f, { a, b }, { fps, df, hour, talk, part }) {
+function exportText(f, { a, b }, { fps, df, hour, talk, part, info = '' }) {
   const warn = [],
     out = (tail, mime, text) => ({ text, name: baseName() + (part ? `_part${part}` : '') + tail, mime, warn });
   if (!S.blocks.length) return out('.txt', 'text/plain', '');
-  if (['txt', 'srt', 'vtt'].includes(f) && !allLines(a, b).length) warn.push('還沒有 MC 文字：先按上面的「轉錄」');
+  if (['txt', 'ai', 'srt', 'vtt'].includes(f) && !allLines(a, b).length)
+    warn.push('還沒有 MC 文字：先按上面的「轉錄」');
   if (f === 'yt') return out('_chapters.txt', 'text/plain', ytText(a, b, talk, warn));
   if (f === 'edl') return out('.edl', 'text/plain', edl(a, b, talk, fps, df, hour));
   if (f === 'fcp') return out('.fcpxml', 'application/xml', fcp(a, b, talk, fps));
   if (f === 'csv') return out('.csv', 'text/csv', csv(a, b, fps));
   if (f === 'rsv') return out('.txt', 'text/plain', rsv(a, b, talk));
   if (f === 'txt') return out('_mc.txt', 'text/plain', txtText(a, b));
+  const todo = S.blocks.filter(x => x.type === 'talk' && x.e > a && x.s < b && !textOf(x).length).length;
+  if (f === 'ai' && todo && !warn.length) warn.push(`還有 ${todo} 段講話沒轉錄，不在裡面`);
+  if (f === 'ai') return out('_mc_ai.txt', 'text/plain', aiText(a, b, info));
   if (f === 'srt') return out('_mc.srt', 'application/x-subrip', srtText(a, b));
   if (f === 'vtt') return out('_mc.vtt', 'text/vtt', vttText(a, b));
   if (f === 'seg') return out('_segments.srt', 'application/x-subrip', segSrt(a, b));

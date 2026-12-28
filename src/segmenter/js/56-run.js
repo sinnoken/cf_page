@@ -38,8 +38,8 @@ async function runAnalysis() {
       more = closing(R);
     UI.notice(
       (R.full
-        ? `完整分析完成：${songs} 首歌、${parts} 個分段`
-        : `分析完成：${songs} 首歌、${parts} 個分段（抽樣 ${R.n.probes} 處）`) + more,
+        ? `完整分析完成：${songs} 首歌、${parts} 組`
+        : `分析完成：${songs} 首歌、${parts} 組（抽樣 ${R.n.probes} 處）`) + more,
       !!more
     );
   } catch (e) {
@@ -199,7 +199,7 @@ async function fromCache(R) {
   R.log.recomputeOnly = true;
   logResult(R);
   const more = closing(R);
-  UI.notice(`已用儲存的分析結果重算：${R.log.songs} 首歌、${R.log.parts} 個分段` + more, !!more);
+  UI.notice(`已用儲存的分析結果重算：${R.log.songs} 首歌、${R.log.parts} 組` + more, !!more);
   return true;
 }
 // redraw the blocks from what is known so far

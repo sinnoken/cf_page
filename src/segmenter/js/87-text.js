@@ -48,6 +48,24 @@ function modelCard() {
       e.target.value = ''; // so the same choice can be made again
       if (files.length) run(() => qwFromFolder(files, prog, sig));
     };
+    const sh = $('#asrSys');
+    if (!$('#asrSh').value) sh.value = /Windows/.test(navigator.userAgent) ? 'win' : 'mac'; // the first time
+    (sh.onchange = () => {
+      $('#asrSh').value = qwScript(sh.value);
+      $('#asrHow').textContent =
+        sh.value === 'win'
+          ? '按開始鍵，輸入 PowerShell 打開，貼上後按 Enter。'
+          : '打開「終端機」（Terminal），貼上後按 Enter。';
+    })();
+    $('#asrShCopy').onclick = async () => {
+      try {
+        await navigator.clipboard.writeText($('#asrSh').value);
+        toast('已複製腳本');
+      } catch (_) {
+        $('#asrSh').select();
+        toast('請按 Ctrl+C 複製');
+      }
+    };
     $('#asrClose').onclick = () => dlg.close();
     // closed by the button, Esc or when done: a download that is still running stops
     dlg.onclose = () => {
@@ -223,6 +241,7 @@ function renderTextBox() {
   $('#mcGo').textContent = todo.length === T.length ? `轉錄全部 ${T.length} 段` : `轉錄剩下 ${todo.length} 段`;
   $('#mcGo').disabled = S.busy;
   $('#mcCancel').hidden = !run;
+  $('#mcAi').hidden = run || !T.some(b => textOf(b).length);
   $('#mcRun').textContent = run ? `轉錄中：第 ${TX.done + 1} / ${TX.total} 段` : S.busy ? '分析完成後才能轉錄。' : '';
 }
 $('#mcGo').onclick = () =>

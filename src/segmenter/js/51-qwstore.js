@@ -152,6 +152,51 @@ async function qwDownload(onProg, sig) {
     await navigator.storage.persist?.();
   } catch (_) {}
 }
+/* the same files by a script, for a computer that cannot fetch them from this page: pasted into a terminal, so no downloaded
+   script has to be allowed to run. Files that are there and right are skipped, so it can be run again */
+const QWDIR = 'Qwen3-ASR-0.6B';
+const qwScript = sys =>
+  sys === 'win'
+    ? `& {
+$d = "$HOME\\Downloads\\${QWDIR}"
+$u = '${QW.repo}'
+New-Item -ItemType Directory -Force $d | Out-Null
+$x = @()
+$p = [Net.WebRequest]::GetSystemWebProxy().GetProxy([Uri]$u)
+if ($p -and $p.Host -ne 'huggingface.co') { $x = '--proxy', $p.AbsoluteUri, '--proxy-anyauth', '--proxy-user', ':' }
+$bad = 0
+foreach ($l in @(
+${QW.files.map(([n, , h]) => `  '${n} ${h}'`).join(',\n')}
+)) {
+  $n, $h = $l -split ' '
+  $f = "$d\\$n"
+  if ((Test-Path $f) -and (Get-FileHash $f).Hash -eq $h) { Write-Host "已經有 $n"; continue }
+  Write-Host "下載 $n"
+  curl.exe -L --fail --retry 3 --ssl-revoke-best-effort @x -o "$f.part" "$u$n"
+  if ((Test-Path "$f.part") -and (Get-FileHash "$f.part").Hash -eq $h) { Move-Item -Force "$f.part" $f }
+  else { Write-Host "$n 沒有下載成功"; $bad++ }
+}
+if ($bad) { Write-Host "有 $bad 個檔案失敗，請再貼一次" } else { Write-Host "完成：$d" }
+}
+`
+    : `(
+d="$HOME/Downloads/${QWDIR}"
+u='${QW.repo}'
+mkdir -p "$d"
+bad=''
+while read -r n h; do
+  f="$d/$n"
+  if echo "$h  $f" | shasum -a 256 -c >/dev/null 2>&1; then echo "已經有 $n"; continue; fi
+  echo "下載 $n"
+  curl -L --fail --retry 3 --progress-bar -o "$f.part" "$u$n" </dev/null
+  if echo "$h  $f.part" | shasum -a 256 -c >/dev/null 2>&1; then mv -f "$f.part" "$f"
+  else echo "$n 沒有下載成功"; bad="$bad $n"; fi
+done <<'LIST'
+${QW.files.map(([n, , h]) => `${n} ${h}`).join('\n')}
+LIST
+if [ -n "$bad" ]; then echo "沒有成功：$bad。請再貼一次"; else echo "完成：$d"; fi
+)
+`;
 // picked files: check names and sizes, then copy into IndexedDB (or keep the File objects for this session)
 async function qwFromFolder(list, onProg, sig) {
   const by = {};

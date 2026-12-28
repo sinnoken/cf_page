@@ -218,7 +218,7 @@ await check('a dragged part marker clings to the junctions, goes by what the poi
   await fresh(); await load();
   // taken by the middle of its label: it does not jump to the pointer, and near a junction it lies exactly on it
   let r = await pull(200, 0, 40, [[200, -30], [100, 7]]);
-  assert.ok(Math.abs(r.seen[0][0][0] - (200 - 30 * r.px)) < 0.11, 'after 30 px: ' + r.seen[0][0]); assert.deepEqual(r.parts, [100]); assert.equal(r.manual, true); assert.equal(r.toast, '分段點移到 1:40.0（-100.0 秒）');
+  assert.ok(Math.abs(r.seen[0][0][0] - (200 - 30 * r.px)) < 0.11, 'after 30 px: ' + r.seen[0][0]); assert.deepEqual(r.parts, [100]); assert.equal(r.manual, true); assert.equal(r.toast, '分組點移到 1:40.0（-100.0 秒）');
   await click('#edgeBar [data-x="undo"]'); assert.deepEqual(await ev(() => __S.parts), [200]);
   // with Alt, and more than 10 px away: where the pointer is
   await load(); r = await pull(200, 0, 40, [[150, 0], [100, 7]], { alt: true }); assert.ok(Math.abs(r.parts[0] - (100 + 7 * r.px)) < 0.11 && r.parts[0] > 100.3, 'Alt: ' + r.parts);
@@ -241,6 +241,14 @@ await check('both cling to the play position; a part prefers a junction', async 
   await setv('#follow', 'off'); await lay(); await at(22); let r = await pull(30, 0, 40, [[22, 4]]); assert.deepEqual(r.parts, [22]);
   await lay(); r = await pull(15, 1, 0, [[22, 4]]); assert.equal(r.starts[1], 22);
   await lay(); await at(15.2); r = await pull(30, 0, 40, [[15.2, 1]]); assert.deepEqual(r.parts, [15]);
+});
+await check('MC text for an AI: one button, what was typed about the event is in it and is kept for this show', async () => {
+  await fresh(); await load(); await click('.tabs [data-tab="exp"]'); await p.click('#mcAi');
+  assert.deepEqual(await ev(() => [document.querySelector('#xFmt').value, document.activeElement.id, document.querySelector('.xai').hidden]), ['ai', 'xInfo', false]);
+  await p.keyboard.type('團體：甲乙丙'); let t = await ev(() => document.querySelector('#xOut').value); assert.match(t, /團體：甲乙丙\n/); assert.match(t, /\[1:50\.0\] 他說第一句\n\[2:30\.0\] 第二句/); assert.match(t, /【第 2 組】/);
+  await load(); assert.match(await ev(() => document.querySelector('#xOut').value), /團體：甲乙丙/);
+  await setv('#xFmt', 'yt'); assert.equal(await ev(() => document.querySelector('.xai').hidden), true); assert.equal((await ev(() => document.querySelector('#xOut').value)), '第 1 組\n0:00 甲\n1:40 MC\n\n第 2 組\n3:20 乙');
+  await ev(() => { __S.key = 'other'; }); await setv('#xFmt', 'ai'); assert.equal(await ev(() => document.querySelector('#xInfo').value), ''); await click('.tabs [data-tab="list"]');
 });
 /* ----- frame rates ----- */
 await check('a project without its video exports at its own frame rate', async () => {
@@ -423,6 +431,12 @@ await check('a row clicked while an analysis is running is marked at once; the l
   await fresh('full'); await pick('slow.flac'); await until(() => __S.busy && __S.blocks.length > 1);
   await (await p.$('#rows tr.b[data-i="1"] td.n')).click(); assert.deepEqual(await ev(() => [__S.busy, __S.sel, document.querySelector('#rows tr.sel')?.dataset.i]), [true, 1, '1']);
   await (await p.$('#rows input.nm')).click(); await until(() => !__S.busy); assert.ok(!/分析中/.test(await ev(() => document.querySelector('#sum').textContent)));
+});
+await check('the model card shows a script for the folder, for this system first, the other one a choice away', async () => {
+  await fresh(); await ev(() => { __T.modelCard().catch(() => {}); }); await until(() => document.querySelector('#asrDlg').open);
+  assert.equal(await ev(() => document.querySelector('.asrsh').open), false); await p.click('.asrsh summary'); const sh = () => ev(() => document.querySelector('#asrSh').value);
+  assert.match(await sh(), /shasum[^]*af2a517a3d87/); await p.select('#asrSys', 'win'); assert.match(await sh(), /af2a517a3d87[^]*curl\.exe/); assert.match(await ev(() => document.querySelector('#asrHow').textContent), /PowerShell/);
+  await p.click('#asrClose');
 });
 await check('the speech model can be deleted in the settings; shows and their text stay', async () => {
   await fresh(); await load();

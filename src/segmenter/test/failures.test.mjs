@@ -77,7 +77,7 @@ test('with the model the last message is the usual one', async () => {
   await X.runAnalysis();
   assert.equal(X.S.mode, 'yam');
   assert.equal(notes.length, 1);
-  assert.match(notes[0][0], /^分析完成：\d+ 首歌、\d+ 個分段（抽樣 \d+ 處）$/);
+  assert.match(notes[0][0], /^分析完成：\d+ 首歌、\d+ 組（抽樣 \d+ 處）$/);
 });
 
 /* ---------- the analysis ---------- */
@@ -108,7 +108,7 @@ test('the number of songs asked for was not reached: the last message says so', 
   assert.equal(notes.at(-1)[1], true, 'it stays long enough to be read');
   open(); clf(); songs = 1;
   await X.runAnalysis();
-  assert.match(said().at(-1), /^分析完成：1 首歌、1 個分段（抽樣 \d+ 處）$/);
+  assert.match(said().at(-1), /^分析完成：1 首歌、1 組（抽樣 \d+ 處）$/);
 });
 test('edited while it ran: the number was not used, and the last message says that', async () => {
   open(); songs = 1;

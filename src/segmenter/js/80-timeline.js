@@ -325,7 +325,7 @@ function paint() {
     g.fillRect(x - 2, ry, 4, cy + ch - ry);
     g.fillStyle = pc;
     g.fillRect(x - 1, ry, 2, cy + ch - ry);
-    const lbl = `⋮⋮ 第 ${i + 2} 段`;
+    const lbl = `⋮⋮ 第 ${i + 2} 組`;
     g.font = '600 12px system-ui,"Microsoft JhengHei UI","PingFang TC",sans-serif';
     const tw = g.measureText(lbl).width + 12;
     const lx = Math.min(W - tw, x + 3);
@@ -373,7 +373,7 @@ function paint() {
   const held = drag?.moved ? heldAt(drag) : null;
   if (held != null) {
     const x = tx(held),
-      lbl = `${drag.h.k === 'part' ? `第 ${drag.h.i + 2} 段　` : ''}${fmtP(held)}　${byHow(held - drag.t0)}${drag.on ? `　對齊${drag.on}` : ''}`;
+      lbl = `${drag.h.k === 'part' ? `第 ${drag.h.i + 2} 組　` : ''}${fmtP(held)}　${byHow(held - drag.t0)}${drag.on ? `　對齊${drag.on}` : ''}`;
     g.font = '600 12px system-ui,"Microsoft JhengHei UI","PingFang TC",sans-serif';
     const tw = g.measureText(lbl).width + 14,
       lx = clamp(x - tw / 2, 0, W - tw);
@@ -492,7 +492,7 @@ function magnet(x) {
       ]
     : [
         [play, '播放位置'],
-        [drag.own < 0 ? S.parts : [], '分段點']
+        [drag.own < 0 ? S.parts : [], '分組點']
       ]) {
     const off = t => Math.abs(tx(t) - x),
       [t] = marks.filter(t => off(t) < 10 && fits(t)).sort((a, b) => off(a) - off(b));
@@ -638,7 +638,7 @@ cv.addEventListener('pointerup', e => {
     if (!d.snap) return renderAll();
     if (d.h.k === 'part') {
       docDragEnd(d.snap, true);
-      UI.edited(`分段點移到 ${fmtP(d.pt)}（${byHow(d.pt - d.t0)}）`);
+      UI.edited(`分組點移到 ${fmtP(d.pt)}（${byHow(d.pt - d.t0)}）`);
       return;
     }
     const nt = S.blocks[d.h.i]?.s ?? d.t0;

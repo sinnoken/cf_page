@@ -8,7 +8,7 @@ function togglePart(i) {
       const k = S.parts.findIndex(t => Math.abs(t - b.s) < 1);
       opParts(k >= 0 ? S.parts.filter((_, j) => j !== k) : [...S.parts, b.s]);
     },
-    had ? '已移除這個分段點' : `已在 ${fmt(b.s)} 新增分段點`
+    had ? '已移除這個分組點' : `已在 ${fmt(b.s)} 新增分組點`
   );
 }
 function blockAt(t) {

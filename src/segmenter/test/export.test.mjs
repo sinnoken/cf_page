@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { app } from './load.mjs';
 import { framesOf, readSrt, readVtt, readCsv, readEdl, readXml, ratio, realFps, randomShow, rng } from './formats.mjs';
-const X = app(['S', 'UI', 'docLoad', 'docText', 'ytText', 'edl', 'fcp', 'rsv', 'csv', 'segSrt', 'srtText', 'vttText', 'txtText', 'exportText', 'subSetModels', 'project', 'readProject', 'applyProject', 'textOf']),
+const X = app(['S', 'UI', 'docLoad', 'docText', 'ytText', 'edl', 'fcp', 'rsv', 'csv', 'segSrt', 'srtText', 'vttText', 'txtText', 'aiText', 'exportText', 'subSetModels', 'project', 'readProject', 'applyProject', 'textOf']),
   plain = v => JSON.parse(JSON.stringify(v));
 let fps = 30, sounds = false;
 Object.assign(X.UI, { save() {}, update() {}, edited() {}, notice() {}, fps: () => fps, soundCues: () => sounds });
@@ -40,8 +40,8 @@ const scopesOf = show => [[0, show.dur], ...[0, ...show.parts].map((p, i, P) => 
 const chapters = (a, b, talk = true) => { const warn = []; return { lines: X.ytText(a, b, talk, warn).split('\n'), warn }; };
 test('YouTube chapters: the list starts at 0:00 and names every song and talk', () => {
   open(SHOW);
-  assert.deepEqual(chapters(0, 1500).lines, ['0:00 開場', '0:12 Opening', '4:52 MC', '5:41 Tom & "Jerry" <live>', '10:30 第 3 首', '15:00 It\'s a|b', '19:41 安可前', '20:00 第 5 首']);
-  assert.deepEqual(chapters(0, 1500, false).lines, ['0:00 開場', '0:12 Opening', '5:41 Tom & "Jerry" <live>', '10:30 第 3 首', '15:00 It\'s a|b', '20:00 第 5 首']);
+  assert.deepEqual(chapters(0, 1500).lines, ['第 1 組', '0:00 開場', '0:12 Opening', '4:52 MC', '5:41 Tom & "Jerry" <live>', '', '下半場', '10:30 第 3 首', '15:00 It\'s a|b', '19:41 安可前', '20:00 第 5 首']);
+  assert.deepEqual(chapters(0, 1500, false).lines, ['第 1 組', '0:00 開場', '0:12 Opening', '5:41 Tom & "Jerry" <live>', '', '下半場', '10:30 第 3 首', '15:00 It\'s a|b', '20:00 第 5 首']);
 });
 test('YouTube chapters of the second part count from the start of that part', () => {
   open(SHOW);
@@ -62,6 +62,21 @@ test('YouTube chapters: fewer than three chapters are reported, because YouTube 
 test('YouTube chapters: none shorter than 10 seconds; a song is never the one left out for a talk', () => {
   open({ dur: 700, blocks: [B('song', 0, 200, 'A'), B('talk', 200, 204), B('song', 204, 400, 'B'), B('song', 400, 406, 'C'), B('song', 406, 695, 'D'), B('song', 695, 700, 'E')].map((b, i) => ({ id: i + 1, ...b })), parts: [], pn: {} });
   assert.deepEqual(chapters(0, 700).lines, ['0:00 A', '3:24 B', '6:40 C']);
+});
+
+/* ---------- the text for a chat AI ---------- */
+test('for an AI: what is known, the parts, every sentence with its time; only the chosen stretch', () => {
+  open({ ...SHOW, blocks: SHOW.blocks.map(b => (b.id === 3 ? { ...b, text: { s: 292, e: 340.5, lang: 'zh', lines: [{ s: 292.4, e: 295, t: '我是夢莉' }, { s: 300, e: 303, t: '謝謝大家' }], r: [{ s: 292, e: 340.5, lang: 'zh' }] } } : b)) });
+  const t = X.aiText(0, 1500, '團體：赤の森');
+  assert.match(t, /檔名：2026 演唱會\.mp4\n團體：赤の森\n各組名稱：下半場\n歌名：Opening、/);
+  assert.match(t, /【第 1 組】\n（歌曲：Opening）\n\[4:52\.4\] 我是夢莉\n\[5:00\.0\] 謝謝大家\n[^]*【下半場】/);
+  assert.doesNotMatch(X.aiText(630, 1500), /夢莉|第 1 組】/);
+  assert.match(X.aiText(0, 1500), /我沒有填/);
+  X.S.parts = [299]; // in the middle of the talk: each sentence in its own part, and only once
+  assert.match(X.aiText(0, 1500), /夢莉\n\n【第 2 組】\n\[5:00\.0\]/);
+  assert.doesNotMatch(X.aiText(299, 1500), /夢莉/); assert.doesNotMatch(X.aiText(0, 299), /謝謝大家/);
+  X.S.parts = [];
+  assert.doesNotMatch(X.aiText(0, 1500), /【[^…]/);
 });
 
 /* ---------- EDL markers for Resolve ---------- */
@@ -298,7 +313,7 @@ for (const [title, dur] of [['a short show', 290], ['a show of an hour and a hal
           rows.slice(0, inScope.length).forEach((l, i) => near(framesOf(l[6], rate) * frame, Math.max(a, inScope[i].s) - a, tol, `CSV ${where} row ${i}`));
           assert.equal(rows.length, inScope.length + parts.length);
           // chapters: YouTube's rules, and no song left out that the rules allow
-          const ch = chapters(a, b, talk).lines.map(l => /^(?:(\d+):)?(\d+):(\d\d) (.*)$/.exec(l)),
+          const ch = chapters(a, b, talk).lines.filter(l => /^\d+:/.test(l)).map(l => /^(?:(\d+):)?(\d+):(\d\d) (.*)$/.exec(l)),
             at = ch.map(m => (+(m[1] || 0) * 60 + +m[2]) * 60 + +m[3]);
           assert.ok(ch.every(m => m && (b - a >= HOUR) === (m[1] != null)), `chapters ${where}`);
           assert.equal(at[0], 0);
