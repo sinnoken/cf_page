@@ -43,7 +43,7 @@ export function app(names) {
     // short waits are part of what is tested; timers that only tidy up the page (toasts) never fire
     setTimeout: (f, ms = 0) => (ms > 0 && ms < 1000 && setTimeout(f, ms), 0), clearTimeout() {}, setInterval: () => 0, clearInterval() {}, requestAnimationFrame: () => 0,
     addEventListener() {}, removeEventListener() {}, matchMedia: () => inert(), getComputedStyle: () => inert(),
-    indexedDB: Inert, caches: Inert, ResizeObserver: Inert, MutationObserver: Inert, IntersectionObserver: Inert, Option: Inert, fetch: () => Promise.reject(new Error('no network in tests'))
+    indexedDB: Inert, caches: Inert, ResizeObserver: Inert, MutationObserver: Inert, IntersectionObserver: Inert, Option: Inert, Audio: class { set src(_) { queueMicrotask(() => this.onerror()); } }, fetch: () => Promise.reject(new Error('no network in tests'))
   };
   sb.window = sb.self = sb.globalThis = sb;
   vm.createContext(sb);

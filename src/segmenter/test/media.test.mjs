@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { app } from './load.mjs';
 
-const X = app(['fragSamples', 'getRange2', 'markHoles', 'findChan', 'listenTo', 'cacheFits', 'UI', 'S', 'project', 'readProject', 'rebase', 'movedNote', 'soundTraks', 'pcmFormat', 'pcmTable', 'pcmPlane', 'pcmTrack', 'soundSrc', 'soundV2', 'openSound', 'needsFfmpeg', 'openWav', 'wavFormat', 'aiffFormat']);
+const X = app(['fragSamples', 'getRange2', 'markHoles', 'findChan', 'listenTo', 'cacheFits', 'UI', 'S', 'project', 'readProject', 'rebase', 'movedNote', 'soundTraks', 'pcmFormat', 'pcmTable', 'pcmPlane', 'pcmTrack', 'soundSrc', 'soundV2', 'openSound', 'openMKV', 'mkvFrames', 'needsFfmpeg', 'openWav', 'wavFormat', 'aiffFormat']);
 /* boxes by hand: box('type', part, …) where a part is bytes, or a number (32 bits), or [number, bits] */
 const bytes = (...parts) =>
   Buffer.concat(
@@ -205,11 +205,12 @@ test('which channel to listen to', async t => {
     // the file says one channel and the decoder gives two (HE-AAC v2): what comes out counts
     const ps = packets({ ch: 2, value: (f, c) => (c ? 0.2 : 0) });
     ps.cfg.numberOfChannels = 1;
+    const own = G.AudioDecoder.prototype.configure;
     G.AudioDecoder.prototype.configure = function (cfg) { Object.assign(this, { cfg: { ...cfg, numberOfChannels: 2 }, state: 'configured' }); };
     try {
       assert.equal((await X.listenTo(ps)).chan, 1);
     } finally {
-      delete G.AudioDecoder.prototype.configure;
+      G.AudioDecoder.prototype.configure = own;
     }
     assert.deepEqual(plain(ps.notes), ['左聲道幾乎沒有聲音，改用右聲道']);
   });
@@ -399,8 +400,102 @@ test('a file that cannot be read: the message ends in a command with the file\'s
   const f = new Blob(['FORM....AIFF']);
   f.name = '錄音 3.aiff';
   await assert.rejects(X.openSound(f), e => e.cmd === 'ffmpeg -i "錄音 3.aiff" -vn -c:a aac -b:a 192k "錄音 3.m4a"' && /無法解碼.*沒有聲音/.test(e.message));
+  // two hours in a format that is decoded whole: the browser's reason is the same, the user is told the real one
+  const own = G.Audio;
+  G.Audio = class { set src(_) { this.duration = 7510; queueMicrotask(() => this.onloadedmetadata()); } };
+  await assert.rejects(X.openSound(f), e => /2:05:10.*太長/.test(e.message) && !/沒有聲音/.test(e.message) && /\.m4a"$/.test(e.cmd));
+  G.Audio = own;
   const big = { name: 'obs.mkv', size: 3e9, slice: () => new Blob(['\x1aE\xdf\xa3........']) };
   await assert.rejects(X.openSound(big), e => e.cmd === 'ffmpeg -i "obs.mkv" -c copy "obs.mp4"' && /1\.5 GB/.test(e.message));
+});
+
+/* ----- Matroska: elements by hand -----
+   el(name, part, …): parts are bytes, text or whole numbers; open(name, …): its length is not written, as in a live recording */
+const hex = n => Buffer.from(n.toString(16).padStart(2 * Math.ceil(n.toString(16).length / 2), '0'), 'hex'),
+  body = parts => Buffer.concat(parts.map(p => (typeof p === 'number' ? hex(p) : Buffer.from(p)))),
+  el = (name, ...parts) => { const b = body(parts), n = Buffer.alloc(8); n.writeBigUInt64BE(BigInt(b.length) | (1n << 56n)); return Buffer.concat([hex(name), b.length < 127 ? Buffer.from([0x80 | b.length]) : n, b]); },
+  open = (name, ...parts) => Buffer.concat([hex(name), hex(0x01), Buffer.alloc(7, 0xff), body(parts)]),
+  f64 = v => { const b = Buffer.alloc(8); b.writeDoubleBE(v); return b; },
+  HEAD = el(0x1a45dfa3, el(0x4282, 'matroska')),
+  track = (no, codec, rate, ch, ...more) => el(0xae, el(0xd7, no), el(0x83, 2), el(0x86, codec), el(0xe1, el(0xb5, f64(rate)), el(0x9f, ch)), ...more),
+  AACp = el(0x63a2, [0x14, 0x08]), // what describes the AAC to the decoder
+  PIC = el(0xae, el(0xd7, 7), el(0x83, 1), el(0x86, 'V_MPEG4/ISO/AVC'), el(0x23e383, 40000000), el(0xe0, el(0xb0, 640), el(0xba, 360))),
+  block = (no, rel, data, flags = 0x80) => { const h = Buffer.from([0x80 | no, 0, 0, flags]); h.writeInt16BE(rel, 1); return el(0xa3, h, data); },
+  cluster = (ms, ...b) => el(0x1f43b675, el(0xe7, ms), ...b),
+  segment = (...b) => el(0x18538067, ...b),
+  named = (parts, name = 'a.mka') => Object.assign(new Blob(parts), { name });
+// "AAC" for the stand-in decoder: a packet is 1024 floats at 16 kHz (64 ms) that count on from k * 1024
+const pk = k => Buffer.from(Float32Array.from({ length: 1024 }, (_, i) => (k * 1024 + i) / 1e6).buffer),
+  rows = src => plain(src.sm.map(x => [x.cts, x.duration, x.size, x.hole || 0])),
+  heard = async (src, t) => Math.round((await X.getRange2(src, t, t + 0.01, 0)).a[0] * 1e6);
+const mkv = f => { G.AudioDecoder.isConfigSupported = async c => ({ supported: /^(mp4a\.40\.2|opus|flac)$/.test(c.codec) }); return X.openMKV(f); };
+test('Matroska: the table is made from the blocks, their rounded times are put right', async () => {
+  const T = [el(0x1549a966, el(0x2ad7b1, 1000000)), el(0x1654ae6b, PIC, track(1, 'A_AAC', 16000, 1, AACp))],
+    pic = Buffer.alloc(9000, 1), // the picture's blocks lie between
+    file = named([HEAD, segment(el(0xec, Buffer.alloc(40)), ...T, cluster(0, block(7, 0, pic), ...[0, 1, 2, 3].map(k => block(1, Math.round(k * 64), pk(k))), block(7, 40, pic)), el(0xbf, 'crc!'),
+      cluster(256, ...[4, 5].map(k => block(1, k * 64 - 256 + (k & 1), pk(k))), el(0xa0, el(0xa1, [0x81, 0, 128, 0], pk(6)), el(0x9b, 64))), el(0x1254c367, 'tags'))], 'a.mkv'),
+    src = await mkv(file);
+  assert.equal(src.cfg.codec, 'mp4a.40.2');
+  assert.deepEqual(rows(src), [0, 1, 2, 3, 4, 5, 6].map(k => [k * 1024, 1024, 4096, 0]), 'exact, though one block says 1 ms too much');
+  for (const x of [0, 3, 6]) assert.deepEqual(Buffer.from(await file.slice(src.sm[x].offset, src.sm[x].offset + 4096).arrayBuffer()), pk(x), 'the place in the file');
+  assert.equal(await heard(src, 0.2), 3200);
+  assert.deepEqual([src.dur, src.shift, src.fps, src.w, src.h, plain(src.notes)], [0.448, 0, 25, 640, 360, []]);
+});
+test('Matroska: several packets in one block, their sizes written in three ways', async () => {
+  const F = (b, how) => plain(X.mkvFrames(u8(b), 0, b.length, how));
+  assert.deepEqual(F(Buffer.alloc(50), 0), [[0, 50]]);
+  assert.deepEqual(F(Buffer.concat([Buffer.from([2, 255, 45, 10]), Buffer.alloc(320)]), 1), [[4, 300], [304, 10], [314, 10]]);
+  assert.deepEqual(F(Buffer.concat([Buffer.from([3]), Buffer.alloc(40)]), 2), [[1, 10], [11, 10], [21, 10], [31, 10]]);
+  assert.deepEqual(F(Buffer.concat([Buffer.from([2, 0x41, 0xf4, 0x5f, 0xeb]), Buffer.alloc(1000)]), 3), [[5, 500], [505, 480], [985, 20]]); // 500, then 20 less (2 bytes), then the rest
+  const lace = (k, how) => [Buffer.from([2]), ...(how === 0x06 ? [Buffer.from([0x50, 0x00, 0xbf])] : how === 0x02 ? [Buffer.alloc(16, 255), Buffer.from([16]), Buffer.alloc(16, 255), Buffer.from([16])] : []), pk(k), pk(k + 1), pk(k + 2)];
+  const src = await mkv(named([HEAD, segment(el(0x1654ae6b, track(1, 'A_AAC', 16000, 1, AACp)), cluster(0, block(1, 0, Buffer.concat(lace(0, 0x06)), 0x86), block(1, 192, Buffer.concat(lace(3, 0x02)), 0x82), block(1, 384, Buffer.concat(lace(6, 0x04)), 0x84)))]));
+  assert.deepEqual(rows(src), Array.from({ length: 9 }, (_, k) => [k * 1024, 1024, 4096, 0]));
+  assert.equal(await heard(src, 0.5), 8000);
+});
+test('Matroska: live recordings write no lengths; sound that starts late, stops in between, or is cut off', async () => {
+  const L = el(0x1654ae6b, track(1, 'A_AAC', 16000, 1, AACp)),
+    live = await mkv(named([HEAD, open(0x18538067, L, open(0x1f43b675, el(0xe7, 0), block(1, 0, pk(0)), block(1, 64, pk(1))), open(0x1f43b675, el(0xe7, 128), block(1, 0, pk(2))))]));
+  assert.deepEqual(rows(live), [0, 1, 2].map(k => [k * 1024, 1024, 4096, 0]));
+  assert.deepEqual([live.dur, plain(live.notes), live.fps], [0.192, [], null]);
+  // 3 s after the picture began, and 5 s missing after two packets
+  const late = await mkv(named([HEAD, segment(L, cluster(3000, block(1, 0, pk(0)), block(1, 64, pk(1))), cluster(8128, block(1, 0, pk(2)), block(1, 64, pk(3))))]));
+  assert.equal(late.shift, 3);
+  assert.deepEqual(rows(late).map(r => [r[0] / 16, r[3]]), [[3000, 0], [3064, 0], [8128, 1], [8192, 0]]);
+  assert.equal(await heard(late, 3.01), 160);
+  assert.equal(await heard(late, 5), 0);
+  assert.equal(await heard(late, 8.138), 2048 + 160);
+  // the segment says it is longer than the file
+  const whole = Buffer.concat([HEAD, segment(L, cluster(0, block(1, 0, pk(0)), block(1, 64, pk(1)), block(1, 128, pk(2))))]),
+    cut = await mkv(named([whole.subarray(0, whole.length - 100)]));
+  assert.equal(cut.sm.length, 2);
+  assert.match(cut.notes[0], /不完整/);
+  // two recordings one behind the other: the first is read
+  const one = [HEAD, open(0x18538067, L, cluster(0, block(1, 0, pk(0)), block(1, 64, pk(1))))];
+  assert.deepEqual(rows(await mkv(named([...one, ...one]))), [0, 1].map(k => [k * 1024, 1024, 4096, 0]));
+  // zeros behind the end are not damage
+  assert.deepEqual(plain((await mkv(named([whole, Buffer.alloc(5000)]))).notes), []);
+});
+test('Matroska: uncompressed sound, packets whose length is not written, other units of time', async () => {
+  const pcm = k => { const b = Buffer.alloc(6400); for (let i = 0; i < 1600; i++) b.writeInt16LE(k * 1600 + i, i * 4); return b; }, // 0.1 s of stereo, 16 bits
+    src = await mkv(named([HEAD, segment(el(0x1654ae6b, el(0xae, el(0xd7, 1), el(0x83, 2), el(0x86, 'A_PCM/INT/LIT'), el(0xe1, el(0xb5, f64(16000)), el(0x9f, 2), el(0x6264, 16)))), cluster(0, ...[0, 1, 2, 3].map(k => block(1, k * 100, pcm(k)))))]));
+  assert.deepEqual(plain(src.raw), { rate: 16000, ch: 2, bits: 16, float: false, be: false });
+  assert.equal(Math.round((await X.getRange2(src, 0.25, 0.26, 0)).a[0] * 32768), 4000);
+  // Opus, 20 ms in each packet, three to a block; the clock counts tenths of a millisecond
+  const op = k => Buffer.alloc(80 * 4, k),
+    o = await mkv(named([HEAD, segment(el(0x1549a966, el(0x2ad7b1, 100000)), el(0x1654ae6b, track(1, 'A_OPUS', 48000, 1)), cluster(0, ...[0, 1, 2].map(k => block(1, k * 600, Buffer.concat([Buffer.from([2]), op(0), op(0), op(0)]), 0x84))))], 'a.webm'));
+  assert.deepEqual(rows(o), Array.from({ length: 9 }, (_, k) => [k * 960, 960, 320, 0]));
+});
+test('Matroska: what is not read here says so, or goes to the whole-file decoder', async () => {
+  const seg = (...tr) => named([HEAD, segment(el(0x1654ae6b, ...tr), cluster(0, block(1, 0, pk(0)), block(2, 0, pk(0))))], '演出.mkv');
+  await assert.rejects(mkv(seg(PIC, track(1, 'A_AC3', 48000, 6))), e => /（AC3）/.test(e.message) && e.cmd === 'ffmpeg -i "演出.mkv" -c:v copy -c:a aac -b:a 192k "演出_aac.mp4"');
+  await assert.rejects(mkv(seg(track(1, 'A_DTS', 48000, 6))), e => e.cmd === 'ffmpeg -i "演出.mkv" -vn -c:a aac -b:a 192k "演出.m4a"');
+  await assert.rejects(mkv(seg(PIC)), /沒有音軌/);
+  await assert.rejects(mkv(seg(track(3, 'A_AAC', 16000, 1, AACp))), /音軌是空的/);
+  // the second track, when the first is of a kind the browser does not know
+  assert.equal((await mkv(seg(track(1, 'A_AC3', 48000, 6), track(2, 'A_AAC', 16000, 1, AACp)))).cfg.codec, 'mp4a.40.2');
+  for (const f of [seg(track(1, 'A_AAC', 16000, 1, AACp, el(0x6d80, el(0x6240, 'zlib')))), seg(track(1, 'A_AAC', 16000, 1)), named(['ID3 is not Matroska']), named([HEAD]), named([HEAD, segment(cluster(0))])]) assert.equal(await mkv(f), null);
+  // stopped from outside, as when another file is opened
+  await assert.rejects(X.openMKV(seg(track(1, 'A_AAC', 16000, 1, AACp)), () => { throw new Error('enough'); }), /enough/);
 });
 
 /* ----- WAV and AIFF ----- */

@@ -26,8 +26,8 @@ function renderEnv() {
   }
   $('#fragTip').hidden = !frag;
   if (frag) {
-    const { name, base } = shellName(S.file),
-      cmd = `ffmpeg -i "${name}" -vn -c:a copy "${base}_音訊.${S.src.raw ? 'mov' : 'm4a'}"`; // uncompressed sound cannot be copied into an .m4a
+    const { name, base, ext } = shellName(S.file),
+      cmd = `ffmpeg -i "${name}" -vn -c:a copy "${base}_音訊.${/^\.(mkv|webm)$/.test(ext) ? 'mka' : S.src.raw ? 'mov' : 'm4a'}"`; // .m4a holds no Opus and nothing uncompressed
     $('#fragCmd').textContent = cmd;
     $('#fragWhy').textContent =
       `這支影片的聲音每 ${L.audioRunSec} 秒就夾著約 ${L.gapKB} KB 的畫面，兩種模式都得讀進大半個檔（${(S.file.size / 1e9).toFixed(1)} GB）。先抽出聲音（約 ${fmtD(S.file.size / 1e6 / Math.max(1, S.envi.seqMBps) + 3)}，只做一次），之後開那個檔分析只要幾十秒：`;
@@ -87,7 +87,14 @@ async function openFile(f) {
   let src,
     envi = null;
   try {
-    src = await openSound(f, () => no === openNo && setProg(0.02, '解碼音訊中（非 MP4 格式會比較慢）…'));
+    src = await openSound(
+      f,
+      () => no === openNo && setProg(0.02, '解碼音訊中（這種格式要整個解開，會比較慢）…'),
+      x => {
+        if (no !== openNo) throw new DOMException('another file was opened', 'AbortError');
+        setProg(0.5 * x, `讀取 ${f.name}…`);
+      }
+    );
     if (no !== openNo) return;
   } catch (e) {
     if (no !== openNo) return;

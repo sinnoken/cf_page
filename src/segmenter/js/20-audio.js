@@ -252,7 +252,7 @@ async function openMP4(f) {
 }
 /* The part of opening that compressed and uncompressed sound share: how the sound lies in the file, what is missing at its end,
    where it starts. o: ts, cfg, shift, full (the length the file states, 0 = unknown), frag (number of moof boxes), vt (the picture),
-   raw (uncompressed: its format; its holes are already marked) */
+   raw (uncompressed: its format; its holes are already marked), cut (known to be incomplete) */
 function soundSrc(f, sm, o) {
   const { ts, cfg, shift, vt } = o;
   let runs = 0,
@@ -271,7 +271,7 @@ function soundSrc(f, sm, o) {
     runs
   };
   const whole = sm.filter(x => x.offset + x.size <= f.size),
-    cut = whole.length < sm.length; // the table promises more than the file holds: a download that stopped, a card pulled too early
+    cut = o.cut || whole.length < sm.length; // the table promises more than the file holds: a download that stopped, a card pulled too early
   if (!whole.length) throw new Error('這個檔案不完整，沒有可以讀的聲音');
   sm = o.raw ? whole : markHoles(whole, ts);
   const last = sm[sm.length - 1],
@@ -364,20 +364,19 @@ const noCodec = (f, codec, vt) =>
     ),
     { codec }
   );
-/* The sound of a file, whatever it is: MP4/MOV and WAV/AIFF piece by piece, anything else decoded whole. So is a small MP4 whose sound the
-   piecewise decoder refuses but the whole-file one may know (AAC at 96 kHz, Apple Lossless, FLAC); when that fails too, the first
-   reason is the one to tell. Not for the rest (AC-3, DTS): a big video would be read into memory only to fail. */
-async function openSound(f, onWhole) {
-  let src,
-    first = null;
+/* The sound of a file, whatever it is: MP4/MOV, WAV/AIFF and MKV/WebM piece by piece, anything else decoded whole. So is a small file
+   whose sound the piecewise decoder refuses but the whole-file one may know (AAC at 96 kHz, Apple Lossless, FLAC); when that fails
+   too, the first reason is the one to tell. Not for the rest (AC-3, DTS): a big video would be read into memory only to fail. */
+async function openSound(f, onWhole, onScan) {
+  let first = null;
   try {
-    src = await openMP4(f);
+    const src = (await openMP4(f)) || (await openWav(f)) || (await openMKV(f, onScan));
+    if (src) return src;
   } catch (e) {
-    if (!/^(mp4a|alac|flac)/i.test(e.codec || '') || f.size > 5e8) throw e;
+    const maybe = e.name === 'EncodingError' || /^(mp4a|alac|flac|opus|vorbis|mp3)/i.test(e.codec || '');
+    if (!maybe || f.size > 5e8) throw e;
     first = e;
   }
-  if (!src && !first) src = await openWav(f);
-  if (src) return src;
   onWhole?.();
   try {
     return await openDecoded(f);
@@ -385,6 +384,18 @@ async function openSound(f, onWhole) {
     throw first || e;
   }
 }
+// how long a file plays, in seconds; 0 when the player cannot tell
+const playTime = f =>
+  new Promise(ok => {
+    const a = new Audio(),
+      end = t => {
+        URL.revokeObjectURL(a.src);
+        ok(t || 0);
+      };
+    a.onloadedmetadata = () => end(a.duration);
+    a.onerror = () => end(0);
+    a.src = URL.createObjectURL(f);
+  });
 async function openDecoded(f) {
   if (f.size > 1.6e9) throw needsFfmpeg(f, '這個格式只支援 1.5 GB 以內的檔案。請先換成 MP4（不重新編碼，很快）', 'mp4');
   const ab = await f.arrayBuffer().catch(e => {
@@ -395,7 +406,14 @@ async function openDecoded(f) {
   try {
     buf = await ctx.decodeAudioData(ab);
   } catch (e) {
-    throw needsFfmpeg(f, '瀏覽器無法解碼這個檔案的聲音（也可能是它沒有聲音）。有聲音的話，請先轉成 M4A 再開', 'sound');
+    const t = await playTime(f); // stereo at 48 kHz: from 1 h 33 min on it is more than the 2 GB a browser hands out in one piece
+    throw needsFfmpeg(
+      f,
+      t > 3600
+        ? `這個檔案有 ${fmt(t)}。這種格式要整個解開才能分析，太長了，瀏覽器做不到。請先轉成 M4A 再開`
+        : '瀏覽器無法解碼這個檔案的聲音（也可能是它沒有聲音）。有聲音的話，請先轉成 M4A 再開',
+      'sound'
+    );
   }
   const n = buf.length,
     m = new Float32Array(n),

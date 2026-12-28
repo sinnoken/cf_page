@@ -115,6 +115,15 @@ const FILES = [
   ['vorbis.mkv', [...V, '-c:a', 'libvorbis'], {}],
   ['opus.webm', ['-i', T('v.webm'), '-i', T('m.wav'), '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'libopus'], {}],
   ['vorbis.webm', [...A, '-c:a', 'libvorbis'], {}],
+  ['aac.mka', [...A, ...AAC], {}],
+  ['aac-k.mkv', [...VK, ...AAC], { k: 1 }],
+  ['flac.mka', [...A, '-c:a', 'flac'], {}],
+  ['mp3.mkv', [...V, '-c:a', 'libmp3lame'], {}],
+  ['pcm-24.mkv', [...V, '-c:a', 'pcm_s24le'], {}], // OBS can record like this
+  ['pcm-f32.mka', [...A, '-c:a', 'pcm_f32le'], {}],
+  ['live.webm', [...A, '-c:a', 'libopus', '-live', '1'], {}], // no lengths written, no index: a browser's or a stream's recording
+  ['ac3.mkv', [...V, '-c:a', 'ac3'], { err: /（AC3）.*ffmpeg -i "ac3\.mkv" -c:v copy/ }],
+  ['late-2s.mkv', ['-i', T('v.mp4'), '-itsoffset', '2', '-i', T('k.wav'), '-map', '0:v', '-map', '1:a', '-c:v', 'copy', ...AAC], { k: 1, off: 2 }],
   ['frag-obs.mp4', [...V, ...AAC, '-movflags', 'frag_keyframe+empty_moov+delay_moov'], {}],
   ['frag-dash.mp4', [...V, ...AAC, '-movflags', 'frag_keyframe+empty_moov+default_base_moof'], {}],
   ['frag-first-in-moov.mp4', [...V, ...AAC, '-movflags', 'frag_keyframe'], {}],
@@ -150,17 +159,18 @@ const FILES = [
   ['gap-5s.mp4', () => { once('aac-k.m4a', ...K, ...AAC); ff('-i', T('v.mp4'), '-i', T('aac-k.m4a'), '-map', '0:v', '-map', '1:a', '-c', 'copy', ...DROP(12, 17), T('gap-5s.mp4')); }, { k: 1, gap: [12, 5] }],
   ['gap-20s.m4a', () => { once('aac-k.m4a', ...K, ...AAC); ff('-i', T('aac-k.m4a'), '-c', 'copy', ...DROP(5, 25), T('gap-20s.m4a')); }, { k: 1, gap: [5, 20] }],
   ['gap-5s-frag.mp4', () => { once('aac-k.m4a', ...K, ...AAC); ff('-i', T('v.mp4'), '-i', T('aac-k.m4a'), '-map', '0:v', '-map', '1:a', '-c', 'copy', ...DROP(12, 17), '-movflags', 'frag_keyframe+empty_moov', T('gap-5s-frag.mp4')); }, { k: 1, gap: [12, 5] }],
-  ['gap-5s.mkv', () => { once('aac-k.m4a', ...K, ...AAC); ff('-i', T('v.mp4'), '-i', T('aac-k.m4a'), '-map', '0:v', '-map', '1:a', '-c', 'copy', ...DROP(12, 17), T('gap-5s.mkv')); }, { k: 1, gap: [12, 5], known: 'the whole-file decoder closes holes' }],
+  ['gap-5s.mkv', () => { once('aac-k.m4a', ...K, ...AAC); ff('-i', T('v.mp4'), '-i', T('aac-k.m4a'), '-map', '0:v', '-map', '1:a', '-c', 'copy', ...DROP(12, 17), T('gap-5s.mkv')); }, { k: 1, gap: [12, 5] }],
   ['last-0.m4a', () => { once('aac-k.m4a', ...K, ...AAC); patch('aac-k.m4a', 'last-0.m4a', b => { const s = box(b, 'moov/trak/mdia/minf/stbl/stts'), n = u32(b, s.a + 4); b.writeUInt32BE(0, s.a + 8 + 8 * (n - 1) + 4); }); }, { k: 1 }], // the last sample says it lasts 0
   ['far-5GB.mp4', () => { ff(...V, ...AAC, '-movflags', '+faststart', T('fs.mp4')); far('fs.mp4', 'far-5GB.mp4'); }, {}],
   ['far-5GB-pcm.mov', () => { ff(...V, '-c:a', 'pcm_s16le', '-movflags', '+faststart', T('fs.mov')); far('fs.mov', 'far-5GB-pcm.mov'); }, {}],
   ['stopped.mp4', () => { ff(...V, ...AAC, '-movflags', '+faststart', T('fs.mp4')); const b = fs.readFileSync(T('fs.mp4')); fs.writeFileSync(T('stopped.mp4'), b.subarray(0, Math.round(b.length * 0.6))); }, { dur: [15, 21], note: /不完整/ }],
   ['stopped-pcm.mov', () => { ff(...V, '-c:a', 'pcm_s16le', '-movflags', '+faststart', T('fs.mov')); const b = fs.readFileSync(T('fs.mov')); fs.writeFileSync(T('stopped-pcm.mov'), b.subarray(0, Math.round(b.length * 0.6))); }, { dur: [15, 21], note: /不完整/ }],
+  ['stopped.mkv', () => { once('aac.mkv', ...V, ...AAC); const b = fs.readFileSync(T('aac.mkv')); fs.writeFileSync(T('stopped.mkv'), b.subarray(0, Math.round(b.length * 0.6))); }, { dur: [15, 21], note: /不完整/ }],
   ['stopped-no-moov.mp4', () => { ff(...V, ...AAC, '-movflags', '-faststart', T('end.mp4')); const b = fs.readFileSync(T('end.mp4')); fs.writeFileSync(T('stopped-no-moov.mp4'), b.subarray(0, Math.round(b.length * 0.6))); }, { err: /不完整.*索引/ }], // no table at all: nothing can be read
   ['frag-stopped.mp4', () => { ff(...V, ...AAC, '-movflags', 'frag_keyframe+empty_moov', T('fr.mp4')); const b = fs.readFileSync(T('fr.mp4')); fs.writeFileSync(T('frag-stopped.mp4'), b.subarray(0, Math.round(b.length * 0.6))); }, { dur: [15, 21] }], // a recorder that crashed: what was written is read
   ['empty-track.mp4', () => { ff(...V, ...AAC, '-movflags', '+faststart', T('fs.mp4')); patch('fs.mp4', 'empty-track.mp4', b => { const i = sound(b), S = `moov/trak[${i}]/mdia/minf/stbl/`; for (const [n, o] of [['stts', 4], ['stsc', 4], ['stsz', 8], ['stco', 4]]) b.writeUInt32BE(0, box(b, S + n).a + o); }); }, { err: /音軌是空的/ }],
   ['no-sound.mp4', ['-i', T('v.mp4'), '-c', 'copy'], { err: /沒有音軌|沒有聲音/ }],
-  ['no-sound.mkv', ['-i', T('v.mp4'), '-c', 'copy'], { err: /沒有聲音.*ffmpeg/ }],
+  ['no-sound.mkv', ['-i', T('v.mp4'), '-c', 'copy'], { err: /沒有音軌/ }],
   ['not-media.mp4', () => fs.writeFileSync(T('not-media.mp4'), 'not a video'), { err: /./ }]
 ].filter(x => x[0].includes(filter));
 for (const [n, how] of FILES) {
