@@ -205,6 +205,43 @@ await check('a right click does not grab a junction, and a release the page neve
     assert.equal(r[0] > 100.5, want); assert.deepEqual(r.slice(1), [100, 0]);
   }
 });
+// a drag with the mouse on the time line. from: the time of the line taken, off: px right of it (a part is taken by its label);
+// to: [time, px beside it] for each move. row: 0 the ruler with the part labels, 1 the blocks
+const pull = async (from, row, off, to, o = {}) => ev((from, row, off, to, o) => {
+  const c = document.querySelector('#tl'), r = c.getBoundingClientRect(), X = t => r.x + ((t - __S.view.t0) / __S.view.span) * r.width, y = r.y + (row ? 90 : 40), x0 = X(from) + off, seen = []; c.setPointerCapture = () => {};
+  const f = (type, x) => c.dispatchEvent(new PointerEvent(type, { pointerId: 1, clientX: x, clientY: y, bubbles: true, pointerType: 'mouse', isPrimary: true, button: 0, buttons: type === 'pointerup' ? 0 : 1, altKey: !!o.alt }));
+  f('pointerdown', x0); for (const [t, px] of to) { f('pointermove', X(t) + off + px); seen.push([[...__S.parts], __S.blocks.map(b => b.s)]); }
+  if (o.end !== 'cancel') f('pointerup', X(to.at(-1)[0]) + off + to.at(-1)[1]); else c.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 1, bubbles: true }));
+  return { seen, parts: __S.parts, starts: __S.blocks.map(b => b.s), steps: __S.undo.length, manual: !!__S.partsManual, pn: __S.pn, px: __S.view.span / r.width, toast: document.querySelector('#toast').firstChild?.textContent || '' };
+}, from, row, off, to, o);
+await check('a dragged part marker clings to the junctions, goes by what the pointer moved, and Alt lets it go anywhere', async () => {
+  await fresh(); await load();
+  // taken by the middle of its label: it does not jump to the pointer, and near a junction it lies exactly on it
+  let r = await pull(200, 0, 40, [[200, -30], [100, 7]]);
+  assert.ok(Math.abs(r.seen[0][0][0] - (200 - 30 * r.px)) < 0.11, 'after 30 px: ' + r.seen[0][0]); assert.deepEqual(r.parts, [100]); assert.equal(r.manual, true); assert.equal(r.toast, '分段點移到 1:40.0（-100.0 秒）');
+  await click('#edgeBar [data-x="undo"]'); assert.deepEqual(await ev(() => __S.parts), [200]);
+  // with Alt, and more than 10 px away: where the pointer is
+  await load(); r = await pull(200, 0, 40, [[150, 0], [100, 7]], { alt: true }); assert.ok(Math.abs(r.parts[0] - (100 + 7 * r.px)) < 0.11 && r.parts[0] > 100.3, 'Alt: ' + r.parts);
+  await load(); r = await pull(200, 0, 40, [[100, 14]]); assert.ok(Math.abs(r.parts[0] - (100 + 14 * r.px)) < 0.11, '14 px away: ' + r.parts);
+  // put back where it was: no undo step, and the plan is not taken for a manual one
+  await load(); r = await pull(200, 0, 40, [[150, 0], [200, 6]]); assert.deepEqual([r.parts, r.steps, r.manual], [[200], 0, false]);
+  // never two in one place; a cancelled drag goes back
+  await load({ parts: [100, 200] }); r = await pull(200, 0, 40, [[150, 0], [100, 0]]); assert.equal(r.parts.length, 2); assert.equal(r.parts[0], 100);
+  await load(); r = await pull(200, 0, 40, [[100, 0]], { end: 'cancel' }); assert.deepEqual([r.parts, r.steps], [[200], 0]);
+});
+await check('a dragged junction clings to a part marker and does not take it along; its own part comes with its name', async () => {
+  await fresh(); await load({ parts: [150] }); let r = await pull(100, 1, 0, [[150, 5]]); assert.deepEqual([r.starts, r.parts], [[0, 150, 200], [150]]);
+  // over it and on: every step near the marker
+  await load({ parts: [150] }); r = await pull(100, 1, 0, [[140, 0], [149.8, 0], [150, 0], [150.2, 0], [170, 0]]); assert.deepEqual(r.parts, [150]); assert.ok(Math.abs(r.starts[1] - 170) < 0.11, 'junction at ' + r.starts[1]);
+  await load({ parts: [200], pn: { '200.0': '下半場' } }); r = await pull(200, 1, 0, [[230, 0]]); assert.equal(r.parts[0], r.starts[2]); assert.deepEqual(Object.values(r.pn), ['下半場']); assert.equal(await ev(() => document.querySelectorAll('#rows input.pn')[1].value), '下半場');
+});
+await check('both cling to the play position; a part prefers a junction', async () => {
+  await fresh(); await open('a.m4a'); const at = async t => { await ev(t => { const v = document.querySelector('video'); v.pause(); v.currentTime = t; }, t); await wait(300); };
+  const lay = () => ev(() => { const B = [[0, 'song'], [15, 'talk'], [30, 'song']]; __S.blocks = B.map(([s, type], i) => ({ id: 50 + i, type, s, e: B[i + 1]?.[0] ?? __S.dur, name: '', conf: 1 })); __S.parts = [30]; __S.undo = []; __T.renderAll(); });
+  await setv('#follow', 'off'); await lay(); await at(22); let r = await pull(30, 0, 40, [[22, 4]]); assert.deepEqual(r.parts, [22]);
+  await lay(); r = await pull(15, 1, 0, [[22, 4]]); assert.equal(r.starts[1], 22);
+  await lay(); await at(15.2); r = await pull(30, 0, 40, [[15.2, 1]]); assert.deepEqual(r.parts, [15]);
+});
 /* ----- frame rates ----- */
 await check('a project without its video exports at its own frame rate', async () => {
   await fresh(); await setv('#xFmt', 'edl'); await load(); await ev(() => { document.querySelector('#xDf').checked = true; }); await setv('#xDf', 'on');
@@ -386,6 +423,25 @@ await check('a row clicked while an analysis is running is marked at once; the l
   await fresh('full'); await pick('slow.flac'); await until(() => __S.busy && __S.blocks.length > 1);
   await (await p.$('#rows tr.b[data-i="1"] td.n')).click(); assert.deepEqual(await ev(() => [__S.busy, __S.sel, document.querySelector('#rows tr.sel')?.dataset.i]), [true, 1, '1']);
   await (await p.$('#rows input.nm')).click(); await until(() => !__S.busy); assert.ok(!/分析中/.test(await ev(() => document.querySelector('#sum').textContent)));
+});
+await check('the speech model can be deleted in the settings; shows and their text stay', async () => {
+  await fresh(); await load();
+  // pieces with the names of the real ones, but tiny. all: the whole model, else a download that was broken off
+  const put = all => ev(async all => { await __T.qwHave(); const db = await new Promise(r => { const q = indexedDB.open('seg-qwen', 1); q.onsuccess = () => r(q.result); }), tx = db.transaction('f', 'readwrite'), st = tx.objectStore('f');
+      for (const [n, size] of __T.QW().files) { for (let i = 0; i * 2 ** 26 < size && (all || i < 2); i++) st.put(new Blob(['x']), n + '#' + i); if (!all) break; st.put({ size, n: 1 }, n + '#meta'); } await new Promise(r => (tx.oncomplete = r)); db.close(); }, all),
+    row = () => ev(() => document.querySelector('#mdlRow').hidden ? '' : document.querySelector('#mdlRow').innerText.replace(/\s+/g, ' ').trim()),
+    cons = async () => { if (await ev(() => !document.querySelector('#console').hidden)) await p.click('#conClose'); await p.click('.acts .icon'); await p.click('#ctab-cfg'); await wait(150); };
+  await cons(); assert.equal(await row(), '');
+  await put(false); await cons(); assert.equal(await row(), '轉錄模型：只下載到一半，占 0.13 GB 刪除模型');
+  await put(true); await cons(); assert.equal(await row(), '轉錄模型：已下載，占 0.88 GB 刪除模型'); assert.equal(await ev(() => __T.qwHave()), true);
+  // busy: not now. no: nothing happens
+  asked = []; await ev(() => { __T.TX().running = true; }); await p.click('#mdlDel'); await wait(100); assert.deepEqual(asked, []); assert.match(await ev(() => document.querySelector('#toast').textContent), /完成後才能刪除模型/);
+  await ev(() => { __T.TX().running = false; }); answer = false; await p.click('#mdlDel'); await wait(150); assert.match(asked[0], /0\.88 GB.*\n已轉錄的文字和存檔都會留著/); assert.equal(await ev(() => __T.qwHave()), true);
+  const before = await ev(() => JSON.stringify([__S.text, Object.keys(localStorage).sort()]));
+  answer = true; await p.click('#mdlDel'); await until(() => document.querySelector('#mdlRow').hidden);
+  assert.equal(await ev(() => __T.qwHave()), false); assert.match(await ev(() => document.querySelector('#toast').textContent), /已刪除/);
+  assert.equal(await ev(() => JSON.stringify([__S.text, Object.keys(localStorage).sort()])), before);
+  await p.click('#conClose');
 });
 await check('on a touch screen: what was typed is kept, and the tap that ends the typing does what it says', async () => {
   await p.setViewport({ width: 800, height: 1000, hasTouch: true, isMobile: true }); await fresh(); await load();

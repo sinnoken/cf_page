@@ -333,14 +333,22 @@ function movePartName(old, t) {
   S.pn[b] = S.pn[a];
   delete S.pn[a];
 }
-// the junction before block i; also used live while dragging. A part that starts there moves along
-function opEdge(i, t) {
+// the part that starts at t, give or take: its index, or -1
+function partAt(t) {
+  const d = S.parts.map(x => Math.abs(x - t)),
+    k = d.indexOf(Math.min(...d));
+  return d[k] < 0.6 ? k : -1;
+}
+// the junction before block i; also used live while dragging. A part that starts there moves along (own: its index, -1 for none.
+// A drag says so itself: it takes only the part that was there when it began, not one it passes or comes to lie on)
+function opEdge(i, t, own = partAt(S.blocks[i].s)) {
   const a = S.blocks[i - 1],
-    b = S.blocks[i],
-    old = b.s;
+    b = S.blocks[i];
   t = Math.round(clamp(t, a.s + 1, b.e - 1) * 10) / 10;
-  S.parts = S.parts.map(x => (Math.abs(x - old) < 0.6 ? t : x));
-  movePartName(old, t);
+  if (own >= 0) {
+    movePartName(S.parts[own], t);
+    S.parts[own] = t;
+  }
   a.e = t;
   b.s = t;
   b.conf = 1;

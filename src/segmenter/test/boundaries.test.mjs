@@ -101,7 +101,7 @@ test('no ${…} inside an ordinary string: the user would see it as it is', () =
 });
 
 /* the operations themselves */
-const X = app(['S', 'UI', 'docReset', 'docLoad', 'docEdit', 'docPatch', 'docGenerated', 'docBegin', 'docDone', 'docStopped', 'undo', 'redo', 'opSplit', 'opMerge', 'opEdge', 'opType', 'opName', 'opParts', 'opPartName', 'FIX0']),
+const X = app(['S', 'UI', 'docReset', 'docLoad', 'docEdit', 'docPatch', 'docGenerated', 'docBegin', 'docDone', 'docStopped', 'undo', 'redo', 'opSplit', 'opMerge', 'opEdge', 'opPartMove', 'opType', 'opName', 'opParts', 'opPartName', 'FIX0']),
   plain = v => JSON.parse(JSON.stringify(v)),
   shape = () => plain(X.S.blocks).map(b => [b.type, b.s, b.e]);
 let saves = 0;
@@ -129,6 +129,12 @@ test('a part and its name move with the junction', () => {
   X.docEdit(() => X.opPartName(1, '下半場'));
   X.docEdit(() => X.opEdge(2, 170));
   assert.deepEqual([plain(X.S.parts), plain(X.S.pn)], [[170], { '170.0': '下半場' }]);
+});
+test('a junction takes along the part that starts there, by hand half a second off too, or the one it is told to', () => {
+  start(); X.docEdit(() => X.opPartMove(0, 160.4)); X.docEdit(() => X.opPartName(1, '下半場'));
+  X.docEdit(() => X.opEdge(2, 170)); assert.deepEqual([plain(X.S.parts), plain(X.S.pn)], [[170], { '170.0': '下半場' }]);
+  start(); X.docEdit(() => X.opEdge(2, 170, -1)); assert.deepEqual(plain(X.S.parts), [160]);
+  start(); X.docEdit(() => X.opEdge(1, 110)); assert.deepEqual(plain(X.S.parts), [160]); // another junction's part stays
 });
 test('a lyric that arrives after an undo still lands on its block', () => {
   start();

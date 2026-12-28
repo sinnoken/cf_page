@@ -370,11 +370,10 @@ function paint() {
     g.fillStyle = C.bg;
     for (const dy of [-6, 0, 6]) g.fillRect(x - 2, by + bh / 2 + dy - 0.75, 4, 1.5);
   }
-  if (drag && drag.moved && drag.h.k === 'edge' && S.blocks[drag.h.i]) {
-    const t = S.blocks[drag.h.i].s,
-      x = tx(t),
-      d = t - drag.t0;
-    const lbl = `${fmtP(t)}　${d >= 0 ? '+' : ''}${d.toFixed(1)} 秒${drag.snapped ? '　對齊播放位置' : ''}`;
+  const held = drag?.moved ? heldAt(drag) : null;
+  if (held != null) {
+    const x = tx(held),
+      lbl = `${drag.h.k === 'part' ? `第 ${drag.h.i + 2} 段　` : ''}${fmtP(held)}　${byHow(held - drag.t0)}${drag.on ? `　對齊${drag.on}` : ''}`;
     g.font = '600 12px system-ui,"Microsoft JhengHei UI","PingFang TC",sans-serif';
     const tw = g.measureText(lbl).width + 14,
       lx = clamp(x - tw / 2, 0, W - tw);
@@ -474,6 +473,39 @@ function zoomTo(sp, px) {
   }
 }
 let drag = null;
+// where the junction or part marker being dragged is now
+const heldAt = ({ h }) => (h.k === 'edge' ? S.blocks[h.i]?.s : h.k === 'part' ? S.parts[h.i] : null),
+  byHow = d => `${d >= 0 ? '+' : ''}${d.toFixed(1)} 秒`;
+/* it goes to x, or to a mark within 10 px of that. A part belongs where a segment starts, so its marker looks for a junction
+   first, then for the play position; a junction for the play position, then for a part marker. drag.on: what it found */
+function magnet(x) {
+  const { k, i } = drag.h,
+    play = vid.src ? [vid.currentTime] : [],
+    fits =
+      k === 'part'
+        ? t => S.parts.every((p, j) => j === i || Math.abs(p - t) > 0.05) // never two parts in one place
+        : t => t >= S.blocks[i - 1].s + 1 && t <= S.blocks[i].e - 1;
+  for (const [marks, what] of k === 'part'
+    ? [
+        [S.blocks.slice(1).map(b => b.s), '接點'],
+        [play, '播放位置']
+      ]
+    : [
+        [play, '播放位置'],
+        [drag.own < 0 ? S.parts : [], '分段點']
+      ]) {
+    const off = t => Math.abs(tx(t) - x),
+      [t] = marks.filter(t => off(t) < 10 && fits(t)).sort((a, b) => off(a) - off(b));
+    if (t != null) {
+      drag.on = what;
+      return t;
+    }
+  }
+  drag.on = '';
+  return tAt(x);
+}
+// the part that goes along with a dragged junction, now at t: found again when a running analysis made the parts anew
+const along = (d, t) => (d.own < 0 ? -1 : Math.abs(S.parts[d.own] - t) < 0.06 ? d.own : partAt(t));
 const touches = new Map();
 let pinch = null;
 cv.addEventListener('pointerdown', e => {
@@ -490,19 +522,21 @@ cv.addEventListener('pointerdown', e => {
     px = e.clientX - r.left,
     py = e.clientY - r.top,
     h = hit(px, py);
+  const t0 = heldAt({ h });
   // id, pt: how the junction or part is found again when a running analysis redraws the blocks meanwhile
   drag = {
     h,
     x0: px,
+    dx: t0 == null ? 0 : px - tx(t0), // the line stays this far from the pointer: a part marker is taken by its label
     moved: false,
     snap: docSnap(),
-    t0: h.k === 'edge' ? S.blocks[h.i].s : 0,
+    t0,
     id: h.k === 'edge' ? S.blocks[h.i].id : null,
-    pt: h.k === 'part' ? S.parts[h.i] : null,
+    own: h.k === 'edge' ? partAt(t0) : -1,
+    pt: t0,
     conf: h.k === 'edge' ? S.blocks[h.i].conf : null,
     era: S.era
   };
-  drag.p0 = drag.pt;
   if (h.k === 'edge') {
     S.edge = h.i;
   }
@@ -538,22 +572,18 @@ cv.addEventListener('pointermove', e => {
   }
   if (Math.abs(px - drag.x0) > 3) drag.moved = true;
   if (!drag.moved) return;
-  let t = tAt(px);
-  const h = drag.h;
+  const h = drag.h,
+    x = px - drag.dx,
+    to = () => (e.altKey ? ((drag.on = ''), tAt(x)) : magnet(x));
   if (h.k === 'edge') {
-    drag.snapped = false;
-    if (vid.src && !e.altKey && Math.abs(tx(vid.currentTime) - px) < 10) {
-      t = vid.currentTime;
-      drag.snapped = true;
-    }
     h.i = S.blocks.findIndex(b => b.id === drag.id);
     if (h.i < 1) return dropDrag();
-    opEdge(h.i, t);
+    opEdge(h.i, to(), along(drag, S.blocks[h.i].s));
     draw();
   } else if (h.k === 'part') {
     h.i = S.parts.findIndex(x => Math.abs(x - drag.pt) < 0.06);
     if (h.i < 0) return dropDrag();
-    opPartMove(h.i, t);
+    opPartMove(h.i, to());
     drag.pt = S.parts[h.i];
     draw();
   } else if (h.k === 'ov') {
@@ -576,7 +606,7 @@ function dragFrom(d) {
     const k = S.parts.findIndex(x => Math.abs(x - d.pt) < 0.06);
     if (k < 0) return null;
     const t = S.parts[k];
-    opPartMove(k, d.p0);
+    opPartMove(k, d.t0);
     const snap = docSnap();
     opPartMove(k, t);
     return snap;
@@ -584,10 +614,10 @@ function dragFrom(d) {
   const i = S.blocks.findIndex(b => b.id === d.id);
   if (i < 1) return null;
   const t = S.blocks[i].s;
-  opEdge(i, d.t0);
+  opEdge(i, d.t0, along(d, t));
   S.blocks.at(i).conf = d.conf;
   const snap = docSnap();
-  opEdge(i, t);
+  opEdge(i, t, along(d, d.t0));
   return snap;
 }
 for (const ev of ['pointerup', 'pointercancel'])
@@ -603,17 +633,18 @@ cv.addEventListener('pointerup', e => {
   const r = cv.getBoundingClientRect(),
     px = e.clientX - r.left;
   if (d.moved && (d.h.k === 'edge' || d.h.k === 'part')) {
+    if (d.h.k === 'part' && d.pt === d.t0) return draw(); // let go where it was: nothing to undo
     d.snap = dragFrom(d);
     if (!d.snap) return renderAll();
     if (d.h.k === 'part') {
       docDragEnd(d.snap, true);
-      UI.edited('已移動分段點');
+      UI.edited(`分段點移到 ${fmtP(d.pt)}（${byHow(d.pt - d.t0)}）`);
       return;
     }
     const nt = S.blocks[d.h.i]?.s ?? d.t0;
     rec('edge', { t: nt, old: d.t0 });
     docDragEnd(d.snap);
-    UI.edited(`接點移到 ${fmtP(nt)}（${nt - d.t0 >= 0 ? '+' : ''}${(nt - d.t0).toFixed(1)} 秒）`);
+    UI.edited(`接點移到 ${fmtP(nt)}（${byHow(nt - d.t0)}）`);
     return;
   }
   if (!d.moved) {

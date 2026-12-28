@@ -39,6 +39,7 @@ function modelCard() {
         lock(false);
       } finally {
         TX.fetching = false;
+        renderModel();
       }
     };
     $('#asrDl').onclick = () => run(() => qwDownload(prog, sig));
@@ -56,6 +57,25 @@ function modelCard() {
     dlg.showModal();
   });
 }
+// the settings: how much room the model takes, and a way to be rid of it
+async function renderModel() {
+  const n = await qwStored();
+  $('#mdlRow').hidden = !n;
+  $('#mdlSize').textContent = `${n < QW.total ? '只下載到一半' : '已下載'}，占 ${(n / 1e9).toFixed(2)} GB`;
+}
+$('#mdlDel').onclick = async () => {
+  if (S.busy || TX.running || TX.lyric || TX.fetching || QWP) return toast('正在分析或轉錄，完成後才能刪除模型');
+  const gb = (await qwStored()) / 1e9;
+  if (!confirm(`刪除轉錄模型（${gb.toFixed(2)} GB）？\n已轉錄的文字和存檔都會留著，下次轉錄時要再下載一次。`)) return;
+  try {
+    dropQwen();
+    await qwForget();
+    toast('已刪除轉錄模型');
+  } catch (e) {
+    toast('刪除失敗：' + e.message, true);
+  }
+  await renderModel();
+};
 const LANG_ZH = {
     chinese: '中文',
     japanese: '日文',

@@ -44,6 +44,21 @@ async function qwHave() {
     return false;
   }
 }
+// how much of the model is stored here, in bytes: 0 nothing, less than QW.total a download that was broken off
+async function qwStored() {
+  let sum = 0;
+  try {
+    const have = new Set(await qwTx('readonly', st => st.getAllKeys()));
+    for (const [n, size] of QW.files)
+      for (let o = 0, i = 0; o < size; o += QW_CH, i++) if (have.has(n + '#' + i)) sum += Math.min(QW_CH, size - o);
+  } catch (_) {} // no IndexedDB here: nothing is stored
+  return sum;
+}
+// forget the model. What it has transcribed is kept with the shows, not here
+async function qwForget() {
+  QWMEM = null;
+  await qwTx('readwrite', st => st.clear());
+}
 // read a whole file in 64 MB slices (one huge read can fail on large files)
 async function readAll(f) {
   const u = new Uint8Array(f.size),

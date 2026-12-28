@@ -114,6 +114,7 @@ if (LOCAL || new URLSearchParams(location.search).has('hooks'))
     renderAll: () => renderAll(),
     TX: () => TX,
     modelCard: () => modelCard(),
+    QW: () => QW,
     qwHave: () => qwHave(),
     qwGet: n => qwGet(n),
     qwQ: () => QWQ,

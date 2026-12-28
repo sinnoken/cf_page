@@ -352,6 +352,7 @@ function conTab(k) {
   if (k === 'perf') renderPerf();
   if (k === 'cfg') {
     renderPrm();
+    if (!CON.hidden) renderModel();
     if (S.envi) renderEnv();
   }
 }

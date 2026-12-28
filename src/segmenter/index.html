@@ -78,7 +78,7 @@
   <p>歌曲照分段上色，同一段裡深淺交替；講話深灰、觀眾淺灰、安靜最淺。▲ 是不確定的換歌點，✓ 是確認過的接點。</p>
   <p>按 <kbd>Enter</kbd> 開始逐一檢查接點，每到一個會從前 3 秒開始播放。</p>
   <dl class="keys"><dt><kbd>Enter</kbd></dt><dd>確認，到下一個接點</dd><dt><kbd>↑</kbd><kbd>↓</kbd></dt><dd>上／下一個接點</dd><dt><kbd>P</kbd></dt><dd>再聽一次</dd><dt><kbd>N</kbd></dt><dd>下一個不確定的換歌點（<kbd>Shift</kbd> 上一個）</dd><dt><kbd>←</kbd><kbd>→</kbd></dt><dd>接點移 0.5 秒（<kbd>Shift</kbd> 2 秒、<kbd>Alt</kbd> 0.1 秒）；沒在檢查時，播放位置移 5 秒（<kbd>Shift</kbd> 30 秒）</dd><dt><kbd>I</kbd></dt><dd>接點設在播放位置</dd><dt><kbd>Q</kbd></dt><dd>前合併：這段併進前一段（<kbd>Delete</kbd> 也可以）</dd><dt><kbd>E</kbd></dt><dd>後合併：下一段併進這段</dd><dt><kbd>S</kbd></dt><dd>在播放位置切開</dd><dt><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd></dt><dd>改成歌曲、講話、觀眾、安靜</dd><dt><kbd>B</kbd></dt><dd>加上或移除分段點</dd><dt><kbd>[</kbd><kbd>]</kbd></dt><dd>上／下一個段落</dd><dt><kbd>O</kbd></dt><dd>段落結尾設在播放位置</dd><dt><kbd>Space</kbd></dt><dd>播放／暫停</dd><dt><kbd>F</kbd></dt><dd>切換播放線跟隨</dd><dt><kbd>Ctrl</kbd>+<kbd>Z</kbd></dt><dd>復原（再加 <kbd>Shift</kbd> 重做）</dd><dt><kbd>Esc</kbd></dt><dd>結束檢查</dd></dl>
-  <p>點色塊會選取那一段並跳到點的位置（按住 <kbd>Alt</kbd> 只選取）；連按兩下從那段開頭播放，清單也一樣；拖曳接點的把手可以直接移動。</p>
+  <p>點色塊會選取那一段並跳到點的位置（按住 <kbd>Alt</kbd> 只選取）；連按兩下從那段開頭播放，清單也一樣；拖曳接點的把手，或時間軸上「第 2 段」的標籤，可以直接移動；靠近接點、分段點或播放線會自動吸附（按住 <kbd>Alt</kbd> 不吸附）。</p>
   <div class="row"><span class="sp"></span><button class="ghost" id="helpClose">關閉</button></div>
 </dialog>
 <dialog id="asrDlg" class="dlg" aria-labelledby="asrH">
@@ -92,7 +92,7 @@
   </div>
   <div id="asrProg" hidden><div class="row sm"><span id="asrProgT"></span></div><div class="bar"><i id="asrBar"></i></div></div>
   <p class="warn sm" id="asrErr"></p>
-  <p class="note">資料夾要有這 8 個檔案：encoder.fp16.onnx、decoder_init.q4f16.onnx、decoder_step.q4f16.onnx、decoder_weights.q4f16.data、embed_tokens.int8.bin、embed_scales.f32.bin、vocab.json、prompt_config.json。可以到 <a href="https://huggingface.co/jiangzhuo9357/Qwen3-ASR-0.6B-ONNX/tree/4a01b95fafe2c9e3af77e33c18bbb7de349c62f6" target="_blank" rel="noopener">Hugging Face 的檔案頁</a>逐一下載，或直接選離線轉錄器的 model\webgpu 資料夾。瀏覽器清理空間時可能刪掉模型，到時再載入一次即可。</p>
+  <p class="note">資料夾要有這 8 個檔案：encoder.fp16.onnx、decoder_init.q4f16.onnx、decoder_step.q4f16.onnx、decoder_weights.q4f16.data、embed_tokens.int8.bin、embed_scales.f32.bin、vocab.json、prompt_config.json。可以到 <a href="https://huggingface.co/jiangzhuo9357/Qwen3-ASR-0.6B-ONNX/tree/4a01b95fafe2c9e3af77e33c18bbb7de349c62f6" target="_blank" rel="noopener">Hugging Face 的檔案頁</a>逐一下載，或直接選離線轉錄器的 model\webgpu 資料夾。瀏覽器清理空間時可能刪掉模型，到時再載入一次即可。不需要時，可以在「控制台 › 設定」刪除。</p>
   <div class="row"><span class="sp"></span><button class="ghost" id="asrClose">關閉</button></div>
 </dialog>
 <div id="console" class="float" hidden role="dialog" aria-label="控制台">
@@ -122,6 +122,7 @@
         <div id="envBox" class="note" hidden></div>
         <label class="sm"><input type="checkbox" id="cKeys" checked>單鍵快捷鍵（Q、E、S、1～4 等）</label>
         <label class="sm"><input type="checkbox" id="cFresh">重新讀取影片（不用已儲存的結果）</label>
+        <div class="row sm" id="mdlRow" hidden><span>轉錄模型：<span id="mdlSize"></span></span><button type="button" class="ghost sm" id="mdlDel">刪除模型</button></div>
         <div class="row" id="cfgAll" style="margin-top:10px;border-top:1px solid var(--line,#e5e5e5);padding-top:10px"><button type="button" class="ghost" id="tuReset">全部恢復預設</button><button type="button" class="ghost" id="tuCopy">複製有改過的設定</button></div>
 
         <p class="note">預設用 GPU；電腦不支援時會自動改用 CPU（慢很多）。這些設定和分析結果都會記在這台電腦的瀏覽器，下次開同一支影片可以直接載入。</p>
