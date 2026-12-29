@@ -1109,6 +1109,30 @@ body.app .work > .prog {
 .pwhy .tst {
   margin-left: 0;
 }
+.flow {
+  margin-top: 16px;
+  font-size: 14px;
+  line-height: 1.7;
+}
+.flow summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 8px 0;
+}
+.flow ol,
+.flow ul {
+  margin: 4px 0 12px;
+  padding-left: 1.5em;
+}
+.flow p {
+  margin: 0;
+}
+.flow .ok {
+  color: light-dark(#1d6b38, #8fd6a4);
+}
+#mdl0T:empty {
+  display: none;
+}
 </style>
 </head>
 <body>
@@ -1129,6 +1153,21 @@ body.app .work > .prog {
       <div class="strip" aria-hidden="true"><i style="flex:9;background:var(--song)"></i><i style="flex:1;background:var(--crowd)"></i><i style="flex:8;background:var(--song2)"></i><i style="flex:3;background:var(--talk)"></i><i style="flex:10;background:var(--song)"></i><i style="flex:1;background:var(--crowd)"></i><i style="flex:7;background:var(--song2)"></i></div>
       <p class="mute sm">MP4、MOV、M4A、MKV、WAV 不限大小；MP3、FLAC 等其他格式限 1.5 小時、1.5 GB 以內。建議用 Chrome 或 Edge；Firefox 和 Safari 要用最新版。</p>
     </div>
+    <details class="flow" id="flow" open><summary>使用流程和模型安裝</summary>
+      <ol>
+        <li><b>開啟影片</b>：拖進來就會開始分析，找出歌曲、講話、觀眾、安靜。這一步的模型會自動準備好，不用安裝。</li>
+        <li><b>檢查</b>：在時間軸逐一確認接點，用拖曳微調；標「待確認」的分組點請聽一下。</li>
+        <li><b>命名</b>：填歌名，組名可以改成團名。每次修改都會自動存在這個瀏覽器。</li>
+        <li><b>轉成文字</b>（可跳過）：在「匯出」的「MC 文字」按「轉錄全部」，把講話變成文字和字幕。需要先安裝下面的轉錄模型。</li>
+        <li><b>匯出</b>：YouTube 章節、剪輯軟體的標記、字幕，或附提示詞的文字，貼給 AI 校正。</li>
+      </ol>
+      <p><b>安裝轉錄模型</b>：約 0.88 GB，裝一次就好，之後不用連線。需要瀏覽器能用的 GPU，內建顯示也可以，按下按鈕會先幫你檢查。可以現在裝，也可以等用到再裝。</p>
+      <ul>
+        <li>能連到 Hugging Face：按下面的按鈕，再按「從 Hugging Face 下載」。</li>
+        <li>在網頁裡下載不了，或要裝到好幾台電腦：同一個視窗裡有腳本，會把模型下載成一個資料夾，再用「從資料夾載入」。</li>
+      </ul>
+      <div class="row"><span id="mdl0T"></span><button type="button" class="ghost" id="mdl0B" hidden>安裝轉錄模型</button></div>
+    </details>
   </div>
 </main>
 
@@ -1166,7 +1205,7 @@ body.app .work > .prog {
       <div data-pane="exp" id="tp-exp" role="tabpanel" aria-labelledby="tab-exp" hidden>
         <section class="mcbox" aria-labelledby="mcH"><h2 id="mcH">MC 文字</h2><p class="sm" id="mcInfo"></p>
           <div class="row"><button id="mcGo">轉錄全部</button><button class="ghost" id="mcCancel" hidden>取消</button><button class="ghost" id="mcAi" hidden>給 AI 校正</button><label class="sm">語言 <select id="mcLang"><option value="auto">自動偵測</option><option value="zh">中文（轉台灣繁體）</option><option value="ja">日文</option><option value="en">英文</option><option value="ko">韓文</option><option value="yue">粵語（轉香港繁體）</option></select></label><span class="sm mute" id="mcRun"></span></div>
-          <p class="note">用 Qwen3-ASR-0.6B 在你的 GPU 上轉錄判成講話的段落，第一次使用要載入模型（約 0.9 GB）。轉錄時可以照常檢查接點。</p></section>
+          <p class="note">用 Qwen3-ASR-0.6B 在你的 GPU 上轉錄判成講話的段落，第一次使用要載入模型（約 0.88 GB）。轉錄時可以照常檢查接點。</p></section>
         <div class="row"><label class="sm">範圍 <select id="xScope"></select></label><label class="sm">格式 <select id="xFmt"><option value="yt">YouTube 章節</option><option value="edl">EDL（DaVinci Resolve 標記）</option><option value="fcp">FCPXML（Final Cut Pro，實驗性）</option><option value="rsv">Resolve 標記（貼到腳本）</option><option value="csv">CSV 表格</option><option value="txt">MC 逐字稿（TXT）</option><option value="ai">MC 文字＋提示詞（貼給 AI 校正）</option><option value="srt">MC 字幕（SRT）</option><option value="vtt">MC 字幕（WebVTT）</option><option value="seg">分段標示（SRT，剪輯用）</option><option value="json">專案檔（JSON）</option></select></label></div>
         <div class="row sm" style="margin:8px 0"><label class="xtk"><input type="checkbox" id="xTalk" checked>列出講話</label><label class="xsn" hidden><input type="checkbox" id="xSound">標出歌曲和掌聲</label><label class="xtc">影格率 <select id="xFps"><option>23.976</option><option>24</option><option>25</option><option>29.97</option><option>30</option><option>50</option><option>59.94</option><option>60</option></select></label><label class="xtc"><input type="checkbox" id="xDf">Drop-frame</label><label class="xtc"><input type="checkbox" id="x1h" checked>時間碼從 01:00:00:00 起</label></div>
         <label class="f xai" style="margin-bottom:10px" hidden><span>活動、團體、成員（知道多少寫多少，可空白）</span><textarea id="xInfo" style="min-height:112px" spellcheck="false" placeholder="例如：&#10;活動：2026/12/20 生誕祭，台北&#10;團體：○○○&#10;成員：○○（暱稱 ○○）、○○"></textarea></label>
@@ -3740,7 +3779,7 @@ class Feat {
   }
 }
 /* ---------- performance log (local only; user copies it back to Claude) ---------- */
-const VER = '2026-12-29c';
+const VER = '2026-12-29d';
 // the log survives version updates (the time estimates calibrate on it); PERF_FMT changes only when its shape changes
 const PERF_FMT = 1;
 const PERF = (() => {
@@ -5262,7 +5301,7 @@ async function getQwen() {
   QWP = (async () => {
     const t0 = ms0(),
       ort = await ortLib();
-    UI.progress(0, '載入轉錄模型…（約 0.9 GB，第一次較久）');
+    UI.progress(0, '載入轉錄模型…（約 0.88 GB，第一次較久）');
     const ep = QWCPU ? 'wasm' : 'webgpu';
     if (ep === 'webgpu' && !(await gpuF16()).ok) throw new Error('轉錄需要支援 f16 的 GPU');
     const m = embBytes('qwMel', '/models/qwen_mel_filters.f32').then(
@@ -9893,10 +9932,29 @@ function modelCard() {
 }
 // the settings: how much room the model takes, and a way to be rid of it
 async function renderModel() {
-  const n = await qwStored();
+  const n = await qwStored(),
+    have = n >= QW.total;
+  $('#mdl0B').hidden = have; // the first screen
+  $('#mdl0B').textContent = n && !have ? '繼續安裝轉錄模型' : '安裝轉錄模型';
+  $('#mdl0T').innerHTML = have ? '<span class="ok">✓</span> 轉錄模型已安裝' : n ? '轉錄模型只下載到一半' : '';
   $('#mdlRow').hidden = !n;
   $('#mdlSize').textContent = `${n < QW.total ? '只下載到一半' : '已下載'}，占 ${(n / 1e9).toFixed(2)} GB`;
 }
+$('#mdl0B').onclick = () =>
+  modelCard().then(
+    () => toast('轉錄模型已安裝'),
+    () => {} // closed without one
+  );
+renderModel();
+// the guide on the first screen stays as it was left
+try {
+  $('#flow').open = localStorage.getItem('seg:flow') !== '0';
+} catch (_) {}
+$('#flow').ontoggle = () => {
+  try {
+    localStorage.setItem('seg:flow', $('#flow').open ? '1' : '0');
+  } catch (_) {}
+};
 $('#mdlDel').onclick = async () => {
   if (S.busy || TX.running || TX.lyric || TX.fetching || QWP) return toast('正在分析或轉錄，完成後才能刪除模型');
   const gb = (await qwStored()) / 1e9;

@@ -443,6 +443,14 @@ await check('a row clicked while an analysis is running is marked at once; the l
   await (await p.$('#rows tr.b[data-i="1"] td.n')).click(); assert.deepEqual(await ev(() => [__S.busy, __S.sel, document.querySelector('#rows tr.sel')?.dataset.i]), [true, 1, '1']);
   await (await p.$('#rows input.nm')).click(); await until(() => !__S.busy); assert.ok(!/分析中/.test(await ev(() => document.querySelector('#sum').textContent)));
 });
+await check('the first screen says which model needs installing, opens its card, and knows when it is there', async () => {
+  await fresh(); const now = () => ev(() => [document.querySelector('#mdl0T').textContent.trim(), document.querySelector('#mdl0B').hidden ? '' : document.querySelector('#mdl0B').textContent]);
+  await until(() => !document.querySelector('#mdl0B').hidden); assert.deepEqual(await now(), ['', '安裝轉錄模型']); await p.click('#mdl0B'); await until(() => document.querySelector('#asrDlg').open); await p.click('#asrClose'); assert.equal(await ev(() => document.querySelector('#empty').hidden), false);
+  await ev(async () => { await __T.qwHave(); const db = await new Promise(r => { const q = indexedDB.open('seg-qwen', 1); q.onsuccess = () => r(q.result); }), tx = db.transaction('f', 'readwrite'), st = tx.objectStore('f'); for (const [n, size] of __T.QW().files) { for (let i = 0; i * 2 ** 26 < size; i++) st.put(new Blob(['x']), n + '#' + i); st.put({ size, n: 1 }, n + '#meta'); } await new Promise(r => (tx.oncomplete = r)); db.close(); });
+  await p.click('#flow summary'); await wait(100); await p.reload(); await p.waitForFunction(() => window.__T); await wait(300); assert.equal(await ev(() => document.querySelector('#flow').open), false); // stays folded
+  assert.deepEqual(await now(), ['✓ 轉錄模型已安裝', '']);
+  await load(); await click('.acts .icon'); await p.click('#ctab-cfg'); await until(() => !document.querySelector('#mdlRow').hidden); answer = true; await p.click('#mdlDel'); await until(() => document.querySelector('#mdlRow').hidden); await p.click('#conClose');
+});
 await check('the model card shows a script for the folder, for this system first, the other one a choice away', async () => {
   await fresh(); await ev(() => { __T.modelCard().catch(() => {}); }); await until(() => document.querySelector('#asrDlg').open);
   assert.equal(await ev(() => document.querySelector('.asrsh').open), false); await p.click('.asrsh summary'); const sh = () => ev(() => document.querySelector('#asrSh').value);

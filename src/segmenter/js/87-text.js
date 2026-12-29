@@ -77,10 +77,29 @@ function modelCard() {
 }
 // the settings: how much room the model takes, and a way to be rid of it
 async function renderModel() {
-  const n = await qwStored();
+  const n = await qwStored(),
+    have = n >= QW.total;
+  $('#mdl0B').hidden = have; // the first screen
+  $('#mdl0B').textContent = n && !have ? '繼續安裝轉錄模型' : '安裝轉錄模型';
+  $('#mdl0T').innerHTML = have ? '<span class="ok">✓</span> 轉錄模型已安裝' : n ? '轉錄模型只下載到一半' : '';
   $('#mdlRow').hidden = !n;
   $('#mdlSize').textContent = `${n < QW.total ? '只下載到一半' : '已下載'}，占 ${(n / 1e9).toFixed(2)} GB`;
 }
+$('#mdl0B').onclick = () =>
+  modelCard().then(
+    () => toast('轉錄模型已安裝'),
+    () => {} // closed without one
+  );
+renderModel();
+// the guide on the first screen stays as it was left
+try {
+  $('#flow').open = localStorage.getItem('seg:flow') !== '0';
+} catch (_) {}
+$('#flow').ontoggle = () => {
+  try {
+    localStorage.setItem('seg:flow', $('#flow').open ? '1' : '0');
+  } catch (_) {}
+};
 $('#mdlDel').onclick = async () => {
   if (S.busy || TX.running || TX.lyric || TX.fetching || QWP) return toast('正在分析或轉錄，完成後才能刪除模型');
   const gb = (await qwStored()) / 1e9;

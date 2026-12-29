@@ -15,7 +15,7 @@ async function getQwen() {
   QWP = (async () => {
     const t0 = ms0(),
       ort = await ortLib();
-    UI.progress(0, '載入轉錄模型…（約 0.9 GB，第一次較久）');
+    UI.progress(0, '載入轉錄模型…（約 0.88 GB，第一次較久）');
     const ep = QWCPU ? 'wasm' : 'webgpu';
     if (ep === 'webgpu' && !(await gpuF16()).ok) throw new Error('轉錄需要支援 f16 的 GPU');
     const m = embBytes('qwMel', '/models/qwen_mel_filters.f32').then(
