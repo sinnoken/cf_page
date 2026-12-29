@@ -3785,7 +3785,7 @@ class Feat {
   }
 }
 /* ---------- performance log (local only; user copies it back to Claude) ---------- */
-const VER = '2026-12-29f';
+const VER = '2026-12-29g';
 // the log survives version updates (the time estimates calibrate on it); PERF_FMT changes only when its shape changes
 const PERF_FMT = 1;
 const PERF = (() => {
@@ -8968,9 +8968,24 @@ function paint() {
     g.globalAlpha = 1;
   }
   // part cuts
+  const tag = (lbl, x, pc) => {
+    g.font = '600 12px system-ui,"Microsoft JhengHei UI","PingFang TC",sans-serif';
+    const tw = g.measureText(lbl).width + 12,
+      lx = Math.min(W - tw, x);
+    g.fillStyle = pc;
+    g.fillRect(lx, ry + 2, tw, rh - 4);
+    g.fillStyle = inkOn(pc);
+    g.fillText(lbl, lx + 6, ry + rh / 2);
+  };
+  // the part the view begins in: its own line is further left, and the first one has none. No grip, as there is nothing to drag
+  if (S.parts.length && S.dur) {
+    const k = S.parts.filter(t => tx(t) < -2).length,
+      next = k < S.parts.length ? tx(S.parts[k]) : W;
+    if (next > 50) tag(`第 ${k + 1} 組`, Math.max(0, tx(0)), partColor(k));
+  }
   S.parts.forEach((t, i) => {
     const x = tx(t);
-    if (x < -40 || x > W + 40) return;
+    if (x < -2 || x > W + 40) return;
     const pc = partColor(i + 1),
       guess = partNote(t)?.clear === false;
     // a guess is a dashed line
@@ -8981,14 +8996,7 @@ function paint() {
       g.fillStyle = pc;
       g.fillRect(x - 1, y, 2, h);
     }
-    const lbl = `⋮⋮ 第 ${i + 2} 組${guess ? ' ?' : ''}`;
-    g.font = '600 12px system-ui,"Microsoft JhengHei UI","PingFang TC",sans-serif';
-    const tw = g.measureText(lbl).width + 12;
-    const lx = Math.min(W - tw, x + 3);
-    g.fillStyle = pc;
-    g.fillRect(lx, ry + 2, tw, rh - 4);
-    g.fillStyle = inkOn(pc);
-    g.fillText(lbl, lx + 6, ry + rh / 2);
+    tag(`⋮⋮ 第 ${i + 2} 組${guess ? ' ?' : ''}`, x + 3, pc);
   });
   if (S.gt) {
     g.fillStyle = C.ink;
