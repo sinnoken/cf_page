@@ -261,6 +261,14 @@ await check('groups: clear breaks and guesses are marked with the reason; a hand
   await ev(() => { __S.sel = 4; __T.renderAll(); }); await click('#sel [data-a="cut"]'); await wait(100); assert.equal(await ev(() => __S.parts.length), 2); assert.equal((await why()).length, 1); // the user's own: nothing to check
   await setv('#cParts', '99'); await click('#bParts'); assert.match(await toastText(), /分不出 99 組，最多 7 組/); await click('#conClose');
 });
+await check('hard segments carry an icon, the panel says why, and a name takes it away', async () => {
+  await fresh(); await load(); // 0-100 s without singing, 100-200 s talk over music
+  await ev(() => { const F = f => Float32Array.from({ length: 300 }, (_, i) => f(i)), mid = (a, b, c) => i => (i < 100 ? a : i < 200 ? b : c); __S.blocks[0].name = ''; __S.mode = 'F:eat'; __S.cur = { n: 300, si: F(mid(0, 0, 0.3)), mu: F(mid(0.8, 0.6, 0.8)), sp: F(mid(0, 0.8, 0)), cr: F(() => 0), db: F(() => -20), ton: F(() => 0), nov: F(() => 0) }; __S.sel = 0; __T.renderAll(); });
+  const icons = () => ev(() => [...document.querySelectorAll('#rows tr.b')].map(r => r.querySelector('[role=img]')?.getAttribute('aria-label') || '')); assert.deepEqual(await icons(), ['SE？', '有音樂', '']);
+  assert.match(await ev(() => document.querySelector('#sel').innerText), /沒有人在唱，可能是 SE 或過場影片/);
+  await ev(() => { document.querySelector('#slText').value = '甲\n乙'; __T.renderAll(); }); assert.match(await ev(() => document.querySelector('#slInfo').textContent), /第 1 首標了 ♪\?.*第 1 行加一行「SE」/);
+  await p.click('#rows input.nm[data-i="0"]'); await p.keyboard.type("SE"); await ev(() => document.activeElement.blur()); await wait(150); assert.deepEqual(await icons(), ['', '有音樂', '']);
+});
 /* ----- frame rates ----- */
 await check('a project without its video exports at its own frame rate', async () => {
   await fresh(); await setv('#xFmt', 'edl'); await load(); await ev(() => { document.querySelector('#xDf').checked = true; }); await setv('#xDf', 'on');

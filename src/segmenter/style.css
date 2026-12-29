@@ -1126,3 +1126,10 @@ body.app .work > .prog {
 #mdl0T:empty {
   display: none;
 }
+.tst.hard {
+  color: light-dark(#8a4b00, #f2b45c);
+  font-weight: 600;
+}
+.note .tst.hard {
+  margin-left: 0;
+}

@@ -194,7 +194,7 @@ function paint() {
       g.clip();
       g.fillStyle = inkOn(bColor(C, i));
       g.font = '600 13px system-ui,"Microsoft JhengHei UI","PingFang TC",sans-serif';
-      g.fillText(labelOf(i), x0 + 6, by + 18);
+      g.fillText((hardOf(b) ? '♪? ' : '') + labelOf(i), x0 + 6, by + 18);
       g.font = '12px system-ui,"Microsoft JhengHei UI","PingFang TC",sans-serif';
       g.fillText(`${fmt(b.s)} · ${fmt(b.e - b.s)}`, x0 + 6, by + 38);
       g.restore();

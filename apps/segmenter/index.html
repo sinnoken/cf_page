@@ -1133,6 +1133,13 @@ body.app .work > .prog {
 #mdl0T:empty {
   display: none;
 }
+.tst.hard {
+  color: light-dark(#8a4b00, #f2b45c);
+  font-weight: 600;
+}
+.note .tst.hard {
+  margin-left: 0;
+}
 </style>
 </head>
 <body>
@@ -1219,7 +1226,7 @@ body.app .work > .prog {
 </main>
 <dialog id="helpDlg" class="dlg" aria-labelledby="helpH">
   <h2 id="helpH">操作說明</h2>
-  <p>歌曲照組別上色，同一組裡深淺交替；講話深灰、觀眾淺灰、安靜最淺。▲ 是不確定的換歌點，✓ 是確認過的接點。「第幾組」後面有 ? 的不太確定，請聽一下再決定。</p>
+  <p>歌曲照組別上色，同一組裡深淺交替；講話深灰、觀眾淺灰、安靜最淺。▲ 是不確定的換歌點，✓ 是確認過的接點。「第幾組」後面有 ? 的不太確定，請聽一下再決定。♪? 是難分的段落（SE、過場影片、有音樂的講話），點它會說明原因。</p>
   <p>按 <kbd>Enter</kbd> 開始逐一檢查接點，每到一個會從前 3 秒開始播放。</p>
   <dl class="keys"><dt><kbd>Enter</kbd></dt><dd>確認，到下一個接點</dd><dt><kbd>↑</kbd><kbd>↓</kbd></dt><dd>上／下一個接點</dd><dt><kbd>P</kbd></dt><dd>再聽一次</dd><dt><kbd>N</kbd></dt><dd>下一個不確定的換歌點（<kbd>Shift</kbd> 上一個）</dd><dt><kbd>←</kbd><kbd>→</kbd></dt><dd>接點移 0.5 秒（<kbd>Shift</kbd> 2 秒、<kbd>Alt</kbd> 0.1 秒）；沒在檢查時，播放位置移 5 秒（<kbd>Shift</kbd> 30 秒）</dd><dt><kbd>I</kbd></dt><dd>接點設在播放位置</dd><dt><kbd>Q</kbd></dt><dd>前合併：這段併進前一段（<kbd>Delete</kbd> 也可以）</dd><dt><kbd>E</kbd></dt><dd>後合併：下一段併進這段</dd><dt><kbd>S</kbd></dt><dd>在播放位置切開</dd><dt><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd></dt><dd>改成歌曲、講話、觀眾、安靜</dd><dt><kbd>B</kbd></dt><dd>加上或移除分組點</dd><dt><kbd>[</kbd><kbd>]</kbd></dt><dd>上／下一個段落</dd><dt><kbd>O</kbd></dt><dd>段落結尾設在播放位置</dd><dt><kbd>Space</kbd></dt><dd>播放／暫停</dd><dt><kbd>F</kbd></dt><dd>切換播放線跟隨</dd><dt><kbd>Ctrl</kbd>+<kbd>Z</kbd></dt><dd>復原（再加 <kbd>Shift</kbd> 重做）</dd><dt><kbd>Esc</kbd></dt><dd>結束檢查</dd></dl>
   <p>點色塊會選取那一段並跳到點的位置（按住 <kbd>Alt</kbd> 只選取）；連按兩下從那段開頭播放，清單也一樣；拖曳接點的把手，或時間軸上「第 2 組」的標籤，可以直接移動；靠近接點、分組點或播放線會自動吸附（按住 <kbd>Alt</kbd> 不吸附）。</p>
@@ -3779,7 +3786,7 @@ class Feat {
   }
 }
 /* ---------- performance log (local only; user copies it back to Claude) ---------- */
-const VER = '2026-12-29d';
+const VER = '2026-12-29e';
 // the log survives version updates (the time estimates calibrate on it); PERF_FMT changes only when its shape changes
 const PERF_FMT = 1;
 const PERF = (() => {
@@ -8102,6 +8109,53 @@ function partNote(t) {
   if (RATED.key !== key) RATED = { key, list: S.busy ? [] : partRated(S.blocks) };
   return partsByHand.has(S.docNo + pk(t)) ? undefined : RATED.list.find(p => Math.abs(p.t - t) < 1);
 }
+/* ---------- segments that are hard to tell apart ----------
+   They keep the type they were given; this only says what else they may be, from the stored curves. Measured 2026-12-29 on two shows:
+   entrance music has no singing at all (0.00 on average), the least sung of 44 songs 0.07 (full mode); in quick mode the loudest
+   tenth of the seconds tells them apart (0.00 against 0.02). Real talks have a music score of up to 0.17; mixed with music from
+   as loud as the voice down to 18 dB below it, 0.41 and more. A name typed by the user settles it */
+const HARD = { min: 15, sing: 0.03, singTop: 0.01, speech: 0.3, music: 0.3 };
+function hardNote(b) {
+  const c = S.cur;
+  // without a model (basic) the scores are only a guess from the sound's shape
+  if (
+    !c?.si ||
+    !c.sp ||
+    !c.mu ||
+    S.mode.endsWith('basic') ||
+    b.name ||
+    S.busy ||
+    b.e - b.s < HARD.min ||
+    (b.type !== 'song' && b.type !== 'talk')
+  )
+    return null;
+  const sorted = a =>
+      Array.from(a.subarray(Math.floor(b.s) + 2, Math.ceil(b.e) - 2))
+        .filter(x => !isNaN(x))
+        .sort((x, y) => x - y),
+    mean = L => L.reduce((x, y) => x + y, 0) / L.length,
+    sing = sorted(c.si);
+  if (sing.length < 5) return null;
+  if (b.type === 'talk')
+    return mean(sorted(c.mu)) > HARD.music
+      ? { tag: '有音樂', why: '講話時一直有音樂，可能是有配樂的 MC，或有旁白的過場影片' }
+      : null;
+  const full = S.mode.startsWith('F:');
+  if (full ? mean(sing) >= HARD.sing : sing[Math.floor(sing.length * 0.9)] >= HARD.singTop) return null;
+  return mean(sorted(c.sp)) > HARD.speech
+    ? { tag: '講話？', why: '有音樂、有人說話，但沒有人在唱，可能是有配樂的 MC 或過場影片' }
+    : { tag: 'SE？', why: '有音樂但沒有人在唱，可能是 SE 或過場影片' };
+}
+// asked for on every redraw: kept until the segment or the curves change
+const HARDS = new WeakMap();
+function hardOf(b) {
+  const key = [b.type, b.s, b.e, b.name, S.busy, S.mode].join('|'),
+    old = HARDS.get(b);
+  if (old && old.key === key && old.cur === S.cur) return old.note;
+  const note = hardNote(b);
+  HARDS.set(b, { key, cur: S.cur, note });
+  return note;
+}
 /* ---------- answer key: parse a set list, score a segmentation against it (pure; only needs the show length S.dur) ---------- */
 const TMAP = {
   歌: 'song',
@@ -8794,7 +8848,7 @@ function paint() {
       g.clip();
       g.fillStyle = inkOn(bColor(C, i));
       g.font = '600 13px system-ui,"Microsoft JhengHei UI","PingFang TC",sans-serif';
-      g.fillText(labelOf(i), x0 + 6, by + 18);
+      g.fillText((hardOf(b) ? '♪? ' : '') + labelOf(i), x0 + 6, by + 18);
       g.font = '12px system-ui,"Microsoft JhengHei UI","PingFang TC",sans-serif';
       g.fillText(`${fmt(b.s)} · ${fmt(b.e - b.s)}`, x0 + 6, by + 38);
       g.restore();
@@ -9639,9 +9693,10 @@ function drawList() {
           run: ' <span class="tst">轉錄中…</span>',
           wait: ' <span class="tst">排隊中</span>'
         }[ts] || '',
+      hard = hardOf(b),
       ph = b.type === 'song' ? '歌名' : firstLine(b) || '例如：MC、安可';
     rows.push(
-      `<tr class="b${i === at ? ' sel' : ''}" data-i="${i}" data-id="${b.id}"><td><span class="dot" style="background:${bColor(CC, i)}"></span>${b.type === 'song' ? `第 ${k} 首` : TYPES[b.type]}${warn}${tmark}</td><td><input class="nm" data-i="${i}" data-id="${b.id}" value="${esc(b.name || '')}" placeholder="${esc(ph)}" aria-label="名稱"></td><td class="n">${fmt(b.s)}</td><td class="n">${fmt(b.e - b.s)}</td></tr>`
+      `<tr class="b${i === at ? ' sel' : ''}" data-i="${i}" data-id="${b.id}"><td><span class="dot" style="background:${bColor(CC, i)}"></span>${b.type === 'song' ? `第 ${k} 首` : TYPES[b.type]}${warn}${hard ? ` <span class="tst hard" role="img" aria-label="${hard.tag}" title="${hard.why}">♪?</span>` : ''}${tmark}</td><td><input class="nm" data-i="${i}" data-id="${b.id}" value="${esc(b.name || '')}" placeholder="${esc(ph)}" aria-label="名稱"></td><td class="n">${fmt(b.s)}</td><td class="n">${fmt(b.e - b.s)}</td></tr>`
     );
     while (pi < ps.length && ps[pi] < b.e - 0.05) {
       rows.push(
@@ -9771,7 +9826,8 @@ function drawSel() {
       '<p class="mute" style="margin:0">在時間軸或清單點一個段落，就能改類型、加分組點、轉錄或辨識歌詞。</p>';
     return;
   }
-  const cut = S.parts.some(t => Math.abs(t - b.s) < 1),
+  const hard = hardOf(b),
+    cut = S.parts.some(t => Math.abs(t - b.s) < 1),
     song = b.type === 'song';
   el.innerHTML = `<div class="row"><h2 style="margin:0 8px 0 0">${esc(labelOf(i))}</h2><span class="row" role="group" aria-label="類型">${Object.entries(
     TYPES
@@ -9781,6 +9837,7 @@ function drawSel() {
         `<button class="${k === b.type ? '' : 'ghost'}" data-type="${k}" aria-pressed="${k === b.type}">${v} <kbd>${n + 1}</kbd></button>`
     )
     .join('')}</span></div>
+  ${hard ? `<p class="note"><span class="tst hard">♪? ${hard.tag}</span> ${hard.why}。對的話不用改；不對就改類型。填了名稱，圖示就會消失。</p>` : ''}
   <div class="row" style="margin-top:6px"><span class="sm">${fmtP(b.s)}–${fmtP(b.e)}（${fmt(b.e - b.s)}）</span>
   ${song && i > 0 && S.blocks[i - 1].type === 'song' ? `<p class="note">和上一首直接相接（中間沒有講話或觀眾聲），接點信心 ${Math.round(b.conf * 100)}%。</p>` : ''}
 <button class="ghost" data-a="cut"${i ? '' : ' disabled'}>${cut ? '移除這裡的分組點' : '在這裡加分組點'} <kbd>B</kbd></button></div>
@@ -9828,9 +9885,13 @@ function renderSet() {
       .map(s => s.trim())
       .filter(Boolean),
     n = songCount(S.blocks);
+  const hard = S.blocks.filter(b => b.type === 'song').flatMap((b, k) => (hardOf(b) ? [k + 1] : []));
   $('#slInfo').textContent = S.blocks.length
     ? `目前偵測到 ${n} 首歌；歌單有 ${lines.length} 首。${lines.length && lines.length !== n ? '數量不同時，可以按「用這個歌曲數重新切歌」。' : ''}`
     : '';
+  if (hard.length && lines.length)
+    $('#slInfo').textContent +=
+      ` 第 ${hard.join('、')} 首標了 ♪?，可能是 SE。是的話，請在歌單的第 ${hard.join('、')} 行加一行「SE」，後面的歌名才不會錯位。`;
 }
 $('#slText').addEventListener('input', renderSet);
 $('#slApply').onclick = () => {

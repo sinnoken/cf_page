@@ -283,9 +283,10 @@ function drawList() {
           run: ' <span class="tst">轉錄中…</span>',
           wait: ' <span class="tst">排隊中</span>'
         }[ts] || '',
+      hard = hardOf(b),
       ph = b.type === 'song' ? '歌名' : firstLine(b) || '例如：MC、安可';
     rows.push(
-      `<tr class="b${i === at ? ' sel' : ''}" data-i="${i}" data-id="${b.id}"><td><span class="dot" style="background:${bColor(CC, i)}"></span>${b.type === 'song' ? `第 ${k} 首` : TYPES[b.type]}${warn}${tmark}</td><td><input class="nm" data-i="${i}" data-id="${b.id}" value="${esc(b.name || '')}" placeholder="${esc(ph)}" aria-label="名稱"></td><td class="n">${fmt(b.s)}</td><td class="n">${fmt(b.e - b.s)}</td></tr>`
+      `<tr class="b${i === at ? ' sel' : ''}" data-i="${i}" data-id="${b.id}"><td><span class="dot" style="background:${bColor(CC, i)}"></span>${b.type === 'song' ? `第 ${k} 首` : TYPES[b.type]}${warn}${hard ? ` <span class="tst hard" role="img" aria-label="${hard.tag}" title="${hard.why}">♪?</span>` : ''}${tmark}</td><td><input class="nm" data-i="${i}" data-id="${b.id}" value="${esc(b.name || '')}" placeholder="${esc(ph)}" aria-label="名稱"></td><td class="n">${fmt(b.s)}</td><td class="n">${fmt(b.e - b.s)}</td></tr>`
     );
     while (pi < ps.length && ps[pi] < b.e - 0.05) {
       rows.push(
@@ -415,7 +416,8 @@ function drawSel() {
       '<p class="mute" style="margin:0">在時間軸或清單點一個段落，就能改類型、加分組點、轉錄或辨識歌詞。</p>';
     return;
   }
-  const cut = S.parts.some(t => Math.abs(t - b.s) < 1),
+  const hard = hardOf(b),
+    cut = S.parts.some(t => Math.abs(t - b.s) < 1),
     song = b.type === 'song';
   el.innerHTML = `<div class="row"><h2 style="margin:0 8px 0 0">${esc(labelOf(i))}</h2><span class="row" role="group" aria-label="類型">${Object.entries(
     TYPES
@@ -425,6 +427,7 @@ function drawSel() {
         `<button class="${k === b.type ? '' : 'ghost'}" data-type="${k}" aria-pressed="${k === b.type}">${v} <kbd>${n + 1}</kbd></button>`
     )
     .join('')}</span></div>
+  ${hard ? `<p class="note"><span class="tst hard">♪? ${hard.tag}</span> ${hard.why}。對的話不用改；不對就改類型。填了名稱，圖示就會消失。</p>` : ''}
   <div class="row" style="margin-top:6px"><span class="sm">${fmtP(b.s)}–${fmtP(b.e)}（${fmt(b.e - b.s)}）</span>
   ${song && i > 0 && S.blocks[i - 1].type === 'song' ? `<p class="note">和上一首直接相接（中間沒有講話或觀眾聲），接點信心 ${Math.round(b.conf * 100)}%。</p>` : ''}
 <button class="ghost" data-a="cut"${i ? '' : ' disabled'}>${cut ? '移除這裡的分組點' : '在這裡加分組點'} <kbd>B</kbd></button></div>
@@ -472,9 +475,13 @@ function renderSet() {
       .map(s => s.trim())
       .filter(Boolean),
     n = songCount(S.blocks);
+  const hard = S.blocks.filter(b => b.type === 'song').flatMap((b, k) => (hardOf(b) ? [k + 1] : []));
   $('#slInfo').textContent = S.blocks.length
     ? `目前偵測到 ${n} 首歌；歌單有 ${lines.length} 首。${lines.length && lines.length !== n ? '數量不同時，可以按「用這個歌曲數重新切歌」。' : ''}`
     : '';
+  if (hard.length && lines.length)
+    $('#slInfo').textContent +=
+      ` 第 ${hard.join('、')} 首標了 ♪?，可能是 SE。是的話，請在歌單的第 ${hard.join('、')} 行加一行「SE」，後面的歌名才不會錯位。`;
 }
 $('#slText').addEventListener('input', renderSet);
 $('#slApply').onclick = () => {

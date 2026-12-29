@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { app, gz } from './load.mjs';
-const X = app(['S', 'UI', 'decide', 'score', 'parseGT', 'songCount', 'shareCuts', 'resegment', 'rebuild', 'docLoad', 'coreCtx', 'partPlan', 'PRM0', 'setPRM: v => (PRM = v)']);
+const X = app(['S', 'UI', 'decide', 'score', 'parseGT', 'songCount', 'shareCuts', 'resegment', 'rebuild', 'docLoad', 'coreCtx', 'partPlan', 'hardNote', 'PRM0', 'setPRM: v => (PRM = v)']);
 const C = { songs: 0, tsp: 0.35, pmin: 20, pmax: 30 },
   F = a => Float32Array.from(a, v => (v == null ? NaN : v));
 function run(fx, cfg = {}) {
@@ -11,6 +11,7 @@ function run(fx, cfg = {}) {
   X.S.novScale = fx.novScale;
   const c = { n: fx.cur.n };
   for (const [k, v] of Object.entries(fx.cur)) if (k !== 'n') c[k] = F(v);
+  X.S.cur = c;
   return X.decide(c, { ...C, ...cfg });
 }
 const one = gz('vendor/selftest-fixture.json.gz'),
@@ -118,4 +119,17 @@ test('set list: a title that starts with a type word keeps it; labels still work
 test('parts of the two shows: the two longest breaks are clear in both modes, the rest are marked as guesses', () => {
   const of = (fx, o = {}) => { const B = run(fx); return Array.from(X.partPlan(B, { ...C, ...o }, fx.dur), p => (p.clear ? '*' : '') + Math.round(p.t)); };
   assert.deepEqual({ one: of(one.full), oneQ: of(one.quick), two: of(two.full), twoQ: of(two.quick), oneAs2: of(one.full, { parts: 2 }), twoAs6: of(two.full, { parts: 6 }) }, { one: ['2127'], oneQ: ['2130'], two: ['*1644', '2932', '4124', '*5418', '6587'], twoQ: ['*1646', '2613', '3832', '*5418', '6586'], oneAs2: ['2127'], twoAs6: ['*1644', '2611', '4124', '*5418', '6587'] });
+});
+/* the hard ones: the three stretches of entrance music in show 2, and nothing else in either show */
+test('entrance music is pointed out in both modes, songs and plain talks are not; a name settles it', () => {
+  const of = (fx, mode) => { const B = run(fx); X.S.mode = mode; return Array.from(B).map(b => [b, X.hardNote(b)]).filter(x => x[1]).map(([b, n]) => n.tag + Math.round(b.s)); };
+  assert.deepEqual([of(one.full, 'F:eat'), of(one.quick, 'yam')], [[], []]);
+  assert.deepEqual(of(two.full, 'F:eat'), ['SE？1644', 'SE？4124', 'SE？5418']);
+  assert.deepEqual(of(two.quick, 'yam'), ['SE？1646', 'SE？5418']); // the third is one block with the song after it there
+  const b = { type: 'song', s: 0, e: 60, name: '' }, c = v => new Float32Array(60).fill(v); X.S.mode = 'F:eat';
+  const tag = (o, si, sp, mu) => { X.S.cur = { n: 60, si: c(si), sp: c(sp), mu: c(mu) }; return X.hardNote({ ...b, ...o })?.tag; };
+  assert.deepEqual([tag({}, 0, 0.5, 0.7), tag({ type: 'talk' }, 0, 0.8, 0.5), tag({ type: 'talk' }, 0, 0.8, 0.1), tag({ name: 'SE' }, 0, 0, 0.8), tag({ e: 10 }, 0, 0, 0.8), tag({}, 0.1, 0.4, 0.8)], ['講話？', '有音樂', undefined, undefined, undefined, undefined]);
+  X.S.mode = 'F:basic'; assert.equal(tag({}, 0, 0, 0.8), undefined); X.S.mode = 'F:eat'; // no model: no singing score
+  X.S.cur = { n: 60, db: c(0) }; assert.equal(X.hardNote(b), null); // an old save without them
+  X.S.cur = null; assert.equal(X.hardNote(b), null);
 });

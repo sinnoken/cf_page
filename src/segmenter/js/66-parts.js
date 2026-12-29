@@ -116,3 +116,50 @@ function partNote(t) {
   if (RATED.key !== key) RATED = { key, list: S.busy ? [] : partRated(S.blocks) };
   return partsByHand.has(S.docNo + pk(t)) ? undefined : RATED.list.find(p => Math.abs(p.t - t) < 1);
 }
+/* ---------- segments that are hard to tell apart ----------
+   They keep the type they were given; this only says what else they may be, from the stored curves. Measured 2026-12-29 on two shows:
+   entrance music has no singing at all (0.00 on average), the least sung of 44 songs 0.07 (full mode); in quick mode the loudest
+   tenth of the seconds tells them apart (0.00 against 0.02). Real talks have a music score of up to 0.17; mixed with music from
+   as loud as the voice down to 18 dB below it, 0.41 and more. A name typed by the user settles it */
+const HARD = { min: 15, sing: 0.03, singTop: 0.01, speech: 0.3, music: 0.3 };
+function hardNote(b) {
+  const c = S.cur;
+  // without a model (basic) the scores are only a guess from the sound's shape
+  if (
+    !c?.si ||
+    !c.sp ||
+    !c.mu ||
+    S.mode.endsWith('basic') ||
+    b.name ||
+    S.busy ||
+    b.e - b.s < HARD.min ||
+    (b.type !== 'song' && b.type !== 'talk')
+  )
+    return null;
+  const sorted = a =>
+      Array.from(a.subarray(Math.floor(b.s) + 2, Math.ceil(b.e) - 2))
+        .filter(x => !isNaN(x))
+        .sort((x, y) => x - y),
+    mean = L => L.reduce((x, y) => x + y, 0) / L.length,
+    sing = sorted(c.si);
+  if (sing.length < 5) return null;
+  if (b.type === 'talk')
+    return mean(sorted(c.mu)) > HARD.music
+      ? { tag: '有音樂', why: '講話時一直有音樂，可能是有配樂的 MC，或有旁白的過場影片' }
+      : null;
+  const full = S.mode.startsWith('F:');
+  if (full ? mean(sing) >= HARD.sing : sing[Math.floor(sing.length * 0.9)] >= HARD.singTop) return null;
+  return mean(sorted(c.sp)) > HARD.speech
+    ? { tag: '講話？', why: '有音樂、有人說話，但沒有人在唱，可能是有配樂的 MC 或過場影片' }
+    : { tag: 'SE？', why: '有音樂但沒有人在唱，可能是 SE 或過場影片' };
+}
+// asked for on every redraw: kept until the segment or the curves change
+const HARDS = new WeakMap();
+function hardOf(b) {
+  const key = [b.type, b.s, b.e, b.name, S.busy, S.mode].join('|'),
+    old = HARDS.get(b);
+  if (old && old.key === key && old.cur === S.cur) return old.note;
+  const note = hardNote(b);
+  HARDS.set(b, { key, cur: S.cur, note });
+  return note;
+}
