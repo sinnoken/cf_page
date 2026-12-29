@@ -62,7 +62,7 @@ function partRated(B) {
     if (p.clear) p.q += PT.anchor;
     const kind = p.len && Object.keys(p.len).reduce((x, y) => (p.len[y] > p.len[x] ? y : x));
     p.why = kind
-      ? `前面有${TYPES[kind]} ${fmt(p.len[kind])}${p.se ? '，接著是進場音樂' : ''}`
+      ? `前面有${TYPES[kind]} ${fmtL(p.len[kind])}${p.se ? '，接著是進場音樂' : ''}`
       : '前面沒有空檔，照長度建議';
   }
   return P;

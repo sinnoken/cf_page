@@ -243,7 +243,7 @@ function drawSum() {
   const n = songCount(S.blocks),
     t = S.blocks.filter(b => b.type === 'talk').length;
   $('#sum').textContent = S.blocks.length
-    ? `${S.busy ? '（分析中）' : ''}${n} 首歌　${t} 段講話　${S.parts.length + 1} 組　全長 ${fmt(S.dur)}`
+    ? `${S.busy ? '（分析中）' : ''}${n} 首歌　${t} 段講話　${S.parts.length + 1} 組　全長 ${fmtL(S.dur)}`
     : '';
 }
 let shownSel = -1; // the selected row when the list was last drawn: a new one is brought into view
@@ -260,7 +260,7 @@ function drawList() {
     return `<span class="pwhy">${s} ${p.why}</span>`;
   };
   const prow = (k, a, e) =>
-    `<tr class="part"><td colspan="4" style="box-shadow:inset 5px 0 0 ${partColor(k)}"><div class="prow"><input class="pn" data-t="${a}" value="${esc(partName(k))}" aria-label="組名"><span class="mute">${fmt(a)}–${fmt(e)}（${fmt(e - a)}）</span>${k ? `<button class="ghost x" data-rmp data-t="${a}" title="移除這個分組點（併入上一組）" aria-label="移除分組點">×</button>` : ''}</div>${k ? note(a) : ''}</td></tr>`;
+    `<tr class="part"><td colspan="4" style="box-shadow:inset 5px 0 0 ${partColor(k)}"><div class="prow"><input class="pn" data-t="${a}" value="${esc(partName(k))}" aria-label="組名"><span class="mute">${fmt(a)}–${fmt(e)}（${fmtL(e - a)}）</span>${k ? `<button class="ghost x" data-rmp data-t="${a}" title="移除這個分組點（併入上一組）" aria-label="移除分組點">×</button>` : ''}</div>${k ? note(a) : ''}</td></tr>`;
   if (ps.length) rows.push(prow(0, 0, ps[0]));
   const CC = colors();
   S.blocks.forEach((b, i) => {
@@ -286,7 +286,7 @@ function drawList() {
       hard = hardOf(b),
       ph = b.type === 'song' ? '歌名' : firstLine(b) || '例如：MC、安可';
     rows.push(
-      `<tr class="b${i === at ? ' sel' : ''}" data-i="${i}" data-id="${b.id}"><td><span class="dot" style="background:${bColor(CC, i)}"></span>${b.type === 'song' ? `第 ${k} 首` : TYPES[b.type]}${warn}${hard ? ` <span class="tst hard" role="img" aria-label="${hard.tag}" title="${hard.why}">♪?</span>` : ''}${tmark}</td><td><input class="nm" data-i="${i}" data-id="${b.id}" value="${esc(b.name || '')}" placeholder="${esc(ph)}" aria-label="名稱"></td><td class="n">${fmt(b.s)}</td><td class="n">${fmt(b.e - b.s)}</td></tr>`
+      `<tr class="b${i === at ? ' sel' : ''}" data-i="${i}" data-id="${b.id}"><td><span class="dot" style="background:${bColor(CC, i)}"></span>${b.type === 'song' ? `第 ${k} 首` : TYPES[b.type]}${warn}${hard ? ` <span class="tst hard" role="img" aria-label="${hard.tag}" title="${hard.why}">♪?</span>` : ''}${tmark}</td><td><input class="nm" data-i="${i}" data-id="${b.id}" value="${esc(b.name || '')}" placeholder="${esc(ph)}" aria-label="名稱"></td><td class="n">${fmt(b.s)}</td><td class="n mute">${fmtL(b.e - b.s)}</td></tr>`
     );
     while (pi < ps.length && ps[pi] < b.e - 0.05) {
       rows.push(
@@ -428,7 +428,7 @@ function drawSel() {
     )
     .join('')}</span></div>
   ${hard ? `<p class="note"><span class="tst hard">♪? ${hard.tag}</span> ${hard.why}。對的話不用改；不對就改類型。填了名稱，圖示就會消失。</p>` : ''}
-  <div class="row" style="margin-top:6px"><span class="sm">${fmtP(b.s)}–${fmtP(b.e)}（${fmt(b.e - b.s)}）</span>
+  <div class="row" style="margin-top:6px"><span class="sm">${fmtP(b.s)}–${fmtP(b.e)}（${fmtL(b.e - b.s)}）</span>
   ${song && i > 0 && S.blocks[i - 1].type === 'song' ? `<p class="note">和上一首直接相接（中間沒有講話或觀眾聲），接點信心 ${Math.round(b.conf * 100)}%。</p>` : ''}
 <button class="ghost" data-a="cut"${i ? '' : ' disabled'}>${cut ? '移除這裡的分組點' : '在這裡加分組點'} <kbd>B</kbd></button></div>
   ${textSection(i)}`;

@@ -7,6 +7,14 @@ function fmt(t) {
     s = t % 60;
   return h ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
 }
+// a length, with units: a point in time has colons (12:13), so the two are told apart at a glance
+function fmtL(t) {
+  t = Math.max(0, Math.round(t));
+  const h = Math.floor(t / 3600),
+    m = Math.floor((t % 3600) / 60),
+    s = t % 60;
+  return (h ? h + '時' : '') + (m ? m + '分' : '') + (s || t < 60 ? s + '秒' : '');
+}
 // how long something takes
 function fmtD(x) {
   return x < 60 ? Math.round(x) + ' 秒' : (x / 60).toFixed(x < 600 ? 1 : 0) + ' 分鐘';

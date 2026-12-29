@@ -33,6 +33,11 @@
         <li><b>轉成文字</b>（可跳過）：在「匯出」的「MC 文字」按「轉錄全部」，把講話變成文字和字幕。需要先安裝下面的轉錄模型。</li>
         <li><b>匯出</b>：YouTube 章節、剪輯軟體的標記、字幕，或附提示詞的文字，貼給 AI 校正。</li>
       </ol>
+      <p><b>先抽出聲音</b>（可跳過）：這裡只用得到聲音，影片可以直接開。檔案很大、放在外接硬碟或要傳到別台時，先用 ffmpeg 抽出聲音會快很多。首選 <b>M4A（AAC）</b>，時間和原影片一樣。</p>
+      <ul>
+        <li>多數影片用這行，原音軌直接複製，不重新壓縮，快而且音質不變：<div class="cmd"><code>ffmpeg -i "影片.mp4" -vn -c:a copy "聲音.m4a"</code><button type="button" class="ghost sm">複製</button></div></li>
+        <li>原本不是 AAC（例如相機的未壓縮聲音、WebM），或上面那行出錯，就轉成 AAC：<div class="cmd"><code>ffmpeg -i "影片.mp4" -vn -c:a aac -b:a 192k "聲音.m4a"</code><button type="button" class="ghost sm">複製</button></div></li>
+      </ul>
       <p><b>安裝轉錄模型</b>：約 0.88 GB，裝一次就好，之後不用連線。需要瀏覽器能用的 GPU，內建顯示也可以，按下按鈕會先幫你檢查。可以現在裝，也可以等用到再裝。</p>
       <ul>
         <li>能連到 Hugging Face：按下面的按鈕，再按「從 Hugging Face 下載」。</li>
@@ -51,7 +56,7 @@
     <div class="tlbar">
             <div class="row"><span id="viewLbl" class="mute sm"></span>
         <button class="ghost" id="zIn" aria-label="放大">＋</button><button class="ghost" id="zOut" aria-label="縮小">－</button><button class="ghost" id="zAll">全部</button>
-        <select id="follow" hidden><option value="center">固定在中央</option><option value="page">超出畫面才翻頁</option><option value="off">不跟隨</option></select><span class="cleg" title="時間軸下方曲線：灰色區＝音量，三條線＝模型分數（0～1）"><span><i class="vol"></i>音量</span><span><svg width="22" height="8" aria-hidden="true"><line x1="1" y1="4" x2="21" y2="4" stroke="currentColor" stroke-width="1.6" stroke-dasharray=""/></svg>音樂</span><span><svg width="22" height="8" aria-hidden="true"><line x1="1" y1="4" x2="21" y2="4" stroke="currentColor" stroke-width="1.6" stroke-dasharray="6 3"/></svg>講話</span><span><svg width="22" height="8" aria-hidden="true"><line x1="1" y1="4" x2="21" y2="4" stroke="currentColor" stroke-width="1.6" stroke-dasharray="1.5 3"/></svg>觀眾</span></span><button type="button" class="ghost" id="bHelp" title="操作說明" aria-label="操作說明">?</button><button class="ghost" id="followBtn" title="播放線的跟隨方式（F 切換）"></button></div>
+        <select id="follow" hidden><option value="center">固定在中央</option><option value="page">超出畫面才翻頁</option><option value="off">不跟隨</option></select><span class="cleg" title="時間軸下方曲線：灰色區＝音量，三條線＝模型分數（0～1）"><span><i class="vol"></i>音量</span><span><svg width="22" height="8" aria-hidden="true"><line x1="1" y1="4" x2="21" y2="4" style="stroke:var(--cMu)" stroke-width="2.2" stroke-dasharray=""/></svg>音樂</span><span><svg width="22" height="8" aria-hidden="true"><line x1="1" y1="4" x2="21" y2="4" style="stroke:var(--cSp)" stroke-width="2.2" stroke-dasharray="6 3"/></svg>講話</span><span><svg width="22" height="8" aria-hidden="true"><line x1="1" y1="4" x2="21" y2="4" style="stroke:var(--cCr)" stroke-width="2.2" stroke-dasharray="1.5 3"/></svg>觀眾</span></span><button type="button" class="ghost" id="bHelp" title="操作說明" aria-label="操作說明">?</button><button class="ghost" id="followBtn" title="播放線的跟隨方式（F 切換）"></button></div>
     </div>
     <div class="fig" id="tlFig"><canvas id="tl" role="img" aria-label="時間軸，段落和「段落」清單相同"></canvas></div>
     <div class="ebar" id="edgeBar" hidden></div>

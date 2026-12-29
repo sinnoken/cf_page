@@ -23,6 +23,9 @@
   --talk: light-dark(#5b6270, #8d94a0);
   --crowd: light-dark(#a6abb3, #5e646e);
   --quiet: light-dark(#d5d8dd, #383c44);
+  --cMu: light-dark(#1d5fc4, #6aa9ff);
+  --cSp: light-dark(#c2410c, #ff9a4d);
+  --cCr: light-dark(#0b7a5b, #4fd6a8);
   --warn: #e8a317;
   --warnText: light-dark(#8a5300, #f2c14e);
   --acc: #e4572e;
@@ -699,10 +702,6 @@ th,
   gap: 4px;
   align-items: center;
 }
-.cleg svg {
-  color: var(--ink);
-  opacity: 0.75;
-}
 .cleg .vol {
   display: inline-block;
   width: 16px;
@@ -1140,6 +1139,41 @@ body.app .work > .prog {
 .note .tst.hard {
   margin-left: 0;
 }
+@media (max-width: 600px) {
+  #tp-list th,
+  #tp-list td {
+    padding-left: 5px;
+    padding-right: 5px;
+  }
+  #tp-list tr.b td:first-child {
+    white-space: nowrap;
+  }
+  #tp-list input.nm {
+    min-width: 0;
+    padding: 4px 2px;
+  }
+  #tp-list .prow {
+    max-width: calc(100vw - 80px);
+  }
+}
+.cmd {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 4px 0 8px;
+}
+.cmd code {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--soft);
+  font:
+    13px/1.5 ui-monospace,
+    Consolas,
+    monospace;
+  overflow-wrap: anywhere;
+}
 </style>
 </head>
 <body>
@@ -1168,6 +1202,11 @@ body.app .work > .prog {
         <li><b>轉成文字</b>（可跳過）：在「匯出」的「MC 文字」按「轉錄全部」，把講話變成文字和字幕。需要先安裝下面的轉錄模型。</li>
         <li><b>匯出</b>：YouTube 章節、剪輯軟體的標記、字幕，或附提示詞的文字，貼給 AI 校正。</li>
       </ol>
+      <p><b>先抽出聲音</b>（可跳過）：這裡只用得到聲音，影片可以直接開。檔案很大、放在外接硬碟或要傳到別台時，先用 ffmpeg 抽出聲音會快很多。首選 <b>M4A（AAC）</b>，時間和原影片一樣。</p>
+      <ul>
+        <li>多數影片用這行，原音軌直接複製，不重新壓縮，快而且音質不變：<div class="cmd"><code>ffmpeg -i "影片.mp4" -vn -c:a copy "聲音.m4a"</code><button type="button" class="ghost sm">複製</button></div></li>
+        <li>原本不是 AAC（例如相機的未壓縮聲音、WebM），或上面那行出錯，就轉成 AAC：<div class="cmd"><code>ffmpeg -i "影片.mp4" -vn -c:a aac -b:a 192k "聲音.m4a"</code><button type="button" class="ghost sm">複製</button></div></li>
+      </ul>
       <p><b>安裝轉錄模型</b>：約 0.88 GB，裝一次就好，之後不用連線。需要瀏覽器能用的 GPU，內建顯示也可以，按下按鈕會先幫你檢查。可以現在裝，也可以等用到再裝。</p>
       <ul>
         <li>能連到 Hugging Face：按下面的按鈕，再按「從 Hugging Face 下載」。</li>
@@ -1186,7 +1225,7 @@ body.app .work > .prog {
     <div class="tlbar">
             <div class="row"><span id="viewLbl" class="mute sm"></span>
         <button class="ghost" id="zIn" aria-label="放大">＋</button><button class="ghost" id="zOut" aria-label="縮小">－</button><button class="ghost" id="zAll">全部</button>
-        <select id="follow" hidden><option value="center">固定在中央</option><option value="page">超出畫面才翻頁</option><option value="off">不跟隨</option></select><span class="cleg" title="時間軸下方曲線：灰色區＝音量，三條線＝模型分數（0～1）"><span><i class="vol"></i>音量</span><span><svg width="22" height="8" aria-hidden="true"><line x1="1" y1="4" x2="21" y2="4" stroke="currentColor" stroke-width="1.6" stroke-dasharray=""/></svg>音樂</span><span><svg width="22" height="8" aria-hidden="true"><line x1="1" y1="4" x2="21" y2="4" stroke="currentColor" stroke-width="1.6" stroke-dasharray="6 3"/></svg>講話</span><span><svg width="22" height="8" aria-hidden="true"><line x1="1" y1="4" x2="21" y2="4" stroke="currentColor" stroke-width="1.6" stroke-dasharray="1.5 3"/></svg>觀眾</span></span><button type="button" class="ghost" id="bHelp" title="操作說明" aria-label="操作說明">?</button><button class="ghost" id="followBtn" title="播放線的跟隨方式（F 切換）"></button></div>
+        <select id="follow" hidden><option value="center">固定在中央</option><option value="page">超出畫面才翻頁</option><option value="off">不跟隨</option></select><span class="cleg" title="時間軸下方曲線：灰色區＝音量，三條線＝模型分數（0～1）"><span><i class="vol"></i>音量</span><span><svg width="22" height="8" aria-hidden="true"><line x1="1" y1="4" x2="21" y2="4" style="stroke:var(--cMu)" stroke-width="2.2" stroke-dasharray=""/></svg>音樂</span><span><svg width="22" height="8" aria-hidden="true"><line x1="1" y1="4" x2="21" y2="4" style="stroke:var(--cSp)" stroke-width="2.2" stroke-dasharray="6 3"/></svg>講話</span><span><svg width="22" height="8" aria-hidden="true"><line x1="1" y1="4" x2="21" y2="4" style="stroke:var(--cCr)" stroke-width="2.2" stroke-dasharray="1.5 3"/></svg>觀眾</span></span><button type="button" class="ghost" id="bHelp" title="操作說明" aria-label="操作說明">?</button><button class="ghost" id="followBtn" title="播放線的跟隨方式（F 切換）"></button></div>
     </div>
     <div class="fig" id="tlFig"><canvas id="tl" role="img" aria-label="時間軸，段落和「段落」清單相同"></canvas></div>
     <div class="ebar" id="edgeBar" hidden></div>
@@ -1771,6 +1810,14 @@ function fmt(t) {
     m = Math.floor((t % 3600) / 60),
     s = t % 60;
   return h ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
+}
+// a length, with units: a point in time has colons (12:13), so the two are told apart at a glance
+function fmtL(t) {
+  t = Math.max(0, Math.round(t));
+  const h = Math.floor(t / 3600),
+    m = Math.floor((t % 3600) / 60),
+    s = t % 60;
+  return (h ? h + '時' : '') + (m ? m + '分' : '') + (s || t < 60 ? s + '秒' : '');
 }
 // how long something takes
 function fmtD(x) {
@@ -3785,7 +3832,7 @@ class Feat {
   }
 }
 /* ---------- performance log (local only; user copies it back to Claude) ---------- */
-const VER = '2026-12-29g';
+const VER = '2026-12-29h';
 // the log survives version updates (the time estimates calibrate on it); PERF_FMT changes only when its shape changes
 const PERF_FMT = 1;
 const PERF = (() => {
@@ -8052,7 +8099,7 @@ function partRated(B) {
     if (p.clear) p.q += PT.anchor;
     const kind = p.len && Object.keys(p.len).reduce((x, y) => (p.len[y] > p.len[x] ? y : x));
     p.why = kind
-      ? `前面有${TYPES[kind]} ${fmt(p.len[kind])}${p.se ? '，接著是進場音樂' : ''}`
+      ? `前面有${TYPES[kind]} ${fmtL(p.len[kind])}${p.se ? '，接著是進場音樂' : ''}`
       : '前面沒有空檔，照長度建議';
   }
   return P;
@@ -8693,7 +8740,10 @@ function colors() {
     line: col('--line'),
     soft: col('--soft'),
     warn: col('--warn'),
-    bg: col('--bg')
+    bg: col('--bg'),
+    cMu: col('--cMu'),
+    cSp: col('--cSp'),
+    cCr: col('--cCr')
   };
 }
 const PAL = {
@@ -8847,7 +8897,12 @@ function paint() {
       g.font = '600 13px system-ui,"Microsoft JhengHei UI","PingFang TC",sans-serif';
       g.fillText((hardOf(b) ? '♪? ' : '') + labelOf(i), x0 + 6, by + 18);
       g.font = '12px system-ui,"Microsoft JhengHei UI","PingFang TC",sans-serif';
-      g.fillText(`${fmt(b.s)} · ${fmt(b.e - b.s)}`, x0 + 6, by + 38);
+      const at = fmt(b.s),
+        len = fmtL(b.e - b.s),
+        lx = x0 + 6 + g.measureText(at).width + 10;
+      g.fillText(at, x0 + 6, by + 38);
+      g.globalAlpha = 0.75;
+      if (lx + g.measureText(len).width < x0 + w - 6) g.fillText(len, lx, by + 38); // whole or not at all
       g.restore();
     }
     if (i > 0) {
@@ -8945,14 +9000,13 @@ function paint() {
   if (S.cur) {
     const c = S.cur;
     for (const [f, colr, dash] of [
-      ['mu', C.ink, []],
-      ['sp', C.ink, [6, 3]],
-      ['cr', C.ink, [1.5, 3]]
+      ['mu', C.cMu, []],
+      ['sp', C.cSp, [6, 3]],
+      ['cr', C.cCr, [1.5, 3]]
     ]) {
       g.strokeStyle = colr;
-      g.globalAlpha = 0.75;
       g.setLineDash(dash);
-      g.lineWidth = 1.5;
+      g.lineWidth = 1.8;
       g.beginPath();
       for (let x = 0; x < W; x += 2) {
         const a = Math.floor(tAt(x)),
@@ -9658,7 +9712,7 @@ function drawSum() {
   const n = songCount(S.blocks),
     t = S.blocks.filter(b => b.type === 'talk').length;
   $('#sum').textContent = S.blocks.length
-    ? `${S.busy ? '（分析中）' : ''}${n} 首歌　${t} 段講話　${S.parts.length + 1} 組　全長 ${fmt(S.dur)}`
+    ? `${S.busy ? '（分析中）' : ''}${n} 首歌　${t} 段講話　${S.parts.length + 1} 組　全長 ${fmtL(S.dur)}`
     : '';
 }
 let shownSel = -1; // the selected row when the list was last drawn: a new one is brought into view
@@ -9675,7 +9729,7 @@ function drawList() {
     return `<span class="pwhy">${s} ${p.why}</span>`;
   };
   const prow = (k, a, e) =>
-    `<tr class="part"><td colspan="4" style="box-shadow:inset 5px 0 0 ${partColor(k)}"><div class="prow"><input class="pn" data-t="${a}" value="${esc(partName(k))}" aria-label="組名"><span class="mute">${fmt(a)}–${fmt(e)}（${fmt(e - a)}）</span>${k ? `<button class="ghost x" data-rmp data-t="${a}" title="移除這個分組點（併入上一組）" aria-label="移除分組點">×</button>` : ''}</div>${k ? note(a) : ''}</td></tr>`;
+    `<tr class="part"><td colspan="4" style="box-shadow:inset 5px 0 0 ${partColor(k)}"><div class="prow"><input class="pn" data-t="${a}" value="${esc(partName(k))}" aria-label="組名"><span class="mute">${fmt(a)}–${fmt(e)}（${fmtL(e - a)}）</span>${k ? `<button class="ghost x" data-rmp data-t="${a}" title="移除這個分組點（併入上一組）" aria-label="移除分組點">×</button>` : ''}</div>${k ? note(a) : ''}</td></tr>`;
   if (ps.length) rows.push(prow(0, 0, ps[0]));
   const CC = colors();
   S.blocks.forEach((b, i) => {
@@ -9701,7 +9755,7 @@ function drawList() {
       hard = hardOf(b),
       ph = b.type === 'song' ? '歌名' : firstLine(b) || '例如：MC、安可';
     rows.push(
-      `<tr class="b${i === at ? ' sel' : ''}" data-i="${i}" data-id="${b.id}"><td><span class="dot" style="background:${bColor(CC, i)}"></span>${b.type === 'song' ? `第 ${k} 首` : TYPES[b.type]}${warn}${hard ? ` <span class="tst hard" role="img" aria-label="${hard.tag}" title="${hard.why}">♪?</span>` : ''}${tmark}</td><td><input class="nm" data-i="${i}" data-id="${b.id}" value="${esc(b.name || '')}" placeholder="${esc(ph)}" aria-label="名稱"></td><td class="n">${fmt(b.s)}</td><td class="n">${fmt(b.e - b.s)}</td></tr>`
+      `<tr class="b${i === at ? ' sel' : ''}" data-i="${i}" data-id="${b.id}"><td><span class="dot" style="background:${bColor(CC, i)}"></span>${b.type === 'song' ? `第 ${k} 首` : TYPES[b.type]}${warn}${hard ? ` <span class="tst hard" role="img" aria-label="${hard.tag}" title="${hard.why}">♪?</span>` : ''}${tmark}</td><td><input class="nm" data-i="${i}" data-id="${b.id}" value="${esc(b.name || '')}" placeholder="${esc(ph)}" aria-label="名稱"></td><td class="n">${fmt(b.s)}</td><td class="n mute">${fmtL(b.e - b.s)}</td></tr>`
     );
     while (pi < ps.length && ps[pi] < b.e - 0.05) {
       rows.push(
@@ -9843,7 +9897,7 @@ function drawSel() {
     )
     .join('')}</span></div>
   ${hard ? `<p class="note"><span class="tst hard">♪? ${hard.tag}</span> ${hard.why}。對的話不用改；不對就改類型。填了名稱，圖示就會消失。</p>` : ''}
-  <div class="row" style="margin-top:6px"><span class="sm">${fmtP(b.s)}–${fmtP(b.e)}（${fmt(b.e - b.s)}）</span>
+  <div class="row" style="margin-top:6px"><span class="sm">${fmtP(b.s)}–${fmtP(b.e)}（${fmtL(b.e - b.s)}）</span>
   ${song && i > 0 && S.blocks[i - 1].type === 'song' ? `<p class="note">和上一首直接相接（中間沒有講話或觀眾聲），接點信心 ${Math.round(b.conf * 100)}%。</p>` : ''}
 <button class="ghost" data-a="cut"${i ? '' : ' disabled'}>${cut ? '移除這裡的分組點' : '在這裡加分組點'} <kbd>B</kbd></button></div>
   ${textSection(i)}`;
@@ -10012,6 +10066,17 @@ $('#mdl0B').onclick = () =>
     () => {} // closed without one
   );
 renderModel();
+// the commands in the guide
+for (const b of $$('.cmd button'))
+  b.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(b.previousElementSibling.textContent);
+      toast('已複製，把檔名換成你的');
+    } catch (_) {
+      getSelection().selectAllChildren(b.previousElementSibling);
+      toast('請按 Ctrl+C 複製');
+    }
+  };
 // the guide on the first screen stays as it was left
 try {
   $('#flow').open = localStorage.getItem('seg:flow') !== '0';
@@ -10127,7 +10192,7 @@ function textSection(i) {
             `<li data-k="${k}"><button class="lt" data-a="txSeek" data-t="${l.s}" aria-label="跳到 ${fmt(l.s)}">${fmt(l.s)}</button>${l.flag ? '<span class="unc" title="可能漏字或重複"><i>▲</i></span>' : '<span class="fl"></span>'}<span class="lx" role="textbox" aria-label="${fmt(l.s)} 的句子" contenteditable="plaintext-only" spellcheck="false">${esc(l.t)}</span></li>`
         ).join('')}</ol><p class="note">點時間跳到那一句；點文字可直接修改，改過的句子會保留。▲ 可能漏字或重複。</p>`
       : st === 'none'
-        ? `<p class="note">只轉錄這一段（${fmt(b.e - b.s)}）。全部 MC 一次轉錄：「匯出」分頁。</p>`
+        ? `<p class="note">只轉錄這一段（${fmtL(b.e - b.s)}）。全部 MC 一次轉錄：「匯出」分頁。</p>`
         : ''
   }</section>`;
 }
@@ -10173,9 +10238,9 @@ function renderTextBox() {
     run = TX.running;
   $('#mcInfo').textContent = !T.length
     ? '沒有判成講話的段落。'
-    : `${T.length} 段講話，共 ${fmt(sec)}。` +
+    : `${T.length} 段講話，共 ${fmtL(sec)}。` +
       (todo.length
-        ? `${T.length - todo.length ? `已完成 ${T.length - todo.length} 段，` : ''}剩 ${todo.length} 段（${fmt(tsec)}）。`
+        ? `${T.length - todo.length ? `已完成 ${T.length - todo.length} 段，` : ''}剩 ${todo.length} 段（${fmtL(tsec)}）。`
         : '全部轉錄完成。');
   $('#mcGo').hidden = run || !todo.length;
   $('#mcGo').textContent = todo.length === T.length ? `轉錄全部 ${T.length} 段` : `轉錄剩下 ${todo.length} 段`;

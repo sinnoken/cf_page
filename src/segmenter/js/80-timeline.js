@@ -42,7 +42,10 @@ function colors() {
     line: col('--line'),
     soft: col('--soft'),
     warn: col('--warn'),
-    bg: col('--bg')
+    bg: col('--bg'),
+    cMu: col('--cMu'),
+    cSp: col('--cSp'),
+    cCr: col('--cCr')
   };
 }
 const PAL = {
@@ -196,7 +199,12 @@ function paint() {
       g.font = '600 13px system-ui,"Microsoft JhengHei UI","PingFang TC",sans-serif';
       g.fillText((hardOf(b) ? '♪? ' : '') + labelOf(i), x0 + 6, by + 18);
       g.font = '12px system-ui,"Microsoft JhengHei UI","PingFang TC",sans-serif';
-      g.fillText(`${fmt(b.s)} · ${fmt(b.e - b.s)}`, x0 + 6, by + 38);
+      const at = fmt(b.s),
+        len = fmtL(b.e - b.s),
+        lx = x0 + 6 + g.measureText(at).width + 10;
+      g.fillText(at, x0 + 6, by + 38);
+      g.globalAlpha = 0.75;
+      if (lx + g.measureText(len).width < x0 + w - 6) g.fillText(len, lx, by + 38); // whole or not at all
       g.restore();
     }
     if (i > 0) {
@@ -294,14 +302,13 @@ function paint() {
   if (S.cur) {
     const c = S.cur;
     for (const [f, colr, dash] of [
-      ['mu', C.ink, []],
-      ['sp', C.ink, [6, 3]],
-      ['cr', C.ink, [1.5, 3]]
+      ['mu', C.cMu, []],
+      ['sp', C.cSp, [6, 3]],
+      ['cr', C.cCr, [1.5, 3]]
     ]) {
       g.strokeStyle = colr;
-      g.globalAlpha = 0.75;
       g.setLineDash(dash);
-      g.lineWidth = 1.5;
+      g.lineWidth = 1.8;
       g.beginPath();
       for (let x = 0; x < W; x += 2) {
         const a = Math.floor(tAt(x)),

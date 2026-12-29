@@ -254,10 +254,10 @@ await check('groups: clear breaks and guesses are marked with the reason; a hand
   await fresh(); let t = 0; const B = [['song', 9], ['talk', 1], ['song', 9], ['talk', 1.5], ['song', 9], ['talk', 6], ['song', 9], ['talk', 1.2], ['song', 9], ['song', 9], ['song', 9]].map(([type, m], i) => ({ id: i + 1, type, s: t, e: (t += m * 60), name: '', conf: 1 }));
   await load({ dur: t, blocks: B, parts: [] }); await click('.acts .icon'); await p.click('#ctab-cfg'); await click('#bParts');
   const why = () => ev(() => [...document.querySelectorAll('#rows .pwhy')].map(e => e.innerText.replace(/\s+/g, ' ').trim())); let w = await why();
-  assert.ok(w.includes('明顯空檔 前面有講話 6:00'), w.join('|')); assert.deepEqual(await ev(() => __S.parts.includes(__S.blocks[6].s)), true);
+  assert.ok(w.includes('明顯空檔 前面有講話 6分'), w.join('|')); assert.deepEqual(await ev(() => __S.parts.includes(__S.blocks[6].s)), true);
   await setv('#cParts', '3'); await click('#bParts'); assert.equal(await ev(() => __S.parts.length), 2); assert.match(await toastText(), /3 組/); w = await why(); assert.equal(w.length, 2); assert.ok(w.some(x => /待確認 前面/.test(x)), w.join('|'));
-  await ev(() => { const o = __S.parts.findIndex(x => x !== __S.blocks[6].s); document.querySelectorAll('#rows [data-rmp]')[o].click(); }); await wait(100); assert.deepEqual(await why(), ['明顯空檔 前面有講話 6:00']); // still says why
-  await setv('#cParts', ''); await setv('#cMin', '5'); await ev(() => __T.renderAll()); assert.deepEqual(await why(), ['明顯空檔 前面有講話 6:00']); await setv('#cMin', '20'); // typing in the settings changes no mark
+  await ev(() => { const o = __S.parts.findIndex(x => x !== __S.blocks[6].s); document.querySelectorAll('#rows [data-rmp]')[o].click(); }); await wait(100); assert.deepEqual(await why(), ['明顯空檔 前面有講話 6分']); // still says why
+  await setv('#cParts', ''); await setv('#cMin', '5'); await ev(() => __T.renderAll()); assert.deepEqual(await why(), ['明顯空檔 前面有講話 6分']); await setv('#cMin', '20'); // typing in the settings changes no mark
   await ev(() => { __S.sel = 4; __T.renderAll(); }); await click('#sel [data-a="cut"]'); await wait(100); assert.equal(await ev(() => __S.parts.length), 2); assert.equal((await why()).length, 1); // the user's own: nothing to check
   await setv('#cParts', '99'); await click('#bParts'); assert.match(await toastText(), /分不出 99 組，最多 7 組/); await click('#conClose');
 });

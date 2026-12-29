@@ -136,7 +136,7 @@ test('parts: the longest break is taken even when a part gets longer than wished
     P = plan(B);
   assert.ok(P.some(p => p.t === B[10].s && p.clear), JSON.stringify(P)); // the song after the 5-minute talk; the talk stays with the part before
   assert.ok(P.every(p => p.clear || B.find(b => b.s === p.t) && !/沒有空檔/.test(p.why)), JSON.stringify(P));
-  assert.match(P.find(p => p.clear).why, /講話 5:00/);
+  assert.match(P.find(p => p.clear).why, /講話 5分/);
 });
 test('parts: with entrance music the part starts there; ordinary talks are never called clear, with or without a jingle', () => {
   const B = show(...songs(5), ['talk', 2], ['song', 1], ['quiet', 0.2], ...songs(5), ['talk', 1], ...songs(3), ['talk', 1], ...songs(3)), P = plan(B);

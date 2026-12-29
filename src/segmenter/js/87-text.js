@@ -91,6 +91,17 @@ $('#mdl0B').onclick = () =>
     () => {} // closed without one
   );
 renderModel();
+// the commands in the guide
+for (const b of $$('.cmd button'))
+  b.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(b.previousElementSibling.textContent);
+      toast('已複製，把檔名換成你的');
+    } catch (_) {
+      getSelection().selectAllChildren(b.previousElementSibling);
+      toast('請按 Ctrl+C 複製');
+    }
+  };
 // the guide on the first screen stays as it was left
 try {
   $('#flow').open = localStorage.getItem('seg:flow') !== '0';
@@ -206,7 +217,7 @@ function textSection(i) {
             `<li data-k="${k}"><button class="lt" data-a="txSeek" data-t="${l.s}" aria-label="跳到 ${fmt(l.s)}">${fmt(l.s)}</button>${l.flag ? '<span class="unc" title="可能漏字或重複"><i>▲</i></span>' : '<span class="fl"></span>'}<span class="lx" role="textbox" aria-label="${fmt(l.s)} 的句子" contenteditable="plaintext-only" spellcheck="false">${esc(l.t)}</span></li>`
         ).join('')}</ol><p class="note">點時間跳到那一句；點文字可直接修改，改過的句子會保留。▲ 可能漏字或重複。</p>`
       : st === 'none'
-        ? `<p class="note">只轉錄這一段（${fmt(b.e - b.s)}）。全部 MC 一次轉錄：「匯出」分頁。</p>`
+        ? `<p class="note">只轉錄這一段（${fmtL(b.e - b.s)}）。全部 MC 一次轉錄：「匯出」分頁。</p>`
         : ''
   }</section>`;
 }
@@ -252,9 +263,9 @@ function renderTextBox() {
     run = TX.running;
   $('#mcInfo').textContent = !T.length
     ? '沒有判成講話的段落。'
-    : `${T.length} 段講話，共 ${fmt(sec)}。` +
+    : `${T.length} 段講話，共 ${fmtL(sec)}。` +
       (todo.length
-        ? `${T.length - todo.length ? `已完成 ${T.length - todo.length} 段，` : ''}剩 ${todo.length} 段（${fmt(tsec)}）。`
+        ? `${T.length - todo.length ? `已完成 ${T.length - todo.length} 段，` : ''}剩 ${todo.length} 段（${fmtL(tsec)}）。`
         : '全部轉錄完成。');
   $('#mcGo').hidden = run || !todo.length;
   $('#mcGo').textContent = todo.length === T.length ? `轉錄全部 ${T.length} 段` : `轉錄剩下 ${todo.length} 段`;

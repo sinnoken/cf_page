@@ -16,6 +16,9 @@
   --talk: light-dark(#5b6270, #8d94a0);
   --crowd: light-dark(#a6abb3, #5e646e);
   --quiet: light-dark(#d5d8dd, #383c44);
+  --cMu: light-dark(#1d5fc4, #6aa9ff);
+  --cSp: light-dark(#c2410c, #ff9a4d);
+  --cCr: light-dark(#0b7a5b, #4fd6a8);
   --warn: #e8a317;
   --warnText: light-dark(#8a5300, #f2c14e);
   --acc: #e4572e;
@@ -692,10 +695,6 @@ th,
   gap: 4px;
   align-items: center;
 }
-.cleg svg {
-  color: var(--ink);
-  opacity: 0.75;
-}
 .cleg .vol {
   display: inline-block;
   width: 16px;
@@ -1132,4 +1131,39 @@ body.app .work > .prog {
 }
 .note .tst.hard {
   margin-left: 0;
+}
+@media (max-width: 600px) {
+  #tp-list th,
+  #tp-list td {
+    padding-left: 5px;
+    padding-right: 5px;
+  }
+  #tp-list tr.b td:first-child {
+    white-space: nowrap;
+  }
+  #tp-list input.nm {
+    min-width: 0;
+    padding: 4px 2px;
+  }
+  #tp-list .prow {
+    max-width: calc(100vw - 80px);
+  }
+}
+.cmd {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 4px 0 8px;
+}
+.cmd code {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--soft);
+  font:
+    13px/1.5 ui-monospace,
+    Consolas,
+    monospace;
+  overflow-wrap: anywhere;
 }
