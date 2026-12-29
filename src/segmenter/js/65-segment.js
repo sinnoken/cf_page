@@ -2,7 +2,7 @@
 /* what the decision layer reads besides the curves: the 0.1-s loudness envelope, the show length and an id source.
    The app passes its own state; tests or a native shell can pass their own. */
 function coreCtx() {
-  return { env: S.env, dur: S.dur, nextId: docId };
+  return { env: S.env, dur: S.dur, nextId: docId, mode: S.mode, known: S.blocks.filter(b => b.se === 0 || b.se === 1) };
 }
 function segment(c, C, ctx = coreCtx()) {
   if (c.n < 1) return [];
@@ -173,17 +173,35 @@ function segment(c, C, ctx = coreCtx()) {
    rules call song, a dynamic programme picks the candidates that make the most plausible songs: no penalty between bLo and bHi seconds, quadratic outside.
    A very deep dip (at least bHard dB) that lasts 3 s or more scores so high that it is always cut, whatever the song lengths.
    Needs loudness over at least 90% of the show: the envelope from the full read, or quick mode's 3-s loudness scan; otherwise the rules' result stands. */
-const songCount = B => B.filter(b => b.type === 'song').length;
+const songCount = B => B.filter(isSong).length;
+// entrance music is no song: pointed out by the rules, unless the user has said what it is
+function markSe(B, c, { mode = '', known = [] }) {
+  for (const b of B) {
+    if (b.type !== 'song') continue;
+    const u = known.find(k => k.type === 'song' && Math.min(k.e, b.e) - Math.max(k.s, b.s) > 0.5 * (b.e - b.s));
+    if (u?.se || (!u && hardTag(b, c, mode) === 'SE？')) b.se = u?.se || 2;
+  }
+  return B;
+}
 // A then B. A song count the user gave (C.songs) is reached by B's own scoring: the best way to have that many. When the show does not
 // allow it, B or the rules, whichever comes closer
 function decide(c, C, ctx = coreCtx()) {
   const A = segment(c, { ...C, songs: 0 }, ctx);
-  if (!C.songs) return splitB(A, ctx);
-  const off = B => Math.abs(songCount(B) - C.songs),
-    B = splitB(A, ctx, C.songs);
-  if (!off(B)) return B;
-  const R = segment(c, C, ctx);
-  return off(R) < off(B) ? R : B;
+  const cut = n => markSe(n ? splitB(A, ctx, n) : splitB(A, ctx), c, ctx),
+    own = cut(0);
+  if (!C.songs) return own;
+  // the user counts songs, the cutting every stretch of music: about as many more as there is entrance music (some of that
+  // can end up in a song, or be cut in two)
+  const off = B => Math.abs(songCount(B) - C.songs);
+  let best = null;
+  const se = own.filter(b => b.se).length;
+  for (const more of [...Array(se + 6).keys()].sort((a, b) => Math.abs(a - se) - Math.abs(b - se))) {
+    const B = cut(C.songs + more);
+    if (!off(B)) return B;
+    if (!best || off(B) < off(best)) best = B;
+  }
+  const R = markSe(segment(c, C, ctx), c, ctx);
+  return off(R) < off(best) ? R : best;
 }
 const LOUD = { step: 3, len: 0.3, look: 3 };
 function envFill(t0, x) {
@@ -554,14 +572,26 @@ function regionTable(s, e, nov) {
   return res;
 }
 // cut again from the stored curves with the current settings, as one edit; names (a set list) go onto the songs in order
-function resegment(msg, names) {
+// forget: without what the user has changed by hand
+function resegment(msg, names, forget) {
   const C = UI.cfg(),
-    gen = decide(S.cur, C),
-    n = songCount(gen);
-  if (C.songs && n !== C.songs) msg = `切不出 ${C.songs} 首，已切成最接近的 ${n} 首${names ? '，並依序套用歌名' : ''}`;
-  docEdit(() => {
-    opPartsAuto([]);
-    docGenerated(gen, { parts: B => planParts(B, C) });
-    if (names) opSongNames(names);
-  }, msg);
+    gen = decide(S.cur, C);
+  docEdit(
+    () => {
+      if (forget) opForgetHand();
+      docGenerated(gen, { parts: B => planParts(B, C) });
+      if (names) opSongNames(names);
+    },
+    () => {
+      const n = songCount(S.blocks),
+        kept = handCount();
+      return (
+        (C.songs && n !== C.songs
+          ? `切不出 ${C.songs} 首，已切成最接近的 ${n} 首${names ? '，並依序套用歌名' : ''}`
+          : msg) +
+        (kept ? `；你手動改過的 ${kept} 段沒有動` : '') +
+        (S.partsManual ? '；分組點沒有動' : '')
+      );
+    }
+  );
 }

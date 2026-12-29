@@ -50,7 +50,10 @@ function toTrad(t, lang) {
   if (!window.OpenCC || /^(ja|japanese|en|english|ko|korean)/.test(L)) return t;
   if (/[぀-ヿ]/.test(t)) return t; // kana: Japanese, leave it
   if (/^(yue|cantonese)/.test(L)) return (CC_HK ||= OpenCC.Converter({ from: 'cn', to: 'hk' }))(t);
-  if (/^(zh|chinese)/.test(L) || !L || L === 'auto') return (CC_TW ||= OpenCC.Converter({ from: 'cn', to: 'twp' }))(t);
+  if (/^(zh|chinese)/.test(L) || !L || L === 'auto') {
+    const o = (CC_TW ||= OpenCC.Converter({ from: 'cn', to: 'twp' }))(t);
+    return /对象|對象/.test(t) && !t.includes('物件') ? o.replace(/物件/g, '對象') : o; // its word list takes 对象 for the programmer's
+  }
   return t;
 }
 function toLines(text, a, z, flag) {

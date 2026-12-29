@@ -144,6 +144,7 @@ function showFile(f, src, envi) {
   S.fragTold = 0;
   S.file = f;
   S.key = f.name + '|' + f.size;
+  askFor(S.key);
   S.src = src;
   S.envi = envi;
   if (envi) {
@@ -439,13 +440,17 @@ $('#bReseg').onclick = () => {
   if (!S.cur) return toast('需要先分析過影片');
   resegment('已用新設定重算，對得上的歌名已保留');
 };
+$('#bAuto').onclick = () => {
+  if (S.busy) return toast('分析完成後才能重算');
+  if (!S.cur) return toast('需要先分析過影片');
+  resegment('已清掉手動改過的接點、類型和分組點；歌名、文字都還在', null, true);
+};
 $('#bParts').onclick = () => {
   if (!S.blocks.length) return;
   const C = cfg();
-  partsByHand.clear();
   docEdit(() => opPartsAuto(planParts(S.blocks, C)));
   const n = S.parts.length + 1;
-  toast(C.parts && n !== C.parts ? `分不出 ${C.parts} 組，最多 ${n} 組` : `已重排分組點：${n} 組`);
+  toast(C.parts && n !== C.parts ? `分不出 ${C.parts} 組，最多 ${n} 組` : `已恢復自動分組：${n} 組`);
 };
 $('#bRerun').onclick = () => {
   if (!S.src || S.opening) return toast('請先開啟影片');
@@ -835,6 +840,24 @@ function cfg() {
     pmax: Math.max(2, +$('#cMax').value || 30)
   };
 }
+// the two numbers that belong to one show are kept with it
+const askOut = () => ({ songs: $('#cSongs').value, parts: $('#cParts').value });
+function askIn(o) {
+  $('#cSongs').value = parseInt(o?.songs) || '';
+  $('#cParts').value = parseInt(o?.parts) || '';
+}
+let askKey = ''; // the show they were typed for: another file starts without
+function askFor(key) {
+  if (askKey && askKey !== key) askIn(null);
+  askKey = key;
+}
+for (const id of ['cSongs', 'cParts', 'cMin', 'cMax'])
+  $('#' + id).addEventListener('change', e => {
+    if (S.blocks.length) save();
+    if (id === 'cSongs' || !e.isTrusted || !S.blocks.length || S.busy) return;
+    if (S.partsManual) toast('你改過或確認過分組點，所以沒有動；要重新分組請按「恢復自動分組」');
+    else $('#bParts').click();
+  });
 const CFG_IDS = ['cMode', 'cDev', 'cMin', 'cMax'];
 // two modes: quick = YAMNet on samples of the show plus a loudness scan; full = EfficientAT over the whole file
 $('#cMode').addEventListener('change', () => {

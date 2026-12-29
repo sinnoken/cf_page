@@ -214,7 +214,7 @@ function logResult(R) {
   Object.assign(R.log, {
     status: 'done',
     labelSec: labelStats(S.cur),
-    songs: count('song'),
+    songs: songCount(S.blocks),
     talks: count('talk'),
     parts: S.parts.length + 1
   });

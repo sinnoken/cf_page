@@ -19,7 +19,7 @@ const PT = {
 // the places a part can start: between two songs, or with the music after a break
 function partPlaces(B) {
   const quietAt = i => B[i] && B[i].type !== 'song',
-    song = B.map((b, i) => b.type === 'song' && !(b.e - b.s < PT.se && (quietAt(i - 1) || quietAt(i + 1)))),
+    song = B.map((b, i) => isSong(b) && (b.se === 0 || !(b.e - b.s < PT.se && (quietAt(i - 1) || quietAt(i + 1))))),
     last = song.lastIndexOf(true),
     out = [];
   for (let i = song.indexOf(true) + 1; i > 0 && i <= last; i++) {
@@ -43,6 +43,10 @@ function partPlaces(B) {
       }
     }
     if (music !== 1) se = null;
+    if (!non) {
+      out.push({ t: B[i].s, non }); // entrance music straight after a song: no break
+      continue;
+    }
     out.push({ t: se ?? B[i].s, non, len, se: se != null });
   }
   return out;
@@ -110,53 +114,50 @@ function planParts(B, C, end, partial) {
 /* what speaks for the part that starts at t, whatever the settings are now; undefined for one the user put there, or where there is
    neither a break nor a change of song. Asked for on every redraw, so it is kept until the blocks change */
 let RATED = { key: '' };
-const partsByHand = new Set(); // since the page was opened
 function partNote(t) {
-  const key = S.docNo + (S.busy ? 'b' : '') + S.blocks.map(b => b.type[0] + b.s).join();
+  const key = S.docNo + (S.busy ? 'b' : '') + S.blocks.map(b => b.type[0] + b.s + (b.se ?? '')).join(),
+    ok = !!S.pok?.[pk(t)];
   if (RATED.key !== key) RATED = { key, list: S.busy ? [] : partRated(S.blocks) };
-  return partsByHand.has(S.docNo + pk(t)) ? undefined : RATED.list.find(p => Math.abs(p.t - t) < 1);
+  const p = RATED.list.find(p => Math.abs(p.t - t) < 1);
+  return p || ok ? { clear: !!p?.clear, why: p?.why || '', ok, ask: !ok && !p.clear } : undefined;
 }
 /* ---------- segments that are hard to tell apart ----------
-   They keep the type they were given; this only says what else they may be, from the stored curves. Measured 2026-12-29 on two shows:
+   Entrance music is music that nobody sings to: found by the rules, it is not counted as a song (b.se = 2) until the user says it is
+   one. The others keep their type and this only says what else they may be. Measured 2026-12-29 on two shows:
    entrance music has no singing at all (0.00 on average), the least sung of 44 songs 0.07 (full mode); in quick mode the loudest
    tenth of the seconds tells them apart (0.00 against 0.02). Real talks have a music score of up to 0.17; mixed with music from
-   as loud as the voice down to 18 dB below it, 0.41 and more. A name typed by the user settles it */
+   as loud as the voice down to 18 dB below it, 0.41 and more. */
 const HARD = { min: 15, sing: 0.03, singTop: 0.01, speech: 0.3, music: 0.3 };
-function hardNote(b) {
-  const c = S.cur;
-  // without a model (basic) the scores are only a guess from the sound's shape
-  if (
-    !c?.si ||
-    !c.sp ||
-    !c.mu ||
-    S.mode.endsWith('basic') ||
-    b.name ||
-    S.busy ||
-    b.e - b.s < HARD.min ||
-    (b.type !== 'song' && b.type !== 'talk')
-  )
-    return null;
+// what a segment may be instead, or ''. Without a model (basic) the scores are only a guess from the sound's shape
+function hardTag(b, c, mode) {
+  if (!c?.si || !c.sp || !c.mu || mode.endsWith('basic') || b.e - b.s < HARD.min) return '';
   const sorted = a =>
       Array.from(a.subarray(Math.floor(b.s) + 2, Math.ceil(b.e) - 2))
         .filter(x => !isNaN(x))
         .sort((x, y) => x - y),
     mean = L => L.reduce((x, y) => x + y, 0) / L.length,
     sing = sorted(c.si);
-  if (sing.length < 5) return null;
-  if (b.type === 'talk')
-    return mean(sorted(c.mu)) > HARD.music
-      ? { tag: '有音樂', why: '講話時一直有音樂，可能是有配樂的 MC，或有旁白的過場影片' }
-      : null;
-  const full = S.mode.startsWith('F:');
-  if (full ? mean(sing) >= HARD.sing : sing[Math.floor(sing.length * 0.9)] >= HARD.singTop) return null;
-  return mean(sorted(c.sp)) > HARD.speech
-    ? { tag: '講話？', why: '有音樂、有人說話，但沒有人在唱，可能是有配樂的 MC 或過場影片' }
-    : { tag: 'SE？', why: '有音樂但沒有人在唱，可能是 SE 或過場影片' };
+  if (sing.length < 5) return '';
+  if (b.type === 'talk') return mean(sorted(c.mu)) > HARD.music ? '有音樂' : '';
+  if (b.type !== 'song') return '';
+  if (mode.startsWith('F:') ? mean(sing) >= HARD.sing : sing[Math.floor(sing.length * 0.9)] >= HARD.singTop) return '';
+  return mean(sorted(c.sp)) > HARD.speech ? '講話？' : 'SE？';
+}
+const HARDWHY = {
+  有音樂: '講話時一直有音樂，可能是有配樂的 MC，或有旁白的過場影片',
+  '講話？': '有音樂、有人說話，但沒有人在唱，可能是有配樂的 MC 或過場影片',
+  'SE？': '有音樂但沒有人在唱，先當成 SE／過場，不算一首歌'
+};
+// null once the user has said what it is
+function hardNote(b) {
+  if (S.busy || b.se === 0 || b.se === 1) return null;
+  const tag = b.se ? 'SE？' : hardTag(b, S.cur, S.mode);
+  return tag && (b.se || tag !== 'SE？') ? { tag, why: HARDWHY[tag] } : null;
 }
 // asked for on every redraw: kept until the segment or the curves change
 const HARDS = new WeakMap();
 function hardOf(b) {
-  const key = [b.type, b.s, b.e, b.name, S.busy, S.mode].join('|'),
+  const key = [b.type, b.s, b.e, b.se, S.busy, S.mode].join('|'),
     old = HARDS.get(b);
   if (old && old.key === key && old.cur === S.cur) return old.note;
   const note = hardNote(b);

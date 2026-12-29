@@ -73,20 +73,27 @@ function renderAll() {
   renderTextBox();
   capsUpdate();
 }
-function uncList() {
-  const o = [];
+/* everything the user is asked to look at, in the order of the show: a song cut that is not sure, a part placed by a guess, a
+   segment that may be something else. i: the segment it is shown at */
+function doubts() {
+  const o = [],
+    at = t => S.blocks.reduce((k, b, i) => (Math.abs(b.s - t) < Math.abs(S.blocks[k].s - t) ? i : k), 0);
   S.blocks.forEach((b, i) => {
-    if (i && b.type === 'song' && S.blocks[i - 1].type === 'song' && b.conf < 0.6) o.push(i);
+    if (i && b.type === 'song' && S.blocks[i - 1].type === 'song' && b.conf < 0.6) o.push({ i, k: 'cut' });
+    if (hardOf(b)) o.push({ i, k: 'hard' });
   });
-  return o;
+  for (const t of S.parts) if (partNote(t)?.ask) o.push({ i: at(t), k: 'part' });
+  return o.sort((a, b) => a.i - b.i);
 }
+let byDoubt = false; // the user goes from one doubt to the next, not from junction to junction
 function gotoUnc(dir) {
-  const L = uncList();
-  if (!L.length) return toast('沒有不確定的換歌點了');
-  const ref = S.edge > 0 && S.blocks[S.edge] ? S.blocks[S.edge].s : vid.currentTime || 0;
-  let i = dir > 0 ? L.find(k => S.blocks[k].s > ref + 0.5) : [...L].reverse().find(k => S.blocks[k].s < ref - 0.5);
+  const L = [...new Set(doubts().map(d => d.i))];
+  if (!L.length) return toast('沒有要看的了');
+  const ref = S.edge > 0 ? S.edge : S.sel;
+  let i = dir > 0 ? L.find(k => k > ref) : [...L].reverse().find(k => k < ref);
   if (i == null) i = dir > 0 ? L[0] : L[L.length - 1];
-  S.edge = i;
+  byDoubt = true;
+  S.edge = i || -1;
   select(i, false);
   setView(S.blocks[i].s - 20, 40);
   hearEdge(i);
@@ -105,6 +112,7 @@ function gotoEdge(i, play = true) {
 }
 function stepEdge(d) {
   if (!(S.edge > 0)) return gotoEdge(firstUnrev());
+  byDoubt = false;
   const n = S.edge + d;
   if (n < 1 || n >= S.blocks.length) return toast(d > 0 ? '已經是最後一個接點' : '已經是第一個接點');
   gotoEdge(n);
@@ -117,6 +125,13 @@ function okNext() {
   if (!(S.edge > 0)) return gotoEdge(firstUnrev());
   const i = S.edge;
   confirmEdge();
+  if (byDoubt) {
+    if (doubts().length) return gotoUnc(1);
+    byDoubt = false;
+    S.edge = -1;
+    renderAll();
+    return toast('待看的都看完了');
+  }
   if (i + 1 < S.blocks.length) gotoEdge(i + 1);
   else {
     S.edge = -1;
@@ -159,7 +174,7 @@ function drawEdgeBar() {
     return;
   }
   el.hidden = false;
-  const U = uncList(),
+  const U = [...new Set(doubts().map(d => d.i))], // places: a segment and the group it begins are looked at together
     i = S.edge,
     n = S.blocks.length - 1,
     done = S.blocks.filter((b, k) => k && b.rev).length;
@@ -169,16 +184,19 @@ function drawEdgeBar() {
     const a = S.blocks[i - 1],
       b = S.blocks[i],
       u = b.type === 'song' && a.type === 'song' && b.conf < 0.6;
+    const pt = S.parts.find(t => Math.abs(t - b.s) < 1),
+      note = pt && partNote(pt),
+      ask = [hardOf(b)?.why, note?.ask && `新的一組從這裡開始？${note.why}`].filter(Boolean).join('；');
     el.classList.toggle('on', !b.rev);
     el.innerHTML = `<div class="row"><b>接點 ${i}／${n}</b><span class="lbl">${esc(labelOf(i - 1))} → ${esc(labelOf(i))}</span><input id="eT" data-id="${b.id}" value="${fmtP(b.s)}" inputmode="decimal" aria-label="接點時間">${b.rev ? '<span class="sm">✓</span>' : u ? '<span class="unc sm"><i>▲</i></span>' : ''}${prog}
-      <span class="grp"><button class="ghost" data-x="up" title="上一個接點（↑）" aria-label="上一個接點">↑</button><button class="ghost" data-x="down" title="下一個接點（↓）" aria-label="下一個接點">↓</button><button class="ghost" data-x="hear" title="從接點前 3 秒播放">試聽 <kbd>P</kbd></button><button data-x="ok">確認 <kbd>Enter</kbd></button></span>
+      <span class="grp"><button class="ghost" data-x="up" title="上一個接點（↑）" aria-label="上一個接點">↑</button><button class="ghost" data-x="down" title="下一個接點（↓）" aria-label="下一個接點">↓</button><button class="ghost" data-x="hear" title="從接點前 3 秒播放">試聽 <kbd>P</kbd></button><button data-x="ok">${hardOf(b)?.tag === 'SE？' ? '是 SE' : '確認'} <kbd>Enter</kbd></button>${hardOf(b)?.tag === 'SE？' ? '<button class="ghost" data-x="song">是歌</button>' : ''}</span>${ask ? `<span class="sm why">${ask}</span>` : ''}
       <span class="grp"><button class="ghost" data-x="mb" title="這段併進前一段">前合併 <kbd>Q</kbd></button><button class="ghost" data-x="mf"${i < n ? '' : ' disabled'} title="下一段併進這段">後合併 <kbd>E</kbd></button><button class="ghost" data-x="split" title="在播放位置切開">切開 <kbd>S</kbd></button></span>
       <span class="grp nud"><button class="ghost" data-n="-1">−1</button><button class="ghost" data-n="-0.1">−.1</button><button class="ghost" data-n="0.1">+.1</button><button class="ghost" data-n="1">+1</button><button class="ghost" data-x="toPlay" title="接點移到播放位置">對齊播放 <kbd>I</kbd></button></span>
-      <button class="ghost" data-x="nextU"${U.length ? '' : ' disabled'} title="下一個不確定的接點">不確定 <kbd>N</kbd> ${U.length}</button>${ur}</div>`;
+      <button class="ghost" data-x="nextU"${U.length ? '' : ' disabled'} title="下一個要看的地方：不確定的接點、分組點、SE 或有音樂的講話">待看 <kbd>N</kbd> ${U.length}</button>${ur}</div>`;
   } else {
     el.classList.remove('on');
     const sel = S.sel >= 0 && S.blocks[S.sel];
-    el.innerHTML = `<div class="row"><button data-x="start">${done ? '繼續檢查接點' : '逐一檢查接點'} <kbd>Enter</kbd></button>${prog}${sel ? `<span class="lbl">${esc(labelOf(S.sel))}</span><button class="ghost" data-x="mb"${S.sel ? '' : ' disabled'}>前合併 <kbd>Q</kbd></button><button class="ghost" data-x="mf"${S.sel < n ? '' : ' disabled'}>後合併 <kbd>E</kbd></button>` : ''}<button class="ghost" data-x="split">切開 <kbd>S</kbd></button><button class="ghost" data-x="nextU"${U.length ? '' : ' disabled'}>不確定 <kbd>N</kbd> ${U.length}</button>${ur}</div>`;
+    el.innerHTML = `<div class="row"><button data-x="start">${done ? '繼續檢查接點' : '逐一檢查接點'} <kbd>Enter</kbd></button>${prog}${sel ? `<span class="lbl">${esc(labelOf(S.sel))}</span><button class="ghost" data-x="mb"${S.sel ? '' : ' disabled'}>前合併 <kbd>Q</kbd></button><button class="ghost" data-x="mf"${S.sel < n ? '' : ' disabled'}>後合併 <kbd>E</kbd></button>` : ''}<button class="ghost" data-x="split">切開 <kbd>S</kbd></button><button class="ghost" data-x="nextU"${U.length ? '' : ' disabled'} title="下一個要看的地方：不確定的接點、分組點、SE 或有音樂的講話">待看 <kbd>N</kbd> ${U.length}</button>${ur}</div>`;
   }
 }
 $('#edgeBar').addEventListener('click', e => {
@@ -192,8 +210,13 @@ $('#edgeBar').addEventListener('click', e => {
   if (x === 'toPlay') setEdge(S.edge, vid.currentTime);
   else if (x === 'hear') hearEdge(S.edge);
   else if (x === 'ok') okNext();
-  else if (x === 'start') gotoEdge(firstUnrev());
-  else if (x === 'up') stepEdge(-1);
+  else if (x === 'song') {
+    docEdit(() => opSe(S.edge, 0), '已算成一首歌');
+    if (byDoubt && doubts().length) gotoUnc(1);
+  } else if (x === 'start') {
+    byDoubt = false;
+    gotoEdge(firstUnrev());
+  } else if (x === 'up') stepEdge(-1);
   else if (x === 'down') stepEdge(1);
   else if (x === 'mb') mergeBack();
   else if (x === 'mf') mergeFwd();
@@ -241,9 +264,10 @@ const blockOf = el => S.blocks.findIndex(b => b.id === +el.dataset.id),
   partRow = el => (+el.dataset.t ? S.parts.findIndex(t => Math.abs(t - el.dataset.t) < 0.05) + 1 || -1 : 0);
 function drawSum() {
   const n = songCount(S.blocks),
-    t = S.blocks.filter(b => b.type === 'talk').length;
+    t = S.blocks.filter(b => b.type === 'talk').length,
+    se = S.blocks.filter(b => b.type === 'song' && b.se).length;
   $('#sum').textContent = S.blocks.length
-    ? `${S.busy ? '（分析中）' : ''}${n} 首歌　${t} 段講話　${S.parts.length + 1} 組　全長 ${fmtL(S.dur)}`
+    ? `${S.busy ? '（分析中）' : ''}${n} 首歌　${se ? `${se} 段 SE　` : ''}${t} 段講話　${S.parts.length + 1} 組　全長 ${fmtL(S.dur)}`
     : '';
 }
 let shownSel = -1; // the selected row when the list was last drawn: a new one is brought into view
@@ -256,8 +280,12 @@ function drawList() {
   const note = t => {
     const p = partNote(t);
     if (!p) return '';
-    const s = p.clear ? '<span class="tst ok">明顯空檔</span>' : '<span class="tst unc"><i>▲</i> 待確認</span>';
-    return `<span class="pwhy">${s} ${p.why}</span>`;
+    const s = p.ok
+      ? '<span class="tst ok">✓ 已確認</span>'
+      : p.clear
+        ? '<span class="tst ok">明顯空檔</span>'
+        : '<span class="tst unc"><i>▲</i> 待確認</span>';
+    return `<span class="pwhy">${s} ${p.why}${p.ask ? ` <button class="ghost sm" data-okp data-t="${t}">確認</button>` : ''}</span>`;
   };
   const prow = (k, a, e) =>
     `<tr class="part"><td colspan="4" style="box-shadow:inset 5px 0 0 ${partColor(k)}"><div class="prow"><input class="pn" data-t="${a}" value="${esc(partName(k))}" aria-label="組名"><span class="mute">${fmt(a)}–${fmt(e)}（${fmtL(e - a)}）</span>${k ? `<button class="ghost x" data-rmp data-t="${a}" title="移除這個分組點（併入上一組）" aria-label="移除分組點">×</button>` : ''}</div>${k ? note(a) : ''}</td></tr>`;
@@ -269,7 +297,7 @@ function drawList() {
       rows.push(prow(pi + 1, ps[pi], e));
       pi++;
     }
-    if (b.type === 'song') k++;
+    if (isSong(b)) k++;
     const warn =
       b.type === 'song' && i > 0 && S.blocks[i - 1].type === 'song' && b.conf < 0.6
         ? ' <span class="unc sm"><i>▲</i> 接點不確定</span>'
@@ -284,9 +312,9 @@ function drawList() {
           wait: ' <span class="tst">排隊中</span>'
         }[ts] || '',
       hard = hardOf(b),
-      ph = b.type === 'song' ? '歌名' : firstLine(b) || '例如：MC、安可';
+      ph = b.type === 'song' ? (isSong(b) ? '歌名' : 'SE、過場影片') : firstLine(b) || '例如：MC、安可';
     rows.push(
-      `<tr class="b${i === at ? ' sel' : ''}" data-i="${i}" data-id="${b.id}"><td><span class="dot" style="background:${bColor(CC, i)}"></span>${b.type === 'song' ? `第 ${k} 首` : TYPES[b.type]}${warn}${hard ? ` <span class="tst hard" role="img" aria-label="${hard.tag}" title="${hard.why}">♪?</span>` : ''}${tmark}</td><td><input class="nm" data-i="${i}" data-id="${b.id}" value="${esc(b.name || '')}" placeholder="${esc(ph)}" aria-label="名稱"></td><td class="n">${fmt(b.s)}</td><td class="n mute">${fmtL(b.e - b.s)}</td></tr>`
+      `<tr class="b${i === at ? ' sel' : ''}" data-i="${i}" data-id="${b.id}"><td><span class="dot" style="background:${bColor(CC, i)}"></span>${b.type !== 'song' ? TYPES[b.type] : isSong(b) ? `第 ${k} 首` : 'SE'}${warn}${hard ? ` <span class="tst hard" role="img" aria-label="${hard.tag}" title="${hard.why}">♪?</span>` : ''}${tmark}</td><td><input class="nm" data-i="${i}" data-id="${b.id}" value="${esc(b.name || '')}" placeholder="${esc(ph)}" aria-label="名稱"></td><td class="n">${fmt(b.s)}</td><td class="n mute">${fmtL(b.e - b.s)}</td></tr>`
     );
     while (pi < ps.length && ps[pi] < b.e - 0.05) {
       rows.push(
@@ -358,6 +386,12 @@ $('#rows').addEventListener('click', e => {
   }
 });
 function clickRow(e) {
+  const okp = e.target.closest('[data-okp]');
+  if (okp) {
+    const k = partRow(okp);
+    if (k > 0) docEdit(() => opPartOk(k - 1), '已確認這個分組點');
+    return;
+  }
   const rm = e.target.closest('[data-rmp]');
   if (rm) {
     const k = partRow(rm);
@@ -418,7 +452,9 @@ function drawSel() {
   }
   const hard = hardOf(b),
     cut = S.parts.some(t => Math.abs(t - b.s) < 1),
-    song = b.type === 'song';
+    song = b.type === 'song',
+    pt = S.parts.find(t => Math.abs(t - b.s) < 1),
+    part = pt && partNote(pt);
   el.innerHTML = `<div class="row"><h2 style="margin:0 8px 0 0">${esc(labelOf(i))}</h2><span class="row" role="group" aria-label="類型">${Object.entries(
     TYPES
   )
@@ -427,10 +463,11 @@ function drawSel() {
         `<button class="${k === b.type ? '' : 'ghost'}" data-type="${k}" aria-pressed="${k === b.type}">${v} <kbd>${n + 1}</kbd></button>`
     )
     .join('')}</span></div>
-  ${hard ? `<p class="note"><span class="tst hard">♪? ${hard.tag}</span> ${hard.why}。對的話不用改；不對就改類型。填了名稱，圖示就會消失。</p>` : ''}
+  ${hard ? `<p class="note"><span class="tst hard">♪? ${hard.tag}</span> ${hard.why}。</p><div class="row">${song ? '<button data-a="se1">是 SE／過場</button><button class="ghost" data-a="se0">是歌</button>' : '<button data-a="se0">對，是講話</button>'}</div>` : ''}
+  ${part?.ask ? `<div class="row" style="margin-top:6px"><span class="note" style="margin:0"><span class="tst unc"><i>▲</i> 待確認</span> 新的一組從這裡開始？${part.why}</span><button data-a="partOk">確認</button></div>` : ''}
   <div class="row" style="margin-top:6px"><span class="sm">${fmtP(b.s)}–${fmtP(b.e)}（${fmtL(b.e - b.s)}）</span>
   ${song && i > 0 && S.blocks[i - 1].type === 'song' ? `<p class="note">和上一首直接相接（中間沒有講話或觀眾聲），接點信心 ${Math.round(b.conf * 100)}%。</p>` : ''}
-<button class="ghost" data-a="cut"${i ? '' : ' disabled'}>${cut ? '移除這裡的分組點' : '在這裡加分組點'} <kbd>B</kbd></button></div>
+<button class="ghost" data-a="cut"${i ? '' : ' disabled'}>${cut ? '移除這裡的分組點' : '在這裡加分組點'} <kbd>B</kbd></button>${song && !hard ? `<button class="ghost" data-a="${b.se ? 'se0' : 'se1'}">${b.se ? '改成歌' : '標成 SE'}</button>` : ''}</div>
   ${textSection(i)}`;
 }
 function setType(i, ty) {
@@ -449,6 +486,9 @@ $('#sel').addEventListener('click', e => {
     b = S.blocks[i];
   if (!a || !b) return;
   if (a === 'cut') togglePart(i);
+  else if (a === 'se1') docEdit(() => opSe(i, 1), '已標成 SE，不算一首歌');
+  else if (a === 'se0') docEdit(() => opSe(i, 0), b.type === 'song' ? '已算成一首歌' : '已確認是講話');
+  else if (a === 'partOk') docEdit(() => opPartOk(S.parts.findIndex(t => Math.abs(t - b.s) < 1)), '已確認這個分組點');
   else if (a === 'lyr' || a === 'lyrHere' || a === 'lyrAll')
     recogniseLyric(i, { lyr: 'mid', lyrHere: 'here', lyrAll: 'all' }[a]);
   else if (a === 'txThis') transcribe([b.id]);
@@ -469,38 +509,33 @@ $('#sel').addEventListener('click', e => {
       );
 });
 /* setlist */
-function renderSet() {
-  const lines = $('#slText')
-      .value.split('\n')
-      .map(s => s.trim())
-      .filter(Boolean),
-    n = songCount(S.blocks);
-  const hard = S.blocks.filter(b => b.type === 'song').flatMap((b, k) => (hardOf(b) ? [k + 1] : []));
-  $('#slInfo').textContent = S.blocks.length
-    ? `目前偵測到 ${n} 首歌；歌單有 ${lines.length} 首。${lines.length && lines.length !== n ? '數量不同時，可以按「用這個歌曲數重新切歌」。' : ''}`
-    : '';
-  if (hard.length && lines.length)
-    $('#slInfo').textContent +=
-      ` 第 ${hard.join('、')} 首標了 ♪?，可能是 SE。是的話，請在歌單的第 ${hard.join('、')} 行加一行「SE」，後面的歌名才不會錯位。`;
-}
-$('#slText').addEventListener('input', renderSet);
-$('#slApply').onclick = () => {
-  const L = $('#slText')
+const setList = () =>
+  $('#slText')
     .value.split('\n')
     .map(s => s.trim())
     .filter(Boolean);
+function renderSet() {
+  const lines = setList().filter(s => !isSeName(s)),
+    n = songCount(S.blocks),
+    ask = S.blocks.filter(b => b.type === 'song' && hardOf(b)).length;
+  $('#slInfo').textContent = S.blocks.length
+    ? `目前偵測到 ${n} 首歌；歌單有 ${lines.length} 首。${lines.length && lines.length !== n ? '數量不同時，可以按「用這個歌曲數重新切歌」。' : ''}` +
+      (ask ? `有 ${ask} 段標了 ♪?，套用前先按 N 看過，歌名才不會錯位。` : '')
+    : '';
+}
+$('#slText').addEventListener('input', renderSet);
+$('#slApply').onclick = () => {
+  const L = setList();
   if (!L.length) return toast('請先貼上歌單');
   docEdit(() => opSongNames(L));
   toast('已套用歌名');
 };
 $('#slSplit').onclick = () => {
   if (S.busy) return toast('分析完成後才能重新切歌');
-  const L = $('#slText')
-    .value.split('\n')
-    .map(s => s.trim())
-    .filter(Boolean);
+  const L = setList();
   if (!L.length) return toast('請先貼上歌單');
   if (!S.cur) return toast('需要先分析過影片');
-  $('#cSongs').value = L.length;
-  resegment(`已依 ${L.length} 首重新切歌並套用歌名`, L);
+  const n = L.filter(s => !isSeName(s)).length;
+  $('#cSongs').value = n;
+  resegment(`已依 ${n} 首重新切歌並套用歌名`, L);
 };

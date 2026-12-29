@@ -36,6 +36,10 @@ function project() {
     blocks: blocksOut(),
     parts: S.parts,
     pn: S.pn || {},
+    // what the user decided: parts confirmed, parts set by hand, the number of songs and parts asked for
+    pok: S.pok || {},
+    pm: S.partsManual || undefined,
+    ask: askOut(),
     cur: S.cur && storedCurves(S.cur),
     saved: new Date().toISOString()
   };
@@ -76,6 +80,7 @@ function readProject(p) {
     fps: num(p.fps) && p.fps > 0 ? p.fps : 0,
     parts: (Array.isArray(p.parts) ? p.parts : []).filter(num),
     pn: Object.fromEntries(Object.entries(p.pn || {}).filter(([, v]) => typeof v === 'string')),
+    pok: Object.fromEntries(Object.entries(p.pok || {}).filter(([, v]) => v)),
     cur: num(c?.n) && Array.isArray(c.db) && QF.every(f => !c[f] || Array.isArray(c[f])) ? c : null
   };
 }
@@ -113,6 +118,7 @@ function rebase(p, src) {
     heard,
     parts: p.parts.map(r1),
     pn: Object.fromEntries(Object.entries(p.pn).map(([k, v]) => [+k ? pk(r(+k)) : k, v])),
+    pok: Object.fromEntries(Object.keys(p.pok).map(k => [pk(r(+k)), 1])),
     cur: null,
     moved: d
   };
@@ -144,6 +150,8 @@ function applyProject(p) {
     for (const f of QF) if (p.cur[f]) c[f] = Float32Array.from(p.cur[f], v => v / 100);
     S.cur = c;
   } else S.cur = null;
+  docFindSe();
+  askIn(p.ask);
   showMode();
   if (!S.view.span || S.view.t0 + S.view.span > S.dur + 1) S.view = { t0: 0, span: Math.min(S.dur, 900) };
 }

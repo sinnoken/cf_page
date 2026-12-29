@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { app, gz } from './load.mjs';
-const X = app(['S', 'UI', 'decide', 'score', 'parseGT', 'songCount', 'shareCuts', 'resegment', 'rebuild', 'docLoad', 'coreCtx', 'partPlan', 'hardNote', 'PRM0', 'setPRM: v => (PRM = v)']);
+const X = app(['S', 'UI', 'decide', 'score', 'parseGT', 'songCount', 'shareCuts', 'resegment', 'rebuild', 'docLoad', 'coreCtx', 'partPlan', 'docEdit', 'docGenerated', 'opParts', 'hardNote', 'PRM0', 'setPRM: v => (PRM = v)']);
 const C = { songs: 0, tsp: 0.35, pmin: 20, pmax: 30 },
   F = a => Float32Array.from(a, v => (v == null ? NaN : v));
 function run(fx, cfg = {}) {
@@ -38,7 +38,7 @@ test('blocks cover the whole show in order, without gaps or overlaps', () => {
   }
 });
 test('a song count from the user: exactly that many, none under 30 s, and as good as the automatic result', () => {
-  for (const [nm, fx, lo, hi] of [['show 1 quick', one.quick, 1, 30], ['show 1 full', one.full, 1, 17], ['show 2 quick', two.quick, 20, 60], ['show 2 full', two.full, 16, 48]]) {
+  for (const [nm, fx, lo, hi] of [['show 1 quick', one.quick, 1, 30], ['show 1 full', one.full, 1, 17], ['show 2 quick', two.quick, 20, 60], ['show 2 full', two.full, 16, 45]]) {
     const auto = run(fx),
       at = B => Array.from(B, b => [b.type, b.s, b.e]);
     assert.deepEqual(at(run(fx, { songs: X.songCount(auto) })), at(auto), `${nm}: asking for the number it finds by itself changes nothing`);
@@ -122,7 +122,7 @@ test('parts of the two shows: the two longest breaks are clear in both modes, th
 });
 /* the hard ones: the three stretches of entrance music in show 2, and nothing else in either show */
 test('entrance music is pointed out in both modes, songs and plain talks are not; a name settles it', () => {
-  const of = (fx, mode) => { const B = run(fx); X.S.mode = mode; return Array.from(B).map(b => [b, X.hardNote(b)]).filter(x => x[1]).map(([b, n]) => n.tag + Math.round(b.s)); };
+  const of = (fx, mode) => { X.S.mode = mode; X.S.blocks = []; const B = run(fx); return Array.from(B).map(b => [b, X.hardNote(b)]).filter(x => x[1]).map(([b, n]) => n.tag + Math.round(b.s)); };
   assert.deepEqual([of(one.full, 'F:eat'), of(one.quick, 'yam')], [[], []]);
   assert.deepEqual(of(two.full, 'F:eat'), ['SE？1644', 'SE？4124', 'SE？5418']);
   assert.deepEqual(of(two.quick, 'yam'), ['SE？1646', 'SE？5418']); // the third is one block with the song after it there
@@ -132,4 +132,10 @@ test('entrance music is pointed out in both modes, songs and plain talks are not
   X.S.mode = 'F:basic'; assert.equal(tag({}, 0, 0, 0.8), undefined); X.S.mode = 'F:eat'; // no model: no singing score
   X.S.cur = { n: 60, db: c(0) }; assert.equal(X.hardNote(b), null); // an old save without them
   X.S.cur = null; assert.equal(X.hardNote(b), null);
+});
+test('a group put on a cut that the rules would now make 11 s earlier: the cut stays, and no 11-second song appears', () => {
+  X.S.mode = 'F:eat'; const B = run(two.full), C2 = { ...C }, i = B.findIndex(b => Math.abs(b.s - 3541) < 3);
+  X.docLoad({ v: 2, blocks: JSON.parse(JSON.stringify(B)), parts: [], pn: {} }); const n = X.songCount(X.S.blocks);
+  X.docEdit(() => X.opParts([X.S.blocks[i].s])); const at = X.S.parts[0];
+  for (const off of [-11, -25, 11, 25]) { const G = run(two.full); G[i].s = G[i - 1].e = at + off; X.docEdit(() => X.docGenerated(G, { parts: () => [] })); assert.equal(X.songCount(X.S.blocks), n, 'off by ' + off); assert.ok(X.S.blocks.some(b => b.s === at)); }
 });

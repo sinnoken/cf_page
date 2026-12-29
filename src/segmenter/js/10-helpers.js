@@ -126,3 +126,7 @@ function loadScript(u) {
     document.head.appendChild(s);
   });
 }
+// music that counts as a song: not entrance music (SE)
+const isSong = b => b.type === 'song' && !b.se,
+  // a name or a line of a set list that says so itself
+  isSeName = s => /^(se|vcr|intro|overture|過場|開場影片)(?![a-z])/i.test((s || '').trim());

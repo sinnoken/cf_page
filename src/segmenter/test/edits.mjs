@@ -258,16 +258,37 @@ await check('groups: clear breaks and guesses are marked with the reason; a hand
   await setv('#cParts', '3'); await click('#bParts'); assert.equal(await ev(() => __S.parts.length), 2); assert.match(await toastText(), /3 組/); w = await why(); assert.equal(w.length, 2); assert.ok(w.some(x => /待確認 前面/.test(x)), w.join('|'));
   await ev(() => { const o = __S.parts.findIndex(x => x !== __S.blocks[6].s); document.querySelectorAll('#rows [data-rmp]')[o].click(); }); await wait(100); assert.deepEqual(await why(), ['明顯空檔 前面有講話 6分']); // still says why
   await setv('#cParts', ''); await setv('#cMin', '5'); await ev(() => __T.renderAll()); assert.deepEqual(await why(), ['明顯空檔 前面有講話 6分']); await setv('#cMin', '20'); // typing in the settings changes no mark
-  await ev(() => { __S.sel = 4; __T.renderAll(); }); await click('#sel [data-a="cut"]'); await wait(100); assert.equal(await ev(() => __S.parts.length), 2); assert.equal((await why()).length, 1); // the user's own: nothing to check
+  await ev(() => { __S.sel = 4; __T.renderAll(); }); await click('#sel [data-a="cut"]'); await wait(100); assert.equal(await ev(() => __S.parts.length), 2); assert.ok((await why()).some(x => /已確認/.test(x))); // the user's own: nothing to check
   await setv('#cParts', '99'); await click('#bParts'); assert.match(await toastText(), /分不出 99 組，最多 7 組/); await click('#conClose');
 });
-await check('hard segments carry an icon, the panel says why, and a name takes it away', async () => {
-  await fresh(); await load(); // 0-100 s without singing, 100-200 s talk over music
-  await ev(() => { const F = f => Float32Array.from({ length: 300 }, (_, i) => f(i)), mid = (a, b, c) => i => (i < 100 ? a : i < 200 ? b : c); __S.blocks[0].name = ''; __S.mode = 'F:eat'; __S.cur = { n: 300, si: F(mid(0, 0, 0.3)), mu: F(mid(0.8, 0.6, 0.8)), sp: F(mid(0, 0.8, 0)), cr: F(() => 0), db: F(() => -20), ton: F(() => 0), nov: F(() => 0) }; __S.sel = 0; __T.renderAll(); });
-  const icons = () => ev(() => [...document.querySelectorAll('#rows tr.b')].map(r => r.querySelector('[role=img]')?.getAttribute('aria-label') || '')); assert.deepEqual(await icons(), ['SE？', '有音樂', '']);
-  assert.match(await ev(() => document.querySelector('#sel').innerText), /沒有人在唱，可能是 SE 或過場影片/);
-  await ev(() => { document.querySelector('#slText').value = '甲\n乙'; __T.renderAll(); }); assert.match(await ev(() => document.querySelector('#slInfo').textContent), /第 1 首標了 ♪\?.*第 1 行加一行「SE」/);
-  await p.click('#rows input.nm[data-i="0"]'); await p.keyboard.type("SE"); await ev(() => document.activeElement.blur()); await wait(150); assert.deepEqual(await icons(), ['', '有音樂', '']);
+await check('SE is told apart, one list of what to look at, and every answer is kept: undo, cutting again, a saved file', async () => {
+  await fresh(); // SE, song, 1-minute talk with music, song, song by an unsure cut; a guessed group at 400 s
+  const B = [['song', 0, 60, { se: 2 }], ['song', 60, 300, {}], ['talk', 300, 400, {}], ['song', 400, 700, {}], ['song', 700, 1000, { conf: 0.3 }]].map(([type, s, e, o], i) => ({ id: i + 1, type, s, e, name: '', conf: 1, ...o }));
+  await load({ dur: 1000, blocks: B, parts: [400], mode: 'F:eat' });
+  const curves = () => ev(() => { const F = f => Float32Array.from({ length: 1000 }, (_, i) => f(i)); __S.cur = { n: 1000, si: F(i => (i < 60 || (i >= 300 && i < 400) ? 0 : 0.3)), mu: F(() => 0.7), sp: F(i => (i >= 300 && i < 400 ? 0.8 : 0)), cr: F(() => 0), db: F(() => -20), ton: F(() => 0), nov: F(() => 0) }; __T.renderAll(); });
+  await curves();
+  const st = () => ev(() => ({ rows: [...document.querySelectorAll('#rows tr.b td:first-child')].map(t => t.innerText.replace(/\s+/g, ' ').trim()), n: document.querySelector('[data-x="nextU"]').innerText.replace(/\s+/g, ' ').trim(), sum: document.querySelector('#sum').textContent, sel: __S.sel }));
+  let x = await st(); assert.deepEqual(x.rows, ['SE ♪?', '第 1 首', '講話 ♪?', '第 2 首', '第 3 首 ▲ 接點不確定']); assert.match(x.n, /待看 N 4/); assert.match(x.sum, /^3 首歌　1 段 SE/);
+  const seen = []; for (let k = 0; k < 4; k++) { await p.keyboard.press('n'); await wait(60); seen.push((await st()).sel); } assert.deepEqual(seen, [0, 2, 3, 4]);
+  // answer them one by one
+  await ev(() => { __S.sel = 0; __S.edge = -1; __T.renderAll(); }); await click('#sel [data-a="se0"]'); x = await st(); assert.equal(x.rows[0], '第 1 首'); assert.match(x.n, /3$/);
+  await click('#edgeBar [data-x="undo"]'); assert.match((await st()).n, /4$/); await click('#sel [data-a="se1"]'); assert.equal((await st()).rows[0], 'SE');
+  await ev(() => { __S.sel = 2; __T.renderAll(); }); await click('#sel [data-a="se0"]'); assert.match((await st()).n, /2$/);
+  await click('#rows [data-okp]'); assert.match((await st()).n, /1$/); assert.match(await ev(() => document.querySelector('#rows .pwhy').innerText), /已確認/);
+  await ev(() => { __S.sel = 4; __S.edge = 4; __T.renderAll(); }); await click('#edgeBar [data-x="ok"]'); assert.match((await st()).n, /0$/);
+  // the same with Enter alone: each doubt is settled as it stands, and the next one comes up; "是歌" is in the bar too
+  for (let k = 0; k < 5; k++) await click('#edgeBar [data-x="undo"]'); await curves(); assert.match((await st()).n, /5$|4$/);
+  await ev(() => { __S.sel = __S.edge = 1; __T.renderAll(); }); await p.keyboard.press('n'); await wait(60); const before = +(await st()).n.match(/\d+$/)[0];
+  for (let k = 0; k < 3; k++) { await p.keyboard.press('Enter'); await wait(80); } x = await st(); assert.ok(+x.n.match(/\d+$/)[0] <= before - 3, x.n);
+  await ev(() => { __S.blocks[0].se = 1; __S.blocks[4].conf = 1; __T.renderAll(); });
+  // the set list, with and without a line for it
+  await ev(() => { document.querySelector('#slText').value = 'SE\n甲\n乙\n丙'; __T.renderAll(); }); assert.match(await ev(() => document.querySelector('#slInfo').textContent), /3 首歌；歌單有 3 首。$/);
+  await ev(() => document.querySelector('#slApply').click()); assert.deepEqual(await ev(() => __S.blocks.map(b => b.name)), ['SE', '甲', '', '乙', '丙']);
+  await ev(() => { __S.sel = 2; __T.renderAll(); }); await click('#sel [data-type="song"]'); await wait(60); // by hand: stays a song when opened again, though nobody sings
+  await setv('#cSongs', '3'); await setv('#cParts', '2');
+  // saved and opened again: nothing to look at twice, the two numbers are back, and another show starts without them
+  const file = await ev(() => JSON.parse(JSON.stringify(__T.project()))); await load({ blocks: [{ id: 1, type: 'song', s: 0, e: 300, name: '', conf: 1 }], parts: [] }); assert.deepEqual(await ev(() => [document.querySelector('#cSongs').value, document.querySelector('#cParts').value]), ['', '']);
+  await load(file); await curves(); x = await st(); assert.match(x.n, /0$/); assert.equal(x.rows[0], 'SE'); assert.match(x.rows[2], /^第 2 首/); assert.deepEqual(await ev(() => [document.querySelector('#cSongs').value, document.querySelector('#cParts').value, !!__S.partsManual]), ['3', '2', true]);
 });
 /* ----- frame rates ----- */
 await check('a project without its video exports at its own frame rate', async () => {

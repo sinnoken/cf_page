@@ -12,7 +12,7 @@ function items(a, b, talk) {
   const o = [];
   let k = 0;
   S.blocks.forEach((x, i) => {
-    if (x.type === 'song') k++;
+    if (isSong(x)) k++;
     if (x.e <= a + 1 || x.s >= b - 1) return;
     if (x.type === 'song') o.push({ t: Math.max(a, x.s), e: Math.min(b, x.e), n: songTitle(i, k), k: 'song' });
     else if (x.type === 'talk' && talk)
@@ -133,7 +133,7 @@ function rsv(a, b, talk) {
     o = ['#演出分段器 標記 v1'];
   let k = 0;
   S.blocks.forEach((x, i) => {
-    if (x.type === 'song') k++;
+    if (isSong(x)) k++;
     if (x.e <= a + 1 || x.s >= b - 1) return;
     const s0 = Math.max(a, x.s) - a,
       d = Math.min(b, x.e) - Math.max(a, x.s);
@@ -164,14 +164,14 @@ function csv(a, b, fps) {
     r = [['類型', '歌曲編號', '名稱', '開始', '結束', '長度', '開始時間碼', '信心', '歌詞片段'].map(q).join(',')];
   let k = 0;
   S.blocks.forEach(x => {
-    if (x.type === 'song') k++;
+    if (isSong(x)) k++;
     if (x.e <= a + 1 || x.s >= b - 1) return;
     const s = Math.max(a, x.s) - a,
       e = Math.min(b, x.e) - a;
     r.push(
       [
-        TYPES[x.type],
-        x.type === 'song' ? k : '',
+        x.type === 'song' && !isSong(x) ? 'SE' : TYPES[x.type],
+        isSong(x) ? k : '',
         x.name,
         fmt(s),
         fmt(e),

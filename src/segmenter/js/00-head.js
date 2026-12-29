@@ -10,7 +10,8 @@ const SR = 16000,
    @typedef {{s:number, e:number, t:string, flag?:1, edited?:1, w?:{s:number,e:number,t:string}[]}} Line   a transcribed sentence; flag: may be wrong; w: word times
    @typedef {{id:number, type:'song'|'talk'|'crowd'|'quiet', s:number, e:number, name:string, conf:number, rev?:boolean,
               lyric?:string}} Block
-              a segment; s/e in seconds; conf: how sure the cut before it is; rev: the user has checked that cut
+              hand: made by the user, stays when the show is cut again; se: entrance music or a video between songs, not one of the songs (2 found by the rules, 1 the user says so, 0 the user
+              says it is what its type says); s/e in seconds; conf: how sure the cut before it is; rev: the user has checked that cut
    @typedef {{ranges:{s:number, e:number, lang:string, auto?:boolean, at?:number}[], lines:Line[]}} Text
               S.text, the transcript of the show. It belongs to the time, not to the blocks: a sentence is in the block that holds its
               middle, whatever happens to the blocks. ranges: what was transcribed (never overlapping); lines: sorted by their middle
@@ -49,7 +50,8 @@ const S = {
   base: [], // during an analysis: the blocks from before it, for names and lyrics
   parts: [],
   pn: {}, // names of the parts
-  partsManual: false, // the user has set the parts
+  pok: {}, // parts the user has confirmed, by their start like the names
+  partsManual: false, // the user has set the parts: they stay when the show is cut again
   fix: null, // edits made while an analysis runs
   /* the selected block and the junction being checked (the cut before a block; -1: none). Kept by id, because an analysis in
      progress, a merge or an undo renumbers the blocks */
@@ -115,6 +117,7 @@ if (LOCAL || new URLSearchParams(location.search).has('hooks'))
     TX: () => TX,
     modelCard: () => modelCard(),
     QW: () => QW,
+    project: () => project(),
     qwHave: () => qwHave(),
     qwGet: n => qwGet(n),
     qwQ: () => QWQ,

@@ -6,7 +6,6 @@ function togglePart(i) {
   docEdit(
     () => {
       const k = S.parts.findIndex(t => Math.abs(t - b.s) < 1);
-      if (k < 0) partsByHand.add(S.docNo + pk(b.s));
       opParts(k >= 0 ? S.parts.filter((_, j) => j !== k) : [...S.parts, b.s]);
     },
     had ? '已移除這個分組點' : `已在 ${fmt(b.s)} 新增分組點`

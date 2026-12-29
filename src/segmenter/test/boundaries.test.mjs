@@ -101,7 +101,7 @@ test('no ${…} inside an ordinary string: the user would see it as it is', () =
 });
 
 /* the operations themselves */
-const X = app(['S', 'UI', 'docReset', 'docLoad', 'docEdit', 'docPatch', 'docGenerated', 'docBegin', 'docDone', 'docStopped', 'undo', 'redo', 'opSplit', 'opMerge', 'opEdge', 'opPartMove', 'opType', 'opName', 'opParts', 'opPartName', 'FIX0']),
+const X = app(['S', 'UI', 'docReset', 'docLoad', 'docEdit', 'docPatch', 'docGenerated', 'handCount', 'docBegin', 'docDone', 'docStopped', 'undo', 'redo', 'opSplit', 'opMerge', 'opEdge', 'opPartMove', 'opType', 'opName', 'opParts', 'opPartName', 'FIX0', 'opSe', 'opForgetHand', 'opSongNames', 'opConfirm', 'labelOf']),
   plain = v => JSON.parse(JSON.stringify(v)),
   shape = () => plain(X.S.blocks).map(b => [b.type, b.s, b.e]);
 let saves = 0;
@@ -162,7 +162,7 @@ test('edits made while the analysis runs survive newer blocks', () => {
   assert.deepEqual(shape().map(b => b[0]), ['talk', 'song', 'song']);
   assert.deepEqual(shape().map(b => b[1]), [0, 100, 200]);
   assert.deepEqual(plain(X.S.blocks).map(b => b.name), ['改過類型', '', '切開的後半']);
-  assert.equal(X.S.fix, null);
+  assert.equal(X.S.fix, null); assert.deepEqual(plain(X.S.blocks).map(b => !!b.hand), [true, true, true]);
 });
 const live = (...b) => X.docGenerated(b.map(([type, s, e]) => ({ id: X.S.nid++, type, s, e, name: '', conf: 0.5 })), { refix: true, parts: () => [] });
 test('the junction being checked and the selected block stay the same ones when an analysis in progress adds blocks before them', () => {
@@ -193,4 +193,21 @@ test('opening another file forgets the last one, undo steps included', () => {
   X.S.edge = X.S.sel = 2;
   X.docReset({ names: true });
   assert.deepEqual([X.S.blocks.length, X.S.undo.length, X.S.redo.length, X.S.sel, X.S.edge], [0, 0, 0, -1, -1]);
+});
+test('cutting again keeps what the user changed: cuts, merges, types, parts and what is entrance music', () => {
+  const gen = () => [['song', 0, 60], ['talk', 60, 100], ['song', 100, 200], ['talk', 200, 230], ['song', 230, 300]].map(([type, s, e], i) => ({ id: 90 + i, type, s, e, name: '', conf: 1, ...(s ? {} : { se: 2 }) }));
+  X.S.dur = 300; X.docReset({ names: true }); X.S.busy = false; X.docGenerated(gen(), { parts: () => [100] });
+  X.docEdit(() => X.opType(1, 'crowd')); X.docEdit(() => X.opSplit(2, 150)); X.docEdit(() => X.opMerge(4)); X.docEdit(() => X.opParts([100, 150])); X.docEdit(() => X.opSe(0, 0));
+  const want = shape(); X.docGenerated(gen(), { parts: () => [100] });
+  assert.deepEqual(shape(), want); assert.deepEqual(plain(X.S.parts), [100, 150]); assert.equal(X.S.blocks[0].se, 0); assert.deepEqual(plain(X.S.pok), { '150.0': 1 });
+  const moved = gen(); moved[2].s = moved[1].e = 97; X.docGenerated(moved, { parts: () => [] }); assert.ok(plain(X.S.parts).every(t => shape().some(b => b[1] === t)), JSON.stringify([X.S.parts, shape()])); // a part stays on a junction
+  X.undo(); assert.equal(X.S.blocks[0].se, 2);
+  X.docEdit(() => { X.opForgetHand(); X.docGenerated(gen(), { parts: () => [100] }); }); assert.deepEqual([shape().length, plain(X.S.parts)], [5, [100]]);
+});
+test('a set list: a line SE goes to entrance music, songs take the rest; a part is confirmed by naming it or checking its junction', () => {
+  X.S.dur = 400; X.docLoad({ v: 2, parts: [100, 200], pn: {}, blocks: [['song', 0, 60, 2], ['song', 60, 100], ['song', 100, 200, 2], ['song', 200, 400]].map(([type, s, e, se], i) => ({ id: i + 1, type, s, e, name: '', conf: 1, ...(se ? { se } : {}) })) });
+  X.docEdit(() => X.opSongNames(['甲', '乙'])); assert.deepEqual(plain(X.S.blocks).map(b => b.name), ['', '甲', '', '乙']);
+  X.docEdit(() => X.opSongNames(['SE', '丙', '丁'])); assert.deepEqual(plain(X.S.blocks).map(b => b.name + b.se), ['SE1', '丙undefined', '2', '丁undefined']);
+  assert.deepEqual([0, 1, 2, 3].map(X.labelOf), ['SE', '第 1 首　丙', 'SE', '第 2 首　丁']);
+  X.docEdit(() => X.opPartName(1, '乙團')); X.docEdit(() => X.opConfirm(3)); assert.deepEqual(plain(X.S.pok), { '100.0': 1, '200.0': 1 }); assert.equal(X.S.partsManual, true);
 });

@@ -62,7 +62,13 @@ function renderExp() {
     w = [...x.warn];
   $('#xOut').value = f === 'json' ? '（專案檔包含分析曲線，請直接下載。之後可用「載入專案檔」打開。）' : x.text;
   const long = [0, ...S.parts].map((t, i) => [i, ((S.parts[i] ?? S.dur) - t) / 60]).filter(([, m]) => m > cfg().pmax);
-  if (S.parts.length && long.length && !cfg().parts)
+  if (
+    S.parts.length &&
+    long.length &&
+    !cfg().parts &&
+    !S.partsManual &&
+    !['ai', 'txt', 'srt', 'vtt'].includes($('#xFmt').value)
+  )
     w.push(long.map(([i, m]) => `${partName(i)} ${Math.round(m)} 分鐘`).join('、') + '，比希望的長度長');
   if (S.busy) w.unshift('分析尚未完成，接點之後還會再調整');
   $('#xWarn').textContent = w.join('；');

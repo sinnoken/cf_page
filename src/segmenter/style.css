@@ -1167,3 +1167,7 @@ body.app .work > .prog {
     monospace;
   overflow-wrap: anywhere;
 }
+#edgeBar .why {
+  flex-basis: 100%;
+  order: 9;
+}

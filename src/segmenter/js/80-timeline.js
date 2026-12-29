@@ -343,7 +343,7 @@ function paint() {
     const x = tx(t);
     if (x < -2 || x > W + 40) return;
     const pc = partColor(i + 1),
-      guess = partNote(t)?.clear === false;
+      guess = !!partNote(t)?.ask;
     // a guess is a dashed line
     for (let y = ry; y < cy + ch; y += 10) {
       const h = Math.min(guess ? 6 : 10, cy + ch - y);
@@ -657,8 +657,10 @@ cv.addEventListener('pointerup', e => {
     d.snap = dragFrom(d);
     if (!d.snap) return renderAll();
     if (d.h.k === 'part') {
-      partsByHand.add(S.docNo + pk(d.pt));
-      docDragEnd(d.snap, true);
+      docDragEnd(
+        d.snap,
+        S.parts.findIndex(x => Math.abs(x - d.pt) < 0.06)
+      );
       UI.edited(`分組點移到 ${fmtP(d.pt)}（${byHow(d.pt - d.t0)}）`);
       return;
     }

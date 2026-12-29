@@ -28,7 +28,7 @@
     <details class="flow" id="flow" open><summary>使用流程和模型安裝</summary>
       <ol>
         <li><b>開啟影片</b>：拖進來就會開始分析，找出歌曲、講話、觀眾、安靜。這一步的模型會自動準備好，不用安裝。</li>
-        <li><b>檢查</b>：在時間軸逐一確認接點，用拖曳微調；標「待確認」的分組點請聽一下。</li>
+        <li><b>檢查</b>：按「待看」（N）一個一個看不確定的地方：接點、分組點、SE。用拖曳微調接點。</li>
         <li><b>命名</b>：填歌名，組名可以改成團名。每次修改都會自動存在這個瀏覽器。</li>
         <li><b>轉成文字</b>（可跳過）：在「匯出」的「MC 文字」按「轉錄全部」，把講話變成文字和字幕。需要先安裝下面的轉錄模型。</li>
         <li><b>匯出</b>：YouTube 章節、剪輯軟體的標記、字幕，或附提示詞的文字，貼給 AI 校正。</li>
@@ -85,7 +85,7 @@
           <p class="note">用 Qwen3-ASR-0.6B 在你的 GPU 上轉錄判成講話的段落，第一次使用要載入模型（約 0.88 GB）。轉錄時可以照常檢查接點。</p></section>
         <div class="row"><label class="sm">範圍 <select id="xScope"></select></label><label class="sm">格式 <select id="xFmt"><option value="yt">YouTube 章節</option><option value="edl">EDL（DaVinci Resolve 標記）</option><option value="fcp">FCPXML（Final Cut Pro，實驗性）</option><option value="rsv">Resolve 標記（貼到腳本）</option><option value="csv">CSV 表格</option><option value="txt">MC 逐字稿（TXT）</option><option value="ai">MC 文字＋提示詞（貼給 AI 校正）</option><option value="srt">MC 字幕（SRT）</option><option value="vtt">MC 字幕（WebVTT）</option><option value="seg">分段標示（SRT，剪輯用）</option><option value="json">專案檔（JSON）</option></select></label></div>
         <div class="row sm" style="margin:8px 0"><label class="xtk"><input type="checkbox" id="xTalk" checked>列出講話</label><label class="xsn" hidden><input type="checkbox" id="xSound">標出歌曲和掌聲</label><label class="xtc">影格率 <select id="xFps"><option>23.976</option><option>24</option><option>25</option><option>29.97</option><option>30</option><option>50</option><option>59.94</option><option>60</option></select></label><label class="xtc"><input type="checkbox" id="xDf">Drop-frame</label><label class="xtc"><input type="checkbox" id="x1h" checked>時間碼從 01:00:00:00 起</label></div>
-        <label class="f xai" style="margin-bottom:10px" hidden><span>活動、團體、成員（知道多少寫多少，可空白）</span><textarea id="xInfo" style="min-height:112px" spellcheck="false" placeholder="例如：&#10;活動：2026/12/20 生誕祭，台北&#10;團體：○○○&#10;成員：○○（暱稱 ○○）、○○"></textarea></label>
+        <label class="f xai" style="margin-bottom:10px" hidden><span>活動資料（可空白；有出演名單或主辦貼文最有幫助）</span><textarea id="xInfo" style="min-height:112px" spellcheck="false" placeholder="活動名稱、日期、場地：&#10;出演名單：&#10;主辦貼文、售票頁或影片說明（貼連結或全文）："></textarea></label>
         <textarea id="xOut" aria-label="匯出內容" readonly spellcheck="false"></textarea>
         <div class="row" style="margin-top:8px"><button id="xCopy">複製</button><button class="ghost" id="xDl">下載檔案</button><span id="xWarn" class="warn sm"></span></div>
         <p class="note" id="xNote"></p>
@@ -134,14 +134,15 @@
           <label class="f"><span>每組希望最短（分）</span><input id="cMin" type="number" min="1" value="20"></label>
           <label class="f"><span>每組希望最長（分）</span><input id="cMax" type="number" min="2" value="30"></label>
         </div>
-        <p class="note" style="margin:-4px 0 6px">一組是一個團體的整段演出。知道有幾組就填，會照那個數量分；改完按「重排分組點」。長度只是建議，找到明顯的空檔時會以空檔為準。</p>
+        <p class="note" style="margin:-4px 0 6px">一組是一個團體的整段演出。知道有幾組就填，會照那個數量分。長度只是建議，找到明顯的空檔時會以空檔為準。歌曲數不含 SE，改完按「重算」；你手動改過的接點、類型和分組點都會保留。</p>
         <details class="prmBox" id="prmBox"><summary><b>判斷參數</b> <span class="sm mute" id="prmChg"></span></summary>
           <div class="list prmT"><table><thead><tr><th>常用</th><th class="n">值</th><th class="n">預設</th></tr></thead><tbody id="prmRows"></tbody></table></div>
           <details class="prmAdv"><summary class="sm mute">進階</summary><div class="list prmT"><table><tbody id="prmRowsAdv"></tbody></table></div></details>
         </details>
         <div class="row" id="cfgBtns" hidden>
           <button type="button" id="bReseg" title="用已儲存的分析結果重算，不讀影片">重算</button>
-          <button type="button" class="ghost" id="bParts">重排分組點</button>
+          <button type="button" class="ghost" id="bParts">恢復自動分組</button>
+          <button type="button" class="ghost" id="bAuto">清掉手動修改</button>
           <button type="button" class="ghost" id="bRerun">重新分析</button>
         </div>
         <div id="envBox" class="note" hidden></div>
