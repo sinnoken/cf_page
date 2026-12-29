@@ -3,8 +3,8 @@
 function modelCard() {
   const dlg = $('#asrDlg'),
     lock = v => {
-      for (const id of ['asrDl', 'asrDirIn', 'asrFilesIn']) $('#' + id).disabled = v;
-      for (const id of ['asrDir', 'asrFiles']) $('#' + id).classList.toggle('off', v);
+      for (const id of ['asrDl', 'asrDirIn']) $('#' + id).disabled = v;
+      $('#asrDir').classList.toggle('off', v);
     };
   return new Promise(async (res, rej) => {
     const g = await gpuF16();
@@ -43,7 +43,7 @@ function modelCard() {
       }
     };
     $('#asrDl').onclick = () => run(() => qwDownload(prog, sig));
-    $('#asrDirIn').onchange = $('#asrFilesIn').onchange = e => {
+    $('#asrDirIn').onchange = e => {
       const files = [...e.target.files];
       e.target.value = ''; // so the same choice can be made again
       if (files.length) run(() => qwFromFolder(files, prog, sig));

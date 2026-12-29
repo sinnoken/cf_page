@@ -75,7 +75,7 @@ function fileErr(e, where) {
     return e;
   return new Error(
     `瀏覽器拒絕讀取${where}。常見原因：檔案在 iCloud／OneDrive 等雲端資料夾、還沒下載到本機；選取後檔案又被移動或修改；或選的資料夾裡檔案太多。` +
-      `請把模型檔放到一個本機的新資料夾（例如「下載」裡），只選那個資料夾，或直接選那 ${QW.files.length} 個檔案；也可以改用「從 Hugging Face 下載」。`
+      `請把模型檔放到一個本機的新資料夾（例如「下載」裡），再選那個資料夾；也可以改用「從 Hugging Face 下載」。`
   );
 }
 async function qwGet(n) {
@@ -203,9 +203,7 @@ async function qwFromFolder(list, onProg, sig) {
   for (const f of list) if (QW.files.some(([n]) => n === f.name)) by[f.name] = f;
   const miss = QW.files.filter(([n, size]) => !by[n] || by[n].size !== size).map(([n]) => n);
   if (miss.length)
-    throw new Error(
-      '缺少或大小不對：' + miss.join('、') + '。請選含有這 ' + QW.files.length + ' 個模型檔的資料夾，或直接選這些檔案。'
-    );
+    throw new Error('缺少或大小不對：' + miss.join('、') + '。請選含有這 ' + QW.files.length + ' 個模型檔的資料夾。');
   try {
     await qwDB();
   } catch (e) {

@@ -1239,7 +1239,6 @@ body.app .work > .prog {
   <div class="asrbtn">
     <button id="asrDl">從 Hugging Face 下載<small>需要連線一次，約 0.88 GB</small></button>
     <label class="btn ghost" id="asrDir">從資料夾載入<small>已經有模型檔，或連不上 Hugging Face 時。全程不用連線</small><input type="file" id="asrDirIn" class="vh" webkitdirectory multiple></label>
-    <label class="btn ghost" id="asrFiles">直接選模型檔<small>資料夾讀取失敗時，選那 8 個檔案（可多選）</small><input type="file" id="asrFilesIn" class="vh" multiple></label>
   </div>
   <details class="asrsh"><summary>用腳本下載到本機資料夾</summary>
     <ol class="note"><li>選系統，複製腳本：<div class="row" style="margin:6px 0"><select id="asrSys" aria-label="系統"><option value="win">Windows</option><option value="mac">Mac／Linux</option></select><button type="button" class="ghost" id="asrShCopy">複製腳本</button></div><textarea id="asrSh" aria-label="下載腳本" readonly spellcheck="false" wrap="off" style="min-height:110px;font:12px/1.5 ui-monospace,Consolas,monospace"></textarea></li>
@@ -3786,7 +3785,7 @@ class Feat {
   }
 }
 /* ---------- performance log (local only; user copies it back to Claude) ---------- */
-const VER = '2026-12-29e';
+const VER = '2026-12-29f';
 // the log survives version updates (the time estimates calibrate on it); PERF_FMT changes only when its shape changes
 const PERF_FMT = 1;
 const PERF = (() => {
@@ -5132,7 +5131,7 @@ function fileErr(e, where) {
     return e;
   return new Error(
     `瀏覽器拒絕讀取${where}。常見原因：檔案在 iCloud／OneDrive 等雲端資料夾、還沒下載到本機；選取後檔案又被移動或修改；或選的資料夾裡檔案太多。` +
-      `請把模型檔放到一個本機的新資料夾（例如「下載」裡），只選那個資料夾，或直接選那 ${QW.files.length} 個檔案；也可以改用「從 Hugging Face 下載」。`
+      `請把模型檔放到一個本機的新資料夾（例如「下載」裡），再選那個資料夾；也可以改用「從 Hugging Face 下載」。`
   );
 }
 async function qwGet(n) {
@@ -5260,9 +5259,7 @@ async function qwFromFolder(list, onProg, sig) {
   for (const f of list) if (QW.files.some(([n]) => n === f.name)) by[f.name] = f;
   const miss = QW.files.filter(([n, size]) => !by[n] || by[n].size !== size).map(([n]) => n);
   if (miss.length)
-    throw new Error(
-      '缺少或大小不對：' + miss.join('、') + '。請選含有這 ' + QW.files.length + ' 個模型檔的資料夾，或直接選這些檔案。'
-    );
+    throw new Error('缺少或大小不對：' + miss.join('、') + '。請選含有這 ' + QW.files.length + ' 個模型檔的資料夾。');
   try {
     await qwDB();
   } catch (e) {
@@ -9919,8 +9916,8 @@ $('#slSplit').onclick = () => {
 function modelCard() {
   const dlg = $('#asrDlg'),
     lock = v => {
-      for (const id of ['asrDl', 'asrDirIn', 'asrFilesIn']) $('#' + id).disabled = v;
-      for (const id of ['asrDir', 'asrFiles']) $('#' + id).classList.toggle('off', v);
+      for (const id of ['asrDl', 'asrDirIn']) $('#' + id).disabled = v;
+      $('#asrDir').classList.toggle('off', v);
     };
   return new Promise(async (res, rej) => {
     const g = await gpuF16();
@@ -9959,7 +9956,7 @@ function modelCard() {
       }
     };
     $('#asrDl').onclick = () => run(() => qwDownload(prog, sig));
-    $('#asrDirIn').onchange = $('#asrFilesIn').onchange = e => {
+    $('#asrDirIn').onchange = e => {
       const files = [...e.target.files];
       e.target.value = ''; // so the same choice can be made again
       if (files.length) run(() => qwFromFolder(files, prog, sig));
