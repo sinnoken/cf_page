@@ -188,10 +188,16 @@ function qwDecode(Q, ids) {
   return new TextDecoder().decode(new Uint8Array(bytes));
 }
 const qwJSON = b => JSON.parse(new TextDecoder().decode(b));
+// the file has ' Current' and ' time' where the model was trained with 'system' and 'user' (Qwen's own chat template)
+function qwPrompt(pc) {
+  const is = { 9125: 8948, 882: 872 };
+  pc.prompt.prefix_ids = pc.prompt.prefix_ids.map(i => is[i] || i);
+  return pc;
+}
 // get(name) → Uint8Array; ort: the onnxruntime-web (or -node) module; ep: execution provider
 // mel: Float32Array(128×201), or null to read mel_filters.json through get
 async function qwLoad(get, ort, ep = 'webgpu', mel = null) {
-  const pc = qwJSON(await get('prompt_config.json')),
+  const pc = qwPrompt(qwJSON(await get('prompt_config.json'))),
     voc = qwJSON(await get('vocab.json')),
     inv = [];
   for (const [t, i] of Object.entries(voc)) inv[i] = t;
@@ -216,11 +222,11 @@ function qwEmbedRow(Q, id, dst, off) {
     b = id * H;
   for (let j = 0; j < H; j++) dst[off + j] = f2h(Q.emb[b + j] * s);
 }
-// tail repetition: the last p tokens repeated r times (p ≤ 12)
+// tail repetition: the last p tokens repeated r times (a sentence of up to 60 tokens: three times)
 function qwRepeats(ids) {
   const n = ids.length;
-  for (let p = 1; p <= 12; p++) {
-    const r = p === 1 ? 12 : p <= 3 ? 6 : 4;
+  for (let p = 1; p <= 60; p++) {
+    const r = p === 1 ? 12 : p <= 3 ? 6 : p <= 12 ? 4 : 3;
     if (n < p * r) continue;
     let ok = true;
     for (let k = 1; k < r && ok; k++)
@@ -229,7 +235,7 @@ function qwRepeats(ids) {
   }
   return 0;
 }
-// pcm: mono 16 kHz Float32Array (≤ ~30 s); lang: 'ja' | 'zh' | 'en' | … | null (auto)
+// pcm: mono 16 kHz Float32Array (≤ 60 s); lang: 'ja' | 'zh' | 'en' | … | null (auto)
 // opt.maxNew overrides the generation limit (a rerun of a piece that hit it)
 // A failure inside the model is marked (e.gpu): its sessions may be unusable afterwards
 async function qwRun(Q, pcm, lang, sig, opt) {
@@ -275,7 +281,7 @@ async function qwRun1(Q, pcm, lang, sig, opt, held) {
     position_ids: new ort.Tensor('int64', pos, [1, S])
   }));
   const out = [],
-    maxNew = opt.maxNew || Q.maxNew || Math.min(P.max_new_tokens * 2, 48 + Math.ceil((pcm.length / 16000) * 12)),
+    maxNew = opt.maxNew || Q.maxNew || 48 + Math.ceil((pcm.length / 16000) * 12),
     e1 = new Uint16Array(H);
   let finish = 'max',
     cut = 0;
@@ -318,8 +324,11 @@ async function qwRun1(Q, pcm, lang, sig, opt, held) {
   }
   return { text: qwDecode(Q, body).trim(), finish, tokens: out.length, lang: detected, maxNew };
 }
-/* cut a stretch into 6–20 s pieces at the quietest pauses (20 ms frames), skipping near-silent pieces */
-function qwPieces(pcm, sr = 16000) {
+/* cut a stretch at pauses (20 ms frames), skipping near-silent pieces. long: pieces of 30–60 s, cut at the longest pause: the
+   model hears more at once, which it is made for, so there are fewer mistakes and a name is written the same way throughout; but
+   times estimated from the text get far too rough, so only where FA works them out. Otherwise 6–20 s, at the first pause.
+   Known text is cut again the same way for its times (alignText): a change here needs a new kind of cut, not a changed one */
+function qwPieces(pcm, long = false, sr = 16000) {
   const F = sr / 50,
     n = Math.floor(pcm.length / F),
     db = new Float32Array(n);
@@ -338,35 +347,43 @@ function qwPieces(pcm, sr = 16000) {
     p10 = srt[Math.floor(n * 0.1)] ?? -100,
     p50 = srt[Math.floor(n * 0.5)] ?? -100,
     thr = p10 + 0.35 * (p50 - p10),
+    max = long ? 3000 : 1000,
     out = [];
   let a = 0;
   while (a < n) {
-    if (n - a <= 1000) {
+    if (n - a <= max) {
       out.push([a, n]);
       break;
     }
     let cutAt = -1;
-    for (let i = a + 300, run = 0; i < Math.min(n, a + 1000); i++) {
-      run = sm[i] < thr ? run + 1 : 0;
-      if (run >= 15) {
-        let j = i;
-        while (j + 1 < n && sm[j + 1] < thr && j - i < 50) j++;
-        cutAt = Math.round((i - run + 1 + j) / 2);
-        break;
+    if (long)
+      for (let i = a + 1500, run = 0, best = 14; i < Math.min(n, a + max); i++) {
+        run = sm[i] < thr ? run + 1 : 0;
+        if (run > best) ((best = run), (cutAt = i - (run >> 1)));
       }
-    }
+    else
+      for (let i = a + 300, run = 0; i < Math.min(n, a + max); i++) {
+        run = sm[i] < thr ? run + 1 : 0;
+        if (run >= 15) {
+          let j = i;
+          while (j + 1 < n && sm[j + 1] < thr && j - i < 50) j++;
+          cutAt = Math.round((i - run + 1 + j) / 2);
+          break;
+        }
+      }
     if (cutAt < 0) {
       let mv = Infinity;
-      for (let i = a + 600; i < Math.min(n, a + 1000); i++) if (sm[i] < mv) ((mv = sm[i]), (cutAt = i));
+      for (let i = a + (long ? 1500 : 600); i < Math.min(n, a + max); i++) if (sm[i] < mv) ((mv = sm[i]), (cutAt = i));
     }
     out.push([a, cutAt]);
     a = cutAt;
   }
   return out
     .filter(([s, e]) => {
-      let loud = 0;
-      for (let i = s; i < e; i++) if (sm[i] > thr + 6) loud++;
-      return loud >= 25;
+      let loud = 0,
+        up = 0; // about as loud as the rest: over steady loud music, speech hardly stands out
+      for (let i = s; i < e; i++) ((loud += sm[i] > thr + 6), (up += sm[i] > Math.max(p50 - 12, -50)));
+      return loud >= 25 || up > (e - s) / 2;
     })
     .map(([s, e]) => [(s * F) / sr, (e * F) / sr]);
 }

@@ -1279,7 +1279,7 @@ body.app .work > .prog {
   <h2 id="asrH">轉錄需要先載入模型</h2>
   <p>MC 和歌詞都用同一個模型 Qwen3-ASR-0.6B（Apache-2.0）。只需要載入一次，之後離線也能用。</p>
   <ul class="asrinfo"><li id="asrGpu">檢查 GPU 中…</li><li id="asrSize"></li><li id="asrSpace"></li></ul>
-  <label class="sm" style="display:flex;flex-wrap:nowrap;gap:8px;align-items:flex-start;margin:12px 0"><input type="checkbox" id="asrFa" checked style="flex:none;width:auto;min-height:0;margin:4px 0 0"><span>一起裝字幕對時模型（1.05 GB）：轉錄後自動再對一次聲音，多花一點時間，字幕時間更準。不裝也能轉錄，時間用估算。</span></label>
+  <label class="sm" style="display:flex;flex-wrap:nowrap;gap:8px;align-items:flex-start;margin:12px 0"><input type="checkbox" id="asrFa" checked style="flex:none;width:auto;min-height:0;margin:4px 0 0"><span>一起裝字幕對時模型（1.05 GB）：轉錄後自動再對一次聲音，字幕時間更準；轉錄時也會一次聽長一點，錯字較少。會多花一點時間。不裝也能轉錄，時間用估算。</span></label>
   <div class="asrbtn">
     <button id="asrDl">從 Hugging Face 下載<small id="asrDlS"></small></button>
     <label class="btn ghost" id="asrDir">從資料夾載入<small>已經有模型檔，或連不上 Hugging Face 時。全程不用連線</small><input type="file" id="asrDirIn" class="vh" webkitdirectory multiple></label>
@@ -3987,7 +3987,7 @@ class Feat {
   }
 }
 /* ---------- performance log (local only; user copies it back to Claude) ---------- */
-const VER = '2026-12-29l';
+const VER = '2026-12-29m';
 // the log survives version updates (the time estimates calibrate on it); PERF_FMT changes only when its shape changes
 const PERF_FMT = 1;
 const PERF = (() => {
@@ -5055,10 +5055,16 @@ function qwDecode(Q, ids) {
   return new TextDecoder().decode(new Uint8Array(bytes));
 }
 const qwJSON = b => JSON.parse(new TextDecoder().decode(b));
+// the file has ' Current' and ' time' where the model was trained with 'system' and 'user' (Qwen's own chat template)
+function qwPrompt(pc) {
+  const is = { 9125: 8948, 882: 872 };
+  pc.prompt.prefix_ids = pc.prompt.prefix_ids.map(i => is[i] || i);
+  return pc;
+}
 // get(name) → Uint8Array; ort: the onnxruntime-web (or -node) module; ep: execution provider
 // mel: Float32Array(128×201), or null to read mel_filters.json through get
 async function qwLoad(get, ort, ep = 'webgpu', mel = null) {
-  const pc = qwJSON(await get('prompt_config.json')),
+  const pc = qwPrompt(qwJSON(await get('prompt_config.json'))),
     voc = qwJSON(await get('vocab.json')),
     inv = [];
   for (const [t, i] of Object.entries(voc)) inv[i] = t;
@@ -5083,11 +5089,11 @@ function qwEmbedRow(Q, id, dst, off) {
     b = id * H;
   for (let j = 0; j < H; j++) dst[off + j] = f2h(Q.emb[b + j] * s);
 }
-// tail repetition: the last p tokens repeated r times (p ≤ 12)
+// tail repetition: the last p tokens repeated r times (a sentence of up to 60 tokens: three times)
 function qwRepeats(ids) {
   const n = ids.length;
-  for (let p = 1; p <= 12; p++) {
-    const r = p === 1 ? 12 : p <= 3 ? 6 : 4;
+  for (let p = 1; p <= 60; p++) {
+    const r = p === 1 ? 12 : p <= 3 ? 6 : p <= 12 ? 4 : 3;
     if (n < p * r) continue;
     let ok = true;
     for (let k = 1; k < r && ok; k++)
@@ -5096,7 +5102,7 @@ function qwRepeats(ids) {
   }
   return 0;
 }
-// pcm: mono 16 kHz Float32Array (≤ ~30 s); lang: 'ja' | 'zh' | 'en' | … | null (auto)
+// pcm: mono 16 kHz Float32Array (≤ 60 s); lang: 'ja' | 'zh' | 'en' | … | null (auto)
 // opt.maxNew overrides the generation limit (a rerun of a piece that hit it)
 // A failure inside the model is marked (e.gpu): its sessions may be unusable afterwards
 async function qwRun(Q, pcm, lang, sig, opt) {
@@ -5142,7 +5148,7 @@ async function qwRun1(Q, pcm, lang, sig, opt, held) {
     position_ids: new ort.Tensor('int64', pos, [1, S])
   }));
   const out = [],
-    maxNew = opt.maxNew || Q.maxNew || Math.min(P.max_new_tokens * 2, 48 + Math.ceil((pcm.length / 16000) * 12)),
+    maxNew = opt.maxNew || Q.maxNew || 48 + Math.ceil((pcm.length / 16000) * 12),
     e1 = new Uint16Array(H);
   let finish = 'max',
     cut = 0;
@@ -5185,8 +5191,11 @@ async function qwRun1(Q, pcm, lang, sig, opt, held) {
   }
   return { text: qwDecode(Q, body).trim(), finish, tokens: out.length, lang: detected, maxNew };
 }
-/* cut a stretch into 6–20 s pieces at the quietest pauses (20 ms frames), skipping near-silent pieces */
-function qwPieces(pcm, sr = 16000) {
+/* cut a stretch at pauses (20 ms frames), skipping near-silent pieces. long: pieces of 30–60 s, cut at the longest pause: the
+   model hears more at once, which it is made for, so there are fewer mistakes and a name is written the same way throughout; but
+   times estimated from the text get far too rough, so only where FA works them out. Otherwise 6–20 s, at the first pause.
+   Known text is cut again the same way for its times (alignText): a change here needs a new kind of cut, not a changed one */
+function qwPieces(pcm, long = false, sr = 16000) {
   const F = sr / 50,
     n = Math.floor(pcm.length / F),
     db = new Float32Array(n);
@@ -5205,35 +5214,43 @@ function qwPieces(pcm, sr = 16000) {
     p10 = srt[Math.floor(n * 0.1)] ?? -100,
     p50 = srt[Math.floor(n * 0.5)] ?? -100,
     thr = p10 + 0.35 * (p50 - p10),
+    max = long ? 3000 : 1000,
     out = [];
   let a = 0;
   while (a < n) {
-    if (n - a <= 1000) {
+    if (n - a <= max) {
       out.push([a, n]);
       break;
     }
     let cutAt = -1;
-    for (let i = a + 300, run = 0; i < Math.min(n, a + 1000); i++) {
-      run = sm[i] < thr ? run + 1 : 0;
-      if (run >= 15) {
-        let j = i;
-        while (j + 1 < n && sm[j + 1] < thr && j - i < 50) j++;
-        cutAt = Math.round((i - run + 1 + j) / 2);
-        break;
+    if (long)
+      for (let i = a + 1500, run = 0, best = 14; i < Math.min(n, a + max); i++) {
+        run = sm[i] < thr ? run + 1 : 0;
+        if (run > best) ((best = run), (cutAt = i - (run >> 1)));
       }
-    }
+    else
+      for (let i = a + 300, run = 0; i < Math.min(n, a + max); i++) {
+        run = sm[i] < thr ? run + 1 : 0;
+        if (run >= 15) {
+          let j = i;
+          while (j + 1 < n && sm[j + 1] < thr && j - i < 50) j++;
+          cutAt = Math.round((i - run + 1 + j) / 2);
+          break;
+        }
+      }
     if (cutAt < 0) {
       let mv = Infinity;
-      for (let i = a + 600; i < Math.min(n, a + 1000); i++) if (sm[i] < mv) ((mv = sm[i]), (cutAt = i));
+      for (let i = a + (long ? 1500 : 600); i < Math.min(n, a + max); i++) if (sm[i] < mv) ((mv = sm[i]), (cutAt = i));
     }
     out.push([a, cutAt]);
     a = cutAt;
   }
   return out
     .filter(([s, e]) => {
-      let loud = 0;
-      for (let i = s; i < e; i++) if (sm[i] > thr + 6) loud++;
-      return loud >= 25;
+      let loud = 0,
+        up = 0; // about as loud as the rest: over steady loud music, speech hardly stands out
+      for (let i = s; i < e; i++) ((loud += sm[i] > thr + 6), (up += sm[i] > Math.max(p50 - 12, -50)));
+      return loud >= 25 || up > (e - s) / 2;
     })
     .map(([s, e]) => [(s * F) / sr, (e * F) / sr]);
 }
@@ -5643,6 +5660,7 @@ const TX = {
   running: false,
   aligning: false,
   fetching: false,
+  short: false,
   done: 0,
   total: 0
 }; // fetching: the model is being downloaded or copied
@@ -5721,7 +5739,7 @@ async function alignText(jobs) {
         lines = S.text.lines.filter(l => midOf(l) >= j.s && midOf(l) < j.e),
         out = [];
       const own = lines.map(l => ({ s: l.s - j.s, e: l.e - j.s, l }));
-      for (const { a, z, own: mine } of alignPieces(qwPieces(pcm), own, j.e - j.s)) {
+      for (const { a, z, own: mine } of alignPieces(qwPieces(pcm, j.long), own, j.e - j.s)) {
         signal.throwIfAborted();
         const got = sec + a,
           left = got > 5 ? `，約還要 ${fmtD((((ms0() - t1) / 1000) * (all - got)) / got)}` : '';
@@ -5820,9 +5838,11 @@ function toLines(text, a, z, flag) {
    rest of the range (a known language goes into the prompt, which the model's README recommends).
    A piece that hit the length limit runs again with twice the limit; one that looped is split at its
    quietest point and each half runs on its own. */
-async function transcribeRange(Q, src, a, z, lang, sig, onPiece) {
+// long: see qwPieces
+async function transcribeRange(Q, src, a, z, lang, sig, onPiece, long) {
   const pcm = await getRange(src, a, z, sig),
-    P = qwPieces(pcm),
+    P = qwPieces(pcm, long),
+    all = P.reduce((s, p) => s + p[1] - p[0], 0),
     lines = [];
   let code = lang === 'auto' ? null : lang,
     det = null,
@@ -5832,37 +5852,51 @@ async function transcribeRange(Q, src, a, z, lang, sig, onPiece) {
     sig.throwIfAborted();
     return qwRun(Q, x, code, sig, opt);
   };
-  for (const [s, e] of P) {
+  /* one piece → [{ s, e, r }]. A long one in which the model goes round in circles, or writes so little that it must have passed
+     over something (a few quiet sentences between long pauses), is heard again in short pieces. A short one that goes round in
+     circles: its two halves, each by itself, down to 3 s. whole: a long piece, not yet cut short */
+  const hear = async (s, e, whole) => {
     const x = pcm.subarray(Math.round(s * SR), Math.round(e * SR));
     let r = await run(x);
     // a locked language that yields nothing on a loud piece: try once more letting the model detect it
-    if (code && lang === 'auto' && !r.text && e - s > 3) {
+    if (code && lang === 'auto' && !r.text && e - s > 3 && !whole) {
       const c = code;
       code = null;
       r = await run(x);
       code = c;
       reruns++;
     }
-    if (r.finish === 'max') {
-      const r2 = await run(x, { maxNew: r.maxNew * 2 });
-      reruns++;
-      if (r2.finish === 'eos' || r2.text.length > r.text.length) r = r2;
-    } else if (r.finish === 'rep' && e - s >= 6) {
-      const m = qwMid(x),
-        h1 = await run(x.subarray(0, m)),
-        h2 = await run(x.subarray(m));
-      reruns += 2;
-      const both = [h1.text, h2.text].filter(Boolean).join(' ');
-      if (both.length >= r.text.length)
-        r = { ...r, text: both, finish: h1.finish === 'eos' && h2.finish === 'eos' ? 'eos' : 'rep' };
+    if (whole) {
+      // in tokens, so that it holds for any language: talk has 2–3 in a second
+      if (r.finish === 'eos' && r.tokens >= 1.2 * (e - s)) return [{ s, e, r }];
+      const L = [];
+      for (const [u, v] of qwPieces(x)) L.push(...(await hear(s + u, s + v)));
+      reruns += L.length;
+      if (r.finish !== 'eos' || L.reduce((n, p) => n + p.r.text.length, 0) > r.text.length) return L;
+    } else if (r.finish === 'max' || r.finish === 'rep') {
+      if (e - s >= 6) {
+        const m = s + qwMid(x) / SR,
+          L = [...(await hear(s, m)), ...(await hear(m, e))];
+        reruns += 2;
+        if (r.finish === 'max' || L.reduce((n, p) => n + p.r.text.length, 0) >= r.text.length) return L;
+      } else if (r.finish === 'max') {
+        const r2 = await run(x, { maxNew: r.maxNew * 2 });
+        reruns++;
+        if (r2.finish === 'eos' || r2.text.length > r.text.length) r = r2;
+      }
     }
-    if (!code && lang === 'auto' && r.finish === 'eos' && r.text) code = qwCode(Q, r.lang);
-    det = det || r.lang;
-    const txt = toTrad(r.text, r.lang || code),
-      cps = txt.length / Math.max(0.5, e - s),
-      bad = r.finish !== 'eos' || cps > 14 || (e - s > 8 && txt.length < 2);
-    if (txt) lines.push(...toLines(txt, a + s, a + e, bad));
-    onPiece?.(++k / P.length);
+    return [{ s, e, r }];
+  };
+  for (const p of P) {
+    for (const { s, e, r } of await hear(...p, long && p[1] - p[0] > 21)) {
+      if (!code && lang === 'auto' && r.finish === 'eos' && r.text) code = qwCode(Q, r.lang);
+      det = det || r.lang;
+      const txt = toTrad(r.text, r.lang || code),
+        cps = txt.length / Math.max(0.5, e - s),
+        bad = r.finish !== 'eos' || cps > 14 || (e - s > 8 && txt.length < 2);
+      if (txt) lines.push(...toLines(txt, a + s, a + e, bad));
+    }
+    onPiece?.((k += p[1] - p[0]) / all);
   }
   return { lines, lang: code || det, reruns };
 }
@@ -5932,6 +5966,8 @@ async function textRun(jobs) {
 }
 // → what was transcribed, for alignText; nothing when the user has cancelled or the GPU has failed: that can be done later
 async function transcribeQueue() {
+  // exact times follow, so the pieces can be long; not after the GPU has failed on such a one
+  const long = !TX.short && (await faHave());
   let Q,
     jobs = [];
   try {
@@ -5963,24 +5999,41 @@ async function transcribeQueue() {
         loadSec: Q.loadSec
       };
     try {
-      const r = await transcribeRange(Q, S.src, a, z, lang, signal, f => {
-        const next = TX.queue.map(i => S.blocks.find(x => x.id === i)).reduce((s, x) => s + (x ? x.e - x.s : 0), 0);
-        UI.progress(
-          (TX.done + f) / TX.total,
-          `轉錄 MC ${TX.done + 1} / ${TX.total}：${fmt(a)}–${fmt(z)}，約還要 ${fmtD(asrTime((z - a) * (1 - f) + next, Q.ep))}`
-        );
-      });
+      const r = await transcribeRange(
+        Q,
+        S.src,
+        a,
+        z,
+        lang,
+        signal,
+        f => {
+          const next = TX.queue.map(i => S.blocks.find(x => x.id === i)).reduce((s, x) => s + (x ? x.e - x.s : 0), 0);
+          UI.progress(
+            (TX.done + f) / TX.total,
+            `轉錄 MC ${TX.done + 1} / ${TX.total}：${fmt(a)}–${fmt(z)}，約還要 ${fmtD(asrTime((z - a) * (1 - f) + next, Q.ep))}`
+          );
+        },
+        long
+      );
       if (S.docNo !== doc) throw new Error(CANCELLED); // another show was opened
-      docText(a, z, { lang: r.lang || lang, auto: lang === 'auto', at: Date.now(), lines: r.lines });
-      jobs.push({ s: a, e: z });
+      docText(a, z, {
+        lang: r.lang || lang,
+        auto: lang === 'auto',
+        at: Date.now(),
+        ...(long && { long }),
+        lines: r.lines
+      });
+      jobs.push({ s: a, e: z, long });
       L.inferSec = +((ms0() - t0) / 1000).toFixed(1);
       L.chars = r.lines.reduce((s, l) => s + l.t.length, 0);
       L.reruns = r.reruns;
+      L.long = long;
       L.lang = r.lang;
     } catch (e) {
       L.err = String(e.message).slice(0, 200);
       if (e.gpu) {
         dropQwen();
+        TX.short = true;
         TX.queue = [];
         jobs = [];
       }

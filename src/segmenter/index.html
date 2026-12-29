@@ -106,7 +106,7 @@
   <h2 id="asrH">轉錄需要先載入模型</h2>
   <p>MC 和歌詞都用同一個模型 Qwen3-ASR-0.6B（Apache-2.0）。只需要載入一次，之後離線也能用。</p>
   <ul class="asrinfo"><li id="asrGpu">檢查 GPU 中…</li><li id="asrSize"></li><li id="asrSpace"></li></ul>
-  <label class="sm" style="display:flex;flex-wrap:nowrap;gap:8px;align-items:flex-start;margin:12px 0"><input type="checkbox" id="asrFa" checked style="flex:none;width:auto;min-height:0;margin:4px 0 0"><span>一起裝字幕對時模型（1.05 GB）：轉錄後自動再對一次聲音，多花一點時間，字幕時間更準。不裝也能轉錄，時間用估算。</span></label>
+  <label class="sm" style="display:flex;flex-wrap:nowrap;gap:8px;align-items:flex-start;margin:12px 0"><input type="checkbox" id="asrFa" checked style="flex:none;width:auto;min-height:0;margin:4px 0 0"><span>一起裝字幕對時模型（1.05 GB）：轉錄後自動再對一次聲音，字幕時間更準；轉錄時也會一次聽長一點，錯字較少。會多花一點時間。不裝也能轉錄，時間用估算。</span></label>
   <div class="asrbtn">
     <button id="asrDl">從 Hugging Face 下載<small id="asrDlS"></small></button>
     <label class="btn ghost" id="asrDir">從資料夾載入<small>已經有模型檔，或連不上 Hugging Face 時。全程不用連線</small><input type="file" id="asrDirIn" class="vh" webkitdirectory multiple></label>

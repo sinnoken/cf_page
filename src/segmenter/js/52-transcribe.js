@@ -8,6 +8,7 @@ const TX = {
   running: false,
   aligning: false,
   fetching: false,
+  short: false,
   done: 0,
   total: 0
 }; // fetching: the model is being downloaded or copied
@@ -86,7 +87,7 @@ async function alignText(jobs) {
         lines = S.text.lines.filter(l => midOf(l) >= j.s && midOf(l) < j.e),
         out = [];
       const own = lines.map(l => ({ s: l.s - j.s, e: l.e - j.s, l }));
-      for (const { a, z, own: mine } of alignPieces(qwPieces(pcm), own, j.e - j.s)) {
+      for (const { a, z, own: mine } of alignPieces(qwPieces(pcm, j.long), own, j.e - j.s)) {
         signal.throwIfAborted();
         const got = sec + a,
           left = got > 5 ? `，約還要 ${fmtD((((ms0() - t1) / 1000) * (all - got)) / got)}` : '';
@@ -185,9 +186,11 @@ function toLines(text, a, z, flag) {
    rest of the range (a known language goes into the prompt, which the model's README recommends).
    A piece that hit the length limit runs again with twice the limit; one that looped is split at its
    quietest point and each half runs on its own. */
-async function transcribeRange(Q, src, a, z, lang, sig, onPiece) {
+// long: see qwPieces
+async function transcribeRange(Q, src, a, z, lang, sig, onPiece, long) {
   const pcm = await getRange(src, a, z, sig),
-    P = qwPieces(pcm),
+    P = qwPieces(pcm, long),
+    all = P.reduce((s, p) => s + p[1] - p[0], 0),
     lines = [];
   let code = lang === 'auto' ? null : lang,
     det = null,
@@ -197,37 +200,51 @@ async function transcribeRange(Q, src, a, z, lang, sig, onPiece) {
     sig.throwIfAborted();
     return qwRun(Q, x, code, sig, opt);
   };
-  for (const [s, e] of P) {
+  /* one piece → [{ s, e, r }]. A long one in which the model goes round in circles, or writes so little that it must have passed
+     over something (a few quiet sentences between long pauses), is heard again in short pieces. A short one that goes round in
+     circles: its two halves, each by itself, down to 3 s. whole: a long piece, not yet cut short */
+  const hear = async (s, e, whole) => {
     const x = pcm.subarray(Math.round(s * SR), Math.round(e * SR));
     let r = await run(x);
     // a locked language that yields nothing on a loud piece: try once more letting the model detect it
-    if (code && lang === 'auto' && !r.text && e - s > 3) {
+    if (code && lang === 'auto' && !r.text && e - s > 3 && !whole) {
       const c = code;
       code = null;
       r = await run(x);
       code = c;
       reruns++;
     }
-    if (r.finish === 'max') {
-      const r2 = await run(x, { maxNew: r.maxNew * 2 });
-      reruns++;
-      if (r2.finish === 'eos' || r2.text.length > r.text.length) r = r2;
-    } else if (r.finish === 'rep' && e - s >= 6) {
-      const m = qwMid(x),
-        h1 = await run(x.subarray(0, m)),
-        h2 = await run(x.subarray(m));
-      reruns += 2;
-      const both = [h1.text, h2.text].filter(Boolean).join(' ');
-      if (both.length >= r.text.length)
-        r = { ...r, text: both, finish: h1.finish === 'eos' && h2.finish === 'eos' ? 'eos' : 'rep' };
+    if (whole) {
+      // in tokens, so that it holds for any language: talk has 2–3 in a second
+      if (r.finish === 'eos' && r.tokens >= 1.2 * (e - s)) return [{ s, e, r }];
+      const L = [];
+      for (const [u, v] of qwPieces(x)) L.push(...(await hear(s + u, s + v)));
+      reruns += L.length;
+      if (r.finish !== 'eos' || L.reduce((n, p) => n + p.r.text.length, 0) > r.text.length) return L;
+    } else if (r.finish === 'max' || r.finish === 'rep') {
+      if (e - s >= 6) {
+        const m = s + qwMid(x) / SR,
+          L = [...(await hear(s, m)), ...(await hear(m, e))];
+        reruns += 2;
+        if (r.finish === 'max' || L.reduce((n, p) => n + p.r.text.length, 0) >= r.text.length) return L;
+      } else if (r.finish === 'max') {
+        const r2 = await run(x, { maxNew: r.maxNew * 2 });
+        reruns++;
+        if (r2.finish === 'eos' || r2.text.length > r.text.length) r = r2;
+      }
     }
-    if (!code && lang === 'auto' && r.finish === 'eos' && r.text) code = qwCode(Q, r.lang);
-    det = det || r.lang;
-    const txt = toTrad(r.text, r.lang || code),
-      cps = txt.length / Math.max(0.5, e - s),
-      bad = r.finish !== 'eos' || cps > 14 || (e - s > 8 && txt.length < 2);
-    if (txt) lines.push(...toLines(txt, a + s, a + e, bad));
-    onPiece?.(++k / P.length);
+    return [{ s, e, r }];
+  };
+  for (const p of P) {
+    for (const { s, e, r } of await hear(...p, long && p[1] - p[0] > 21)) {
+      if (!code && lang === 'auto' && r.finish === 'eos' && r.text) code = qwCode(Q, r.lang);
+      det = det || r.lang;
+      const txt = toTrad(r.text, r.lang || code),
+        cps = txt.length / Math.max(0.5, e - s),
+        bad = r.finish !== 'eos' || cps > 14 || (e - s > 8 && txt.length < 2);
+      if (txt) lines.push(...toLines(txt, a + s, a + e, bad));
+    }
+    onPiece?.((k += p[1] - p[0]) / all);
   }
   return { lines, lang: code || det, reruns };
 }
@@ -297,6 +314,8 @@ async function textRun(jobs) {
 }
 // → what was transcribed, for alignText; nothing when the user has cancelled or the GPU has failed: that can be done later
 async function transcribeQueue() {
+  // exact times follow, so the pieces can be long; not after the GPU has failed on such a one
+  const long = !TX.short && (await faHave());
   let Q,
     jobs = [];
   try {
@@ -328,24 +347,41 @@ async function transcribeQueue() {
         loadSec: Q.loadSec
       };
     try {
-      const r = await transcribeRange(Q, S.src, a, z, lang, signal, f => {
-        const next = TX.queue.map(i => S.blocks.find(x => x.id === i)).reduce((s, x) => s + (x ? x.e - x.s : 0), 0);
-        UI.progress(
-          (TX.done + f) / TX.total,
-          `轉錄 MC ${TX.done + 1} / ${TX.total}：${fmt(a)}–${fmt(z)}，約還要 ${fmtD(asrTime((z - a) * (1 - f) + next, Q.ep))}`
-        );
-      });
+      const r = await transcribeRange(
+        Q,
+        S.src,
+        a,
+        z,
+        lang,
+        signal,
+        f => {
+          const next = TX.queue.map(i => S.blocks.find(x => x.id === i)).reduce((s, x) => s + (x ? x.e - x.s : 0), 0);
+          UI.progress(
+            (TX.done + f) / TX.total,
+            `轉錄 MC ${TX.done + 1} / ${TX.total}：${fmt(a)}–${fmt(z)}，約還要 ${fmtD(asrTime((z - a) * (1 - f) + next, Q.ep))}`
+          );
+        },
+        long
+      );
       if (S.docNo !== doc) throw new Error(CANCELLED); // another show was opened
-      docText(a, z, { lang: r.lang || lang, auto: lang === 'auto', at: Date.now(), lines: r.lines });
-      jobs.push({ s: a, e: z });
+      docText(a, z, {
+        lang: r.lang || lang,
+        auto: lang === 'auto',
+        at: Date.now(),
+        ...(long && { long }),
+        lines: r.lines
+      });
+      jobs.push({ s: a, e: z, long });
       L.inferSec = +((ms0() - t0) / 1000).toFixed(1);
       L.chars = r.lines.reduce((s, l) => s + l.t.length, 0);
       L.reruns = r.reruns;
+      L.long = long;
       L.lang = r.lang;
     } catch (e) {
       L.err = String(e.message).slice(0, 200);
       if (e.gpu) {
         dropQwen();
+        TX.short = true;
         TX.queue = [];
         jobs = [];
       }
