@@ -3832,7 +3832,7 @@ class Feat {
   }
 }
 /* ---------- performance log (local only; user copies it back to Claude) ---------- */
-const VER = '2026-12-29h';
+const VER = '2026-12-29i';
 // the log survives version updates (the time estimates calibrate on it); PERF_FMT changes only when its shape changes
 const PERF_FMT = 1;
 const PERF = (() => {
@@ -10073,7 +10073,7 @@ for (const b of $$('.cmd button'))
       await navigator.clipboard.writeText(b.previousElementSibling.textContent);
       toast('已複製，把檔名換成你的');
     } catch (_) {
-      getSelection().selectAllChildren(b.previousElementSibling);
+      window.getSelection().selectAllChildren(b.previousElementSibling);
       toast('請按 Ctrl+C 複製');
     }
   };

@@ -98,7 +98,7 @@ for (const b of $$('.cmd button'))
       await navigator.clipboard.writeText(b.previousElementSibling.textContent);
       toast('已複製，把檔名換成你的');
     } catch (_) {
-      getSelection().selectAllChildren(b.previousElementSibling);
+      window.getSelection().selectAllChildren(b.previousElementSibling);
       toast('請按 Ctrl+C 複製');
     }
   };
