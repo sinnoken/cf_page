@@ -19,22 +19,43 @@ const asrLang = () => {
     return 'auto';
   }
 };
+// what to do when the larger model fails: most likely it does not fit on this GPU
+const sizeTip = async size =>
+  size !== '1.7'
+    ? ''
+    : '。1.7B 要比較多顯示卡記憶體，可以到「控制台 › 設定」' +
+      ((await mdlHave(QW['0.6'].files)) ? '改用 0.6B' : '按「安裝模型」加裝 0.6B');
 async function getQwen() {
   if (QWQ) return QWQ;
   if (QWP) return QWP;
   if (!(await qwHave())) await UI.model();
   QWP = (async () => {
     const t0 = ms0(),
+      M = QW[(await mdlUse()) || mdlPick()],
       ort = await ortLib();
-    UI.progress(0, '載入轉錄模型…（約 0.88 GB，第一次較久）');
+    UI.progress(0, `載入轉錄模型 ${M.size}B…（約 ${(M.total / 1e9).toFixed(2)} GB，第一次較久）`);
     const ep = QWCPU ? 'wasm' : 'webgpu';
     if (ep === 'webgpu' && !(await gpuF16()).ok) throw new Error('轉錄需要支援 f16 的 GPU');
     const m = embBytes('qwMel', '/models/qwen_mel_filters.f32').then(
         u => new Float32Array(u.buffer, u.byteOffset, u.byteLength / 4)
       ),
-      Q = await qwLoad(qwGet, ort, ep, await m).finally(() => ep === 'webgpu' && watchGPU());
+      Q = await qwLoad(n => qwGet(M.pre + n), ort, ep, await m, M.H)
+        .catch(e => {
+          PERF.lyr.push({
+            at: new Date().toLocaleString(),
+            kind: 'load',
+            model: M.id,
+            dev: ep,
+            err: String(e.message).slice(0, 200)
+          });
+          perfSave();
+          throw Object.assign(new Error(e.message), { size: M.size });
+        })
+        .finally(() => ep === 'webgpu' && watchGPU());
     Q.loadSec = +((ms0() - t0) / 1000).toFixed(1);
     Q.ep = ep;
+    Q.id = M.id;
+    Q.size = M.size;
     return (QWQ = Q);
   })();
   try {
@@ -78,7 +99,11 @@ async function alignText(jobs) {
       m = await embBytes('qwMel', '/models/qwen_mel_filters.f32'),
       mel = new Float32Array(m.buffer, m.byteOffset, m.byteLength / 4);
     signal.throwIfAborted();
-    A = await faLoad(qwGet, await ortLib(), ep, mel).finally(() => ep === 'webgpu' && watchGPU());
+    const own = await mdlUse(); // the word list is the same in both sizes
+    if (!own) throw new Error('對準也要用到轉錄模型的詞彙檔，請先安裝轉錄模型');
+    A = await faLoad(n => qwGet((n === 'vocab.json' ? QW[own].pre : '') + n), await ortLib(), ep, mel).finally(
+      () => ep === 'webgpu' && watchGPU()
+    );
     L.dev = ep;
     L.loadSec = +((ms0() - t0) / 1000).toFixed(1);
     const t1 = ms0();
@@ -267,10 +292,10 @@ function textState(b) {
   return L.some(l => l.flag) ? 'flag' : 'ok';
 }
 // how long `sec` seconds of talk take on this computer, from its own past runs; before there are any: half their length
-function asrTime(sec, dev) {
-  const L = PERF.lyr.filter(l => l.kind === 'mc' && l.dev === dev && l.inferSec),
+function asrTime(sec, Q) {
+  const L = PERF.lyr.filter(l => l.kind === 'mc' && l.dev === Q.ep && l.model === Q.id && l.inferSec),
     sum = k => L.reduce((s, l) => s + l[k], 0);
-  return L.length ? (sec * sum('inferSec')) / sum('audioSec') : sec / 2;
+  return L.length ? (sec * sum('inferSec')) / sum('audioSec') : Q.size === '1.7' ? sec * 0.8 : sec / 2;
 }
 /* the batch: talk blocks in order, one at a time; the analysis has the GPU first */
 async function transcribe(ids) {
@@ -322,7 +347,7 @@ async function transcribeQueue() {
     Q = await getQwen();
   } catch (e) {
     TX.queue = [];
-    if (e.message !== CANCELLED) UI.notice('無法載入轉錄模型：' + e.message, true);
+    if (e.message !== CANCELLED) UI.notice('無法載入轉錄模型：' + e.message + (await sizeTip(e.size)), true);
     return [];
   }
   const lang = asrLang();
@@ -341,7 +366,7 @@ async function transcribeQueue() {
       L = {
         at: new Date().toLocaleString(),
         kind: 'mc',
-        model: 'qwen3-asr-0.6b',
+        model: Q.id,
         dev: Q.ep,
         audioSec: +(z - a).toFixed(1),
         loadSec: Q.loadSec
@@ -358,7 +383,7 @@ async function transcribeQueue() {
           const next = TX.queue.map(i => S.blocks.find(x => x.id === i)).reduce((s, x) => s + (x ? x.e - x.s : 0), 0);
           UI.progress(
             (TX.done + f) / TX.total,
-            `轉錄 MC ${TX.done + 1} / ${TX.total}：${fmt(a)}–${fmt(z)}，約還要 ${fmtD(asrTime((z - a) * (1 - f) + next, Q.ep))}`
+            `轉錄 MC ${TX.done + 1} / ${TX.total}：${fmt(a)}–${fmt(z)}，約還要 ${fmtD(asrTime((z - a) * (1 - f) + next, Q))}`
           );
         },
         long
@@ -389,7 +414,7 @@ async function transcribeQueue() {
       else
         UI.notice(
           `轉錄失敗${e.gpu ? '，已停止（再按一次會重新載入模型並繼續）' : ''}：` +
-            (e.gpu ? await gpuWhy(e, t0) : e.message),
+            (e.gpu ? (await gpuWhy(e, t0)) + (await sizeTip(Q.size)) : e.message),
           true
         );
     }
@@ -414,11 +439,13 @@ async function lyricSnippet(b, a, z) {
     doc = S.docNo,
     src = S.src,
     t0 = ms0(),
-    L = { at: new Date().toLocaleString(), kind: 'lyric', model: 'qwen3-asr-0.6b', audioSec: +(z - a).toFixed(1) };
+    L = { at: new Date().toLocaleString(), kind: 'lyric', audioSec: +(z - a).toFixed(1) };
   UI.lyric('載入模型中…');
   try {
     const Q = await getQwen();
     L.dev = Q.ep;
+    L.model = Q.id;
+    L.size = Q.size;
     UI.lyric(`辨識 ${fmt(a)} – ${fmt(z)} 中…`);
     const r = await transcribeRange(Q, src, a, z, asrLang(), signal),
       lyric = r.lines.map(l => l.t).join(' ') || '（沒有辨識出文字）';
@@ -431,7 +458,11 @@ async function lyricSnippet(b, a, z) {
     L.err = String(e.message).slice(0, 200);
     if (e.gpu) dropQwen();
     if (S.docNo === doc)
-      UI.lyric(e.message === CANCELLED ? '已取消' : '辨識失敗：' + (e.gpu ? await gpuWhy(e, t0) : e.message));
+      UI.lyric(
+        e.message === CANCELLED
+          ? '已取消'
+          : '辨識失敗：' + (e.gpu ? await gpuWhy(e, t0) : e.message) + (await sizeTip(e.gpu ? L.size : e.size))
+      );
   } finally {
     TX.lyric = null;
     PERF.lyr.push(L);

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { app } from './load.mjs';
-const X = app(['S', 'UI', 'FA', 'QW', 'faUnits', 'faEncode', 'faOrder', 'faPads', 'faLines', 'docTimes', 'textUntimed', 'alignPieces', 'subCues', 'mdlFiles', 'qwScript', 'qwFromFolder', 'mdlSize']),
+const X = app(['S', 'UI', 'FA', 'QW', 'faUnits', 'faEncode', 'faOrder', 'faPads', 'faLines', 'docTimes', 'textUntimed', 'alignPieces', 'subCues', 'mdlFiles', 'mdlFind', 'qwScript', 'qwFromFolder', 'mdlSize']),
   plain = x => JSON.parse(JSON.stringify(x));
 X.UI.save = () => {};
 test('each CJK character and each word gets a time, marks do not', () => {
@@ -46,13 +46,29 @@ test('new times go to sentences that are still there; a corrected text stays', (
 });
 test('the script fetches the extra file only when it is wanted', () => {
   for (const s of ['win', 'mac']) {
-    assert.ok(X.qwScript(s, X.mdlFiles(true)).includes(X.FA.file[0] + ' ' + X.FA.file[2] + ' ' + X.FA.file[3]));
-    assert.ok(!X.qwScript(s, X.mdlFiles(false)).includes(X.FA.file[0]));
-    assert.ok(X.qwScript(s, X.mdlFiles(false)).includes(X.QW.repo + 'vocab.json'));
+    const go = (size, fa) => X.qwScript(s, X.mdlFiles(size, fa), X.QW[size].name);
+    assert.ok(go('0.6', true).includes(X.FA.file[0] + ' ' + X.FA.file[2] + ' ' + X.FA.file[3]));
+    assert.ok(!go('0.6', false).includes(X.FA.file[0]));
+    assert.ok(go('0.6', false).includes(X.QW['0.6'].repo + 'vocab.json') && go('0.6', false).includes('Qwen3-ASR-0.6B'));
+    // the larger one: its own folder and files, under their plain names there
+    const big = go('1.7', false);
+    assert.ok(/Downloads.Qwen3-ASR-1\.7B/.test(big) && !big.includes('Qwen3-ASR-0.6B') && !big.includes('1.7/'));
+    for (const [, , sha, url, own] of X.QW['1.7'].files) assert.ok(big.includes(`${own} ${sha} ${url}`));
   }
 });
-test('a folder without the extra file is refused when only that one is missing', async () => {
-  await assert.rejects(X.qwFromFolder(X.QW.files.map(([name, size]) => ({ name, size })), () => {}, new AbortController().signal, true), /沒有字幕對時模型/);
+test('picked folders: each size is found in its own folder, the one asked for first; an incomplete one is refused', async () => {
+  const dir = (size, d) => X.QW[size].files.map(([, bytes, , , own]) => ({ name: own, size: bytes, webkitRelativePath: `m/${d}/${own}` })),
+    fa = { name: 'model_q4.onnx', size: X.FA.file[1], webkitRelativePath: 'm/x/model_q4.onnx' }, both = [...dir('0.6', 'a'), ...dir('1.7', 'b'), fa];
+  for (const size of ['0.6', '1.7']) {
+    const r = X.mdlFind(both, size); assert.equal(r.size, size); assert.equal(r.fa, true);
+    for (const [n] of X.QW[size].files) assert.match(r.by[n].webkitRelativePath, size === '0.6' ? /^m\/a/ : /^m\/b/);
+  }
+  assert.equal(X.mdlFind(dir('0.6', 'a'), '1.7').size, '0.6'); // only the other one is there
+  assert.equal(X.mdlFind(dir('0.6', 'a').slice(1), '0.6').size, null);
+  const no = L => X.qwFromFolder(L, () => {}, new AbortController().signal, '1.7');
+  await assert.rejects(no(dir('1.7', 'b').slice(1)), /1\.7B 的檔案缺少或大小不對：encoder\.fp16\.onnx/);
+  await assert.rejects(no([{ name: 'a.txt', size: 3 }]), /沒有完整的轉錄模型/);
+  assert.equal(new Set([...X.QW['0.6'].files, ...X.QW['1.7'].files].map(f => f[0])).size, 16); // stored side by side
 });
 test('a sentence is heard with all the sound it may be in', () => {
   const g = (P, L) => plain(X.alignPieces(P, L.map(([s, e], l) => ({ s, e, l })), 60)).map(x => [x.a, x.z, x.own.map(o => o.l)]);

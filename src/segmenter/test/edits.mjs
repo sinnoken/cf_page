@@ -479,10 +479,10 @@ await check('a row clicked while an analysis is running is marked at once; the l
 await check('the first screen says which model needs installing, opens its card, and knows when it is there', async () => {
   await fresh(); const now = () => ev(() => [document.querySelector('#mdl0T').textContent.trim(), document.querySelector('#mdl0B').hidden ? '' : document.querySelector('#mdl0B').textContent]);
   await until(() => !document.querySelector('#mdl0B').hidden); assert.deepEqual(await now(), ['', '安裝轉錄模型']); await p.click('#mdl0B'); await until(() => document.querySelector('#asrDlg').open); await p.click('#asrClose'); assert.equal(await ev(() => document.querySelector('#empty').hidden), false);
-  await ev(async () => { await __T.qwHave(); const db = await new Promise(r => { const q = indexedDB.open('seg-qwen', 1); q.onsuccess = () => r(q.result); }), tx = db.transaction('f', 'readwrite'), st = tx.objectStore('f'); for (const [n, size] of __T.QW().files) { for (let i = 0; i * 2 ** 26 < size; i++) st.put(new Blob(['x']), n + '#' + i); st.put({ size, n: 1 }, n + '#meta'); } await new Promise(r => (tx.oncomplete = r)); db.close(); });
+  await ev(async () => { await __T.qwHave(); const db = await new Promise(r => { const q = indexedDB.open('seg-qwen', 1); q.onsuccess = () => r(q.result); }), tx = db.transaction('f', 'readwrite'), st = tx.objectStore('f'); for (const [n, size] of __T.QW()['0.6'].files) { for (let i = 0; i * 2 ** 26 < size; i++) st.put(new Blob(['x']), n + '#' + i); st.put({ size, n: 1 }, n + '#meta'); } await new Promise(r => (tx.oncomplete = r)); db.close(); });
   await p.click('#flow summary'); await wait(100); await p.reload(); await p.waitForFunction(() => window.__T); await wait(300); assert.equal(await ev(() => document.querySelector('#flow').open), false); // stays folded
-  assert.deepEqual(await now(), ['✓ 轉錄模型已安裝', '加裝字幕對時模型']);
-  await load(); await click('.acts .icon'); await p.click('#ctab-cfg'); await until(() => !document.querySelector('#mdlRow').hidden); answer = true; await p.click('#mdlDel'); await until(() => document.querySelector('#mdlRow').hidden); await p.click('#conClose');
+  assert.deepEqual(await now(), ['✓ 轉錄模型 0.6B 已安裝', '加裝字幕對時模型']);
+  await load(); await click('.acts .icon'); await p.click('#ctab-cfg'); await until(() => document.querySelector('#mdlList button')); answer = true; await p.click('#mdlList [data-del="0.6"]'); await until(() => !document.querySelector('#mdlList button')); await p.click('#conClose');
 });
 await check('the model card shows a script for the folder, for this system first, the other one a choice away', async () => {
   await fresh(); await ev(() => { __T.modelCard().catch(() => {}); }); await until(() => document.querySelector('#asrDlg').open);
@@ -490,21 +490,31 @@ await check('the model card shows a script for the folder, for this system first
   assert.match(await sh(), /shasum[^]*af2a517a3d87/); await p.select('#asrSys', 'win'); assert.match(await sh(), /af2a517a3d87[^]*curl\.exe/); assert.match(await ev(() => document.querySelector('#asrHow').textContent), /PowerShell/);
   await p.click('#asrClose');
 });
+await check('both sizes: the script and the sizes shown follow the choice; the one in use can be changed and deleted alone', async () => {
+  await fresh(); await ev(() => { __T.modelCard().catch(() => {}); }); await until(() => document.querySelector('#asrDlg').open);
+  const now = () => ev(() => [document.querySelector('#asrSize').textContent.match(/[\d.]+ GB/)?.[0], /Qwen3-ASR-1\.7B/.test(document.querySelector('#asrSh').value), document.querySelector('#asrDirN').textContent, document.querySelector('#asrDl').disabled]);
+  const off = (await now())[3]; assert.deepEqual((await now()).slice(0, 3), ['1.93 GB', false, 'Qwen3-ASR-0.6B']); await p.click('[name=asrSize][value="1.7"]'); assert.deepEqual(await now(), ['3.00 GB', true, 'Qwen3-ASR-1.7B', off]); await p.click('#asrFa'); assert.equal((await now())[0], '1.95 GB'); await p.click('#asrClose');
+  await ev(async () => { await __T.qwHave(); const db = await new Promise(r => { const q = indexedDB.open('seg-qwen', 1); q.onsuccess = () => r(q.result); }), tx = db.transaction('f', 'readwrite'), st = tx.objectStore('f'); for (const s of ['0.6', '1.7']) for (const [n, size] of __T.QW()[s].files) { for (let i = 0; i * 2 ** 26 < size; i++) st.put(new Blob(['x']), n + '#' + i); st.put({ size, n: 1 }, n + '#meta'); } await new Promise(r => (tx.oncomplete = r)); db.close(); });
+  await p.reload(); await p.waitForFunction(() => window.__T); await wait(300); await load(); await click('.acts .icon'); await p.click('#ctab-cfg');
+  const row = () => ev(() => document.querySelector('#mdlList').innerText.replace(/\s+/g, ' ').trim()); assert.equal(await row(), '轉錄 0.6B：0.88 GB，使用中 刪除 轉錄 1.7B：1.95 GB 改用 1.7B 刪除');
+  await p.click('#mdlList [data-use="1.7"]'); await wait(200); assert.equal(await row(), '轉錄 0.6B：0.88 GB 改用 0.6B 刪除 轉錄 1.7B：1.95 GB，使用中 刪除');
+  answer = true; await p.click('#mdlList [data-del="1.7"]'); await wait(400); assert.equal(await row(), '轉錄 0.6B：0.88 GB，使用中 刪除'); await p.click('#mdlList [data-del="0.6"]'); await wait(400); await ev(() => localStorage.removeItem('seg:asrSize')); await p.click('#conClose');
+});
 await check('the speech model can be deleted in the settings; shows and their text stay', async () => {
   await fresh(); await load();
   // pieces with the names of the real ones, but tiny. all: the whole model, else a download that was broken off
   const put = all => ev(async all => { await __T.qwHave(); const db = await new Promise(r => { const q = indexedDB.open('seg-qwen', 1); q.onsuccess = () => r(q.result); }), tx = db.transaction('f', 'readwrite'), st = tx.objectStore('f');
-      for (const [n, size] of __T.QW().files) { for (let i = 0; i * 2 ** 26 < size && (all || i < 2); i++) st.put(new Blob(['x']), n + '#' + i); if (!all) break; st.put({ size, n: 1 }, n + '#meta'); } await new Promise(r => (tx.oncomplete = r)); db.close(); }, all),
-    row = () => ev(() => document.querySelector('#mdlRow').hidden ? '' : document.querySelector('#mdlRow').innerText.replace(/\s+/g, ' ').trim()),
+      for (const [n, size] of __T.QW()['0.6'].files) { for (let i = 0; i * 2 ** 26 < size && (all || i < 2); i++) st.put(new Blob(['x']), n + '#' + i); if (!all) break; st.put({ size, n: 1 }, n + '#meta'); } await new Promise(r => (tx.oncomplete = r)); db.close(); }, all),
+    row = () => ev(() => document.querySelector('#mdlList').innerText.replace(/\s+/g, ' ').trim()),
     cons = async () => { if (await ev(() => !document.querySelector('#console').hidden)) await p.click('#conClose'); await p.click('.acts .icon'); await p.click('#ctab-cfg'); await wait(150); };
-  await cons(); assert.equal(await row(), '');
-  await put(false); await cons(); assert.equal(await row(), '轉錄模型：只下載到一半，占 0.13 GB 刪除模型');
-  await put(true); await cons(); assert.equal(await row(), '轉錄模型：已下載，占 0.88 GB 加裝字幕對時 刪除模型'); assert.equal(await ev(() => __T.qwHave()), true);
+  await cons(); assert.equal(await row(), '還沒有安裝轉錄模型');
+  await put(false); await cons(); assert.equal(await row(), '轉錄 0.6B：0.13 GB，只下載到一半 刪除');
+  await put(true); await cons(); assert.equal(await row(), '轉錄 0.6B：0.88 GB，使用中 刪除'); assert.equal(await ev(() => __T.qwHave()), true);
   // busy: not now. no: nothing happens
-  asked = []; await ev(() => { __T.TX().running = true; }); await p.click('#mdlDel'); await wait(100); assert.deepEqual(asked, []); assert.match(await ev(() => document.querySelector('#toast').textContent), /完成後才能刪除模型/);
-  await ev(() => { __T.TX().running = false; }); answer = false; await p.click('#mdlDel'); await wait(150); assert.match(asked[0], /0\.88 GB.*\n已轉錄的文字和存檔都會留著/); assert.equal(await ev(() => __T.qwHave()), true);
+  asked = []; await ev(() => { __T.TX().running = true; }); await p.click('#mdlList [data-del="0.6"]'); await wait(100); assert.deepEqual(asked, []); assert.match(await ev(() => document.querySelector('#toast').textContent), /完成後才能更換或刪除模型/);
+  await ev(() => { __T.TX().running = false; }); answer = false; await p.click('#mdlList [data-del="0.6"]'); await wait(150); assert.match(asked[0], /0\.88 GB.*\n已轉錄的文字和存檔都會留著/); assert.equal(await ev(() => __T.qwHave()), true);
   const before = await ev(() => JSON.stringify([__S.text, Object.keys(localStorage).sort()]));
-  answer = true; await p.click('#mdlDel'); await until(() => document.querySelector('#mdlRow').hidden);
+  answer = true; await p.click('#mdlList [data-del="0.6"]'); await until(() => !document.querySelector('#mdlList button'));
   assert.equal(await ev(() => __T.qwHave()), false); assert.match(await ev(() => document.querySelector('#toast').textContent), /已刪除/);
   assert.equal(await ev(() => JSON.stringify([__S.text, Object.keys(localStorage).sort()])), before);
   await p.click('#conClose');

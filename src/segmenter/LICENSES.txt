@@ -18,7 +18,7 @@ Apache-2.0
 - Qwen3-ASR-0.6B mel filterbank — Alibaba Qwen, huggingface.co/Qwen/Qwen3-ASR-0.6B
 
 第一次轉錄時才下載，不包含在這個檔案裡 / downloaded on first use, not included here:
-- Qwen3-ASR-0.6B（Apache-2.0），ONNX 版 / ONNX version: huggingface.co/jiangzhuo9357/Qwen3-ASR-0.6B-ONNX（Apache-2.0）
+- Qwen3-ASR-0.6B、1.7B（Apache-2.0），ONNX 版 / ONNX version: huggingface.co/jiangzhuo9357/Qwen3-ASR-0.6B-ONNX、Qwen3-ASR-1.7B-ONNX（Apache-2.0）
 - Qwen3-ForcedAligner-0.6B（Apache-2.0），ONNX 版 / ONNX version: huggingface.co/valoomba/Qwen3-ForcedAligner-0.6B-ONNX（Apache-2.0）
 
 ==============================================================================

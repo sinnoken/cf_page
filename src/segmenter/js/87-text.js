@@ -1,6 +1,7 @@
 /* ---------- text panel: model card, captions, the 文字 section, line editing, the batch box ---------- */
 /* the model card: GPU check, download or folder; resolves when the model files are in place */
-function modelCard() {
+// fa: with the one for subtitle times ticked
+function modelCard(fa) {
   const dlg = $('#asrDlg'),
     lock = v => {
       for (const id of ['asrDl', 'asrDirIn']) $('#' + id).disabled = v;
@@ -20,11 +21,18 @@ function modelCard() {
     $('#asrSpace').textContent = q;
     $('#asrProg').hidden = true;
     $('#asrErr').textContent = '';
-    const add = (await qwHave()) && !(await faHave()), // only the one for subtitle times is missing
-      files = () => (add ? [FA.file] : mdlFiles($('#asrFa').checked));
-    $('#asrH').textContent = add ? '加裝字幕對時模型' : '轉錄需要先載入模型';
-    if (add) $('#asrFa').checked = true;
-    $('#asrFa').disabled = add;
+    const have = new Set(), // what is stored already
+      size = () => dlg.querySelector('[name=asrSize]:checked').value,
+      all = () => mdlFiles(size(), $('#asrFa').checked),
+      left = () => all().filter(([n]) => !have.has(n)),
+      look = async () => {
+        for (const s of Object.keys(QW)) for (const f of mdlFiles(s, true)) if (await mdlHave([f])) have.add(f[0]);
+      };
+    await look();
+    const now = await mdlUse(),
+      use = now && !fa ? Object.keys(QW).find(s => s !== now) : now || mdlPick(); // from the settings: to add the other one
+    for (const r of dlg.querySelectorAll('[name=asrSize]')) r.checked = r.value === use;
+    $('#asrFa').checked = fa || !now || have.has(FA.file[0]);
     const prog = (b, n, all) => {
       $('#asrProg').hidden = false;
       $('#asrBar').style.width = ((100 * b) / all).toFixed(1) + '%';
@@ -36,39 +44,60 @@ function modelCard() {
       lock(true);
       TX.fetching = true;
       try {
-        await f();
-        res();
+        const r = await f();
+        if (r.size) {
+          if (QWQ && QWQ.size !== r.size) await dropQwen();
+          mdlPick(r.size);
+          TX.short = false;
+        }
+        res(r);
         dlg.close();
       } catch (e) {
         $('#asrErr').textContent = e.message;
         lock(false);
+        await look();
+        show();
       } finally {
         TX.fetching = false;
         renderModel();
       }
     };
-    $('#asrDl').onclick = () => run(() => qwDownload(files(), prog, sig));
+    $('#asrDl').onclick = () =>
+      run(async () => {
+        const s = size(),
+          L = left();
+        await qwDownload(L, prog, sig);
+        return { size: L.some(f => f !== FA.file) ? s : null, fa: L.includes(FA.file) };
+      });
     $('#asrDirIn').onchange = e => {
       const files = [...e.target.files];
       e.target.value = ''; // so the same choice can be made again
-      if (files.length) run(() => qwFromFolder(files, prog, sig, add));
+      if (files.length) run(() => qwFromFolder(files, prog, sig, size()));
     };
     const sh = $('#asrSys');
     if (!$('#asrSh').value) sh.value = /Windows/.test(navigator.userAgent) ? 'win' : 'mac'; // the first time
-    $('#asrFa').onchange = () => {
-      const gb = (mdlSize(files()) / 1e9).toFixed(2) + ' GB';
-      $('#asrSize').textContent = `大小：約 ${gb}，存在這個瀏覽器的本機空間`;
-      $('#asrDlS').textContent = `需要連線一次，約 ${gb}`;
-      sh.onchange();
-    };
-    (sh.onchange = () => {
-      $('#asrSh').value = qwScript(sh.value, files());
+    const show = () => {
+      const L = left(),
+        gb = (mdlSize(L) / 1e9).toFixed(2) + ' GB',
+        dir = QW[size()].name;
+      for (const s of Object.keys(QW))
+        $('#asrOwn' + s.replace('.', '')).textContent = QW[s].files.every(([n]) => have.has(n)) ? '（已安裝）' : '';
+      $('#asrFaOwn').textContent = have.has(FA.file[0]) ? '（已安裝）' : '';
+      $('#asrSize').textContent = L.length ? `還要下載約 ${gb}，存在這個瀏覽器的本機空間` : '選的都已經安裝了';
+      $('#asrDlS').textContent = L.length ? `需要連線一次，約 ${gb}` : '沒有要下載的';
+      if (!$('#asrDirIn').disabled) $('#asrDl').disabled = !L.length;
+      // what is missing; when nothing is, everything, for another computer
+      $('#asrSh').value = qwScript(sh.value, L.length ? L : all(), dir);
+      $('#asrDirN').textContent = dir;
+      $('#asrRepo').href = QW[size()].repo.replace('/resolve/', '/tree/').replace(/\/$/, '');
       $('#asrHow').textContent =
         sh.value === 'win'
           ? '按開始鍵，輸入 PowerShell 打開，貼上後按 Enter。'
           : '打開「終端機」（Terminal），貼上後按 Enter。';
-    })();
-    $('#asrFa').onchange();
+    };
+    sh.onchange = $('#asrFa').onchange = show;
+    for (const r of dlg.querySelectorAll('[name=asrSize]')) r.onchange = show;
+    show();
     $('#asrShCopy').onclick = async () => {
       try {
         await navigator.clipboard.writeText($('#asrSh').value);
@@ -87,38 +116,59 @@ function modelCard() {
     dlg.showModal();
   });
 }
-// the settings: how much room the model takes, and a way to be rid of it
+// the settings: which models are here, how much room each takes, which size is in use, and a way to be rid of them
+let mdlHtml = '';
 async function renderModel() {
-  const n = await qwStored(QW.files),
-    f = await qwStored([FA.file]),
-    have = n >= QW.total,
-    fa = f >= FA.file[1];
-  $('#mdl0B').hidden = have && fa; // the first screen
-  $('#mdl0B').textContent = have ? '加裝字幕對時模型' : n ? '繼續安裝轉錄模型' : '安裝轉錄模型';
-  $('#mdl0T').innerHTML = have
-    ? `<span class="ok">✓</span> 轉錄模型已安裝${fa ? '，字幕對時模型已安裝' : ''}`
-    : n
+  const use = await mdlUse(),
+    rows = [];
+  let got = 0; // of a size that is not complete
+  for (const s of Object.keys(QW)) {
+    const ok = await mdlHave(QW[s].files),
+      n = QWMEM && ok ? QW[s].total : await qwStored(QW[s].files);
+    if (!n) continue;
+    if (!ok) got = n;
+    rows.push(
+      `<div class="row sm"><span>轉錄 ${s}B：${(n / 1e9).toFixed(2)} GB${ok ? '' : '，只下載到一半'}${s === use ? '，<b>使用中</b>' : ''}</span>` +
+        (ok && s !== use ? `<button type="button" class="ghost sm" data-use="${s}">改用 ${s}B</button>` : '') +
+        `<button type="button" class="ghost sm" data-del="${s}" aria-label="刪除轉錄 ${s}B">刪除</button></div>`
+    );
+  }
+  const fa = await faHave(),
+    f = QWMEM && fa ? FA.file[1] : await qwStored([FA.file]);
+  if (f)
+    rows.push(
+      `<div class="row sm"><span>字幕對時：${(f / 1e9).toFixed(2)} GB${fa ? '' : '，只下載到一半'}</span>` +
+        `<button type="button" class="ghost sm" data-del="fa" aria-label="刪除字幕對時">刪除</button></div>`
+    );
+  if (QWMEM) rows.push('<p class="note">這個瀏覽器不能存檔，關掉分頁後要再選一次資料夾。</p>');
+  const html = rows.join('') || '<span class="sm mute">還沒有安裝轉錄模型</span>';
+  if (mdlHtml !== html) $('#mdlList').innerHTML = mdlHtml = html; // not under a finger for nothing
+  $('#mdl0B').hidden = !!use && fa; // the first screen
+  $('#mdl0B').textContent = use ? '加裝字幕對時模型' : got ? '繼續安裝轉錄模型' : '安裝轉錄模型';
+  $('#mdl0T').innerHTML = use
+    ? `<span class="ok">✓</span> 轉錄模型 ${use}B 已安裝${fa ? '，字幕對時模型已安裝' : ''}`
+    : got
       ? '轉錄模型只下載到一半'
       : '';
-  $('#mdlRow').hidden = !(n + f);
-  $('#mdlAdd').hidden = !have || fa;
-  TX.fa = fa || (await faHave()); // for the button in the export tab
+  TX.fa = fa && !!use; // for the button in the export tab: it needs the word list of the other one
   UI.update();
-  $('#mdlSize').textContent =
-    `${have ? '已下載' : '只下載到一半'}${fa ? '，含字幕對時' : ''}，占 ${((n + f) / 1e9).toFixed(2)} GB`;
 }
-$('#mdl0B').onclick = $('#mdlAdd').onclick = () =>
-  modelCard().then(
-    async () =>
+$('#mdl0B').onclick = $('#mdlAdd').onclick = e => {
+  if (TX.running || TX.lyric || TX.fetching || QWP) return toast('正在轉錄，完成後才能安裝模型');
+  return modelCard(e?.currentTarget?.id === 'mdl0B').then(
+    async r =>
       toast(
-        !(await faHave())
-          ? '轉錄模型已安裝，沒有裝字幕對時'
-          : textUntimed().length
-            ? '字幕對時模型已安裝。已經轉錄的文字，到「匯出」的「MC 文字」按「對準字幕時間」'
-            : '轉錄和字幕對時模型已安裝'
+        [r.size && `轉錄模型 ${r.size}B`, r.fa && '字幕對時模型'].filter(Boolean).join('和') +
+          '已安裝' +
+          (!(await faHave())
+            ? '，沒有裝字幕對時'
+            : textUntimed().length
+              ? '。已經轉錄的文字，到「匯出」的「MC 文字」按「對準字幕時間」'
+              : '')
       ),
     () => {} // closed without one
   );
+};
 renderModel();
 // the commands in the guide
 for (const b of $$('.cmd button'))
@@ -140,14 +190,26 @@ $('#flow').ontoggle = () => {
     localStorage.setItem('seg:flow', $('#flow').open ? '1' : '0');
   } catch (_) {}
 };
-$('#mdlDel').onclick = async () => {
-  if (S.busy || TX.running || TX.lyric || TX.fetching || QWP) return toast('正在分析或轉錄，完成後才能刪除模型');
-  const gb = (await qwStored(mdlFiles(true))) / 1e9;
-  if (!confirm(`刪除轉錄模型（${gb.toFixed(2)} GB）？\n已轉錄的文字和存檔都會留著，下次轉錄時要再下載一次。`)) return;
+$('#mdlList').onclick = async e => {
+  const { use, del } = e.target.closest('button')?.dataset || {};
+  if (!use && !del) return;
+  if (S.busy || TX.running || TX.lyric || TX.fetching || QWP) return toast('正在分析或轉錄，完成後才能更換或刪除模型');
+  if (use) {
+    mdlPick(use);
+    TX.short = false;
+    await dropQwen();
+    toast(`之後用 ${use}B 轉錄。已經轉錄的文字不會變`);
+    return renderModel();
+  }
+  const files = del === 'fa' ? [FA.file] : QW[del].files,
+    gb = (await qwStored(files)) / 1e9,
+    name = del === 'fa' ? '字幕對時模型' : `轉錄模型 ${del}B`;
+  if (!confirm(`刪除${name}（${gb.toFixed(2)} GB）？\n已轉錄的文字和存檔都會留著，要再用時得重新下載。`)) return;
   try {
-    dropQwen();
-    await qwForget();
-    toast('已刪除轉錄模型');
+    if (del !== 'fa') await dropQwen();
+    TX.short = false;
+    await qwForget(files);
+    toast(`已刪除${name}`);
   } catch (e) {
     toast('刪除失敗：' + e.message, true);
   }

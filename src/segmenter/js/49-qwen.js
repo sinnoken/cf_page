@@ -1,9 +1,24 @@
-/* Qwen3-ASR-0.6B (Alibaba Qwen, Apache-2.0), ONNX layout v2 by jiangzhuo9357 (q4f16, WebGPU with shader-f16).
+/* Qwen3-ASR (Alibaba Qwen, Apache-2.0) in its two sizes, ONNX layout v2 by jiangzhuo9357 (q4f16, WebGPU with shader-f16).
    Pure pipeline: log-mel → encoder → prompt embeddings → greedy decode → text. No DOM here. */
+// a file: name it is stored under, size, SHA-256, where it comes from, its name there and in a folder
+const qwSize = (size, H, rev, files) => {
+  const name = `Qwen3-ASR-${size}B`,
+    repo = `https://huggingface.co/jiangzhuo9357/${name}-ONNX/resolve/${rev}/`,
+    pre = size === '0.6' ? '' : size + '/'; // the files of the first size have always been stored under their bare names
+  return {
+    size,
+    name,
+    id: name.toLowerCase(),
+    repo,
+    pre,
+    H, // width of the embeddings
+    files: files.map(([n, bytes, sha]) => [pre + n, bytes, sha, repo + n, n]),
+    total: files.reduce((s, f) => s + f[1], 0)
+  };
+};
+// the 128×201 Slaney mel filterbank (mel_filters.json) is built into the page. Both have 151,936 tokens, and the same word list
 const QW = {
-  repo: 'https://huggingface.co/jiangzhuo9357/Qwen3-ASR-0.6B-ONNX/resolve/4a01b95fafe2c9e3af77e33c18bbb7de349c62f6/', // pinned revision
-  // name, size, SHA-256
-  files: [
+  0.6: qwSize('0.6', 1024, '4a01b95fafe2c9e3af77e33c18bbb7de349c62f6', [
     ['encoder.fp16.onnx', 376261247, 'af2a517a3d873a401ec9f64a81711e3d780fc8b085fd36f9366f9ac17a54411b'],
     ['decoder_weights.q4f16.data', 344670208, '898d0c82aad4cae494a4241639c73f9c8e79486fea3b4bac918883397b8f0bcc'],
     ['embed_tokens.int8.bin', 155582464, '9ec07c97a15cb9defb675656edeed0370bc3e7b2c478d1eefe6f948fc6516513'],
@@ -12,12 +27,18 @@ const QW = {
     ['decoder_step.q4f16.onnx', 350380, '27f4588874d1e50a539aed8de424107a8b934a1a5b13368c3a36b467ffcf2024'],
     ['decoder_init.q4f16.onnx', 348427, '328a14a46d7284bb6dc5242bc9f6029b013a6f2c42579f9e72dadbaa96ba511d'],
     ['prompt_config.json', 2578, '282e0cba43d48f0799c665e2687bea950cbb090bc1def85578d6cdf369c08970']
-  ], // the 128×201 Slaney mel filterbank (mel_filters.json) is built into the page
-
-  H: 1024,
-  V: 151936
+  ]),
+  1.7: qwSize('1.7', 2048, 'fcc238dfdc95cdcccaa9a7e2c7f5abc2f94f44a7', [
+    ['encoder.fp16.onnx', 639098881, '05be4287756a0ced2da6b12cc41ebb79614e41c4363120a18deffebfd7658281'],
+    ['decoder_weights.q4f16.data', 994869248, 'cba56e70640c232f56aca33fb540d2a931a5c832848c9a53dc8adfc87b4d5186'],
+    ['embed_tokens.int8.bin', 311164928, 'aae6843861877411c99999f37dd6767a14cd1384d14e4ec9a94ca473c4cdc8b4'],
+    ['vocab.json', 2776833, 'ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910'],
+    ['embed_scales.f32.bin', 607744, '043e444f62ed1494b0be68b00d06b237a535ac2f6c42ff2d18aea238dddefe3f'],
+    ['decoder_step.q4f16.onnx', 350828, '91d7a2196f632cba12d963ed33da10748fa525962115f88443c31573e8c7e6f3'],
+    ['decoder_init.q4f16.onnx', 348875, '5dce64943cae837e7725ab5cd6db445c8afcc071a4cf6b3267006d3c157c6e53'],
+    ['prompt_config.json', 2578, '95ee1df705db5dde4a06afa75db3a6cf1d1f6a8171edf3b20b44c9281a7728e2']
+  ])
 };
-QW.total = QW.files.reduce((s, f) => s + f[1], 0);
 // half floats as Uint16 bits
 const f2h = (() => {
   const f = new Float32Array(1),
@@ -196,7 +217,7 @@ function qwPrompt(pc) {
 }
 // get(name) → Uint8Array; ort: the onnxruntime-web (or -node) module; ep: execution provider
 // mel: Float32Array(128×201), or null to read mel_filters.json through get
-async function qwLoad(get, ort, ep = 'webgpu', mel = null) {
+async function qwLoad(get, ort, ep = 'webgpu', mel = null, H = 1024) {
   const pc = qwPrompt(qwJSON(await get('prompt_config.json'))),
     voc = qwJSON(await get('vocab.json')),
     inv = [];
@@ -211,13 +232,21 @@ async function qwLoad(get, ort, ep = 'webgpu', mel = null) {
     kvOut = gpu ? { preferredOutputLocation: { present_keys: 'gpu-buffer', present_values: 'gpu-buffer' } } : {},
     ext = { externalData: [{ path: 'decoder_weights.q4f16.data', data: w }] },
     o = { executionProviders: [ep] };
-  const enc = await ort.InferenceSession.create(await get('encoder.fp16.onnx'), o);
-  const init = await ort.InferenceSession.create(await get('decoder_init.q4f16.onnx'), { ...o, ...ext, ...kvOut });
-  const step = await ort.InferenceSession.create(await get('decoder_step.q4f16.onnx'), { ...o, ...ext, ...kvOut });
-  return { ort, pc, filt, scales, emb, inv, enc, init, step, gpu };
+  const L = [];
+  try {
+    L.push(await ort.InferenceSession.create(await get('encoder.fp16.onnx'), o));
+    for (const n of ['decoder_init', 'decoder_step'])
+      L.push(await ort.InferenceSession.create(await get(n + '.q4f16.onnx'), { ...o, ...ext, ...kvOut }));
+  } catch (e) {
+    // too little memory, most likely: leave it free for the smaller size
+    for (const s of L) await s.release?.()?.catch?.(() => {});
+    throw e;
+  }
+  const [enc, init, step] = L;
+  return { ort, pc, H, filt, scales, emb, inv, enc, init, step, gpu };
 }
 function qwEmbedRow(Q, id, dst, off) {
-  const H = QW.H,
+  const H = Q.H,
     s = Q.scales[id],
     b = id * H;
   for (let j = 0; j < H; j++) dst[off + j] = f2h(Q.emb[b + j] * s);
@@ -257,7 +286,7 @@ function qwFree(t) {
 async function qwRun1(Q, pcm, lang, sig, opt, held) {
   const { ort, pc } = Q,
     P = pc.prompt,
-    H = QW.H,
+    H = Q.H,
     mel = qwMel(pcm, Q.filt);
   if (mel.T < 10) return { text: '', finish: 'short', tokens: 0 };
   const ef = await Q.enc.run({ mel: new ort.Tensor('float32', mel.data, [1, 128, mel.T]) }),

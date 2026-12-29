@@ -1,5 +1,5 @@
 /* ---------- text: MC transcription and lyric snippets with Qwen3-ASR (on demand, GPU only) ----------
-   The model (~0.88 GB) is fetched once from Hugging Face or copied from a local folder into the browser's
+   The model (0.88 or 1.95 GB) is fetched once from Hugging Face or copied from a local folder into the browser's
    IndexedDB, in 64 MB pieces (OPFS is refused on file:// pages); after that it loads with no network. The results are in S.text and, for songs, in b.lyric. */
 const QWLOCAL = LOCAL && new URLSearchParams(location.search).has('qwlocal'),
   QWCPU =
@@ -35,10 +35,25 @@ async function qwTx(mode, f) {
 const qwMeta = n => qwTx('readonly', st => st.get(n + '#meta'));
 const qwPut = (n, i, blob) => qwTx('readwrite', st => st.put(blob, n + '#' + i));
 const qwDone = (n, size) => qwTx('readwrite', st => st.put({ size, n: Math.ceil(size / QW_CH) }, n + '#meta'));
-// the files to have: those of the transcription and, when wanted, the one for exact subtitle times
-const mdlFiles = fa => (fa ? [...QW.files, FA.file] : QW.files),
+// the files to have: those of the transcription in one size and, when wanted, the one for exact subtitle times
+const mdlFiles = (size, fa) => (fa ? [...QW[size].files, FA.file] : QW[size].files),
   mdlSize = L => L.reduce((s, f) => s + f[1], 0);
-const qwHave = () => mdlHave(QW.files),
+// the size to use: the one chosen or installed last, else the one that is there; null: none is
+let MDLP = null; // for when the browser keeps nothing
+const mdlPick = size => {
+  if (size) MDLP = size;
+  try {
+    if (size) localStorage.setItem('seg:asrSize', size);
+    else MDLP = localStorage.getItem('seg:asrSize') || MDLP;
+  } catch (_) {}
+  return QW[MDLP] ? MDLP : '0.6';
+};
+async function mdlUse() {
+  const p = mdlPick();
+  for (const s of [p, ...Object.keys(QW).filter(x => x !== p)]) if (await mdlHave(QW[s].files)) return s;
+  return null;
+}
+const qwHave = async () => !!(await mdlUse()),
   faHave = () => mdlHave([FA.file]);
 async function mdlHave(files) {
   if (QWLOCAL) return true;
@@ -60,10 +75,12 @@ async function qwStored(files) {
   } catch (_) {} // no IndexedDB here: nothing is stored
   return sum;
 }
-// forget the model. What it has transcribed is kept with the shows, not here
-async function qwForget() {
-  QWMEM = null;
-  await qwTx('readwrite', st => st.clear());
+// forget these files. What was transcribed with them is kept with the shows, not here
+async function qwForget(files) {
+  if (QWMEM) for (const [n] of files) delete QWMEM[n];
+  await qwTx('readwrite', st => {
+    for (const [n] of files) st.delete(IDBKeyRange.bound(n + '#', n + '#\uffff'));
+  });
 }
 // read a whole file in 64 MB slices (one huge read can fail on large files)
 async function readAll(f) {
@@ -123,7 +140,7 @@ async function qwDownload(files, onProg, sig) {
       onProg(base, n, total);
       continue;
     }
-    const res = await fetch(url || QW.repo + n, { signal: sig });
+    const res = await fetch(url, { signal: sig });
     if (!res.ok) throw new Error(`下載 ${n} 失敗（HTTP ${res.status}）`);
     const rd = res.body.getReader();
     let got = 0,
@@ -161,19 +178,18 @@ async function qwDownload(files, onProg, sig) {
 }
 /* the same files by a script, for a computer that cannot fetch them from this page: pasted into a terminal, so no downloaded
    script has to be allowed to run. Files that are there and right are skipped, so it can be run again */
-const QWDIR = 'Qwen3-ASR-0.6B';
-const qwScript = (sys, files) =>
+const qwScript = (sys, files, dir) =>
   sys === 'win'
     ? `& {
-$d = "$HOME\\Downloads\\${QWDIR}"
-$u = '${QW.repo}'
+$d = "$HOME\\Downloads\\${dir}"
+$u = 'https://huggingface.co/'
 New-Item -ItemType Directory -Force $d | Out-Null
 $x = @()
 $p = [Net.WebRequest]::GetSystemWebProxy().GetProxy([Uri]$u)
 if ($p -and $p.Host -ne 'huggingface.co') { $x = '--proxy', $p.AbsoluteUri, '--proxy-anyauth', '--proxy-user', ':' }
 $bad = 0
 foreach ($l in @(
-${files.map(([n, , h, url]) => `  '${n} ${h} ${url || QW.repo + n}'`).join(',\n')}
+${files.map(([n, , h, url, own]) => `  '${url === FA.file[3] ? n : own} ${h} ${url}'`).join(',\n')}
 )) {
   $n, $h, $a = $l -split ' '
   $f = "$d\\$n"
@@ -187,7 +203,7 @@ if ($bad) { Write-Host "有 $bad 個檔案失敗，請再貼一次" } else { Wri
 }
 `
     : `(
-d="$HOME/Downloads/${QWDIR}"
+d="$HOME/Downloads/${dir}"
 mkdir -p "$d"
 bad=''
 while read -r n h a; do
@@ -198,34 +214,58 @@ while read -r n h a; do
   if echo "$h  $f.part" | shasum -a 256 -c >/dev/null 2>&1; then mv -f "$f.part" "$f"
   else echo "$n 沒有下載成功"; bad="$bad $n"; fi
 done <<'LIST'
-${files.map(([n, , h, url]) => `${n} ${h} ${url || QW.repo + n}`).join('\n')}
+${files.map(([n, , h, url, own]) => `${url === FA.file[3] ? n : own} ${h} ${url}`).join('\n')}
 LIST
 if [ -n "$bad" ]; then echo "沒有成功：$bad。請再貼一次"; else echo "完成：$d"; fi
 )
 `;
-// picked files: check names and sizes, then copy into IndexedDB (or keep the File objects for this session)
-// The transcription files must all be there, or be stored already; the one for subtitle times is taken when it is there
-async function qwFromFolder(list, onProg, sig, add) {
-  const by = {};
-  for (const f of list)
-    for (const [n, size, , , there] of mdlFiles(true))
-      if (f.name === n || (f.name === there && f.size === size)) by[n] = f;
-  const bad = async ([n, size]) => by[n]?.size !== size && (QWMEM || (await qwMeta(n).catch(() => 0))?.size !== size),
-    miss = [];
-  for (const f of QW.files) if (await bad(f)) miss.push(f[0]);
-  const fa = by[FA.file[0]];
-  if (add && !fa) throw new Error(`這個資料夾沒有字幕對時模型（${FA.file[0]}）。可以用下面的腳本下載。`);
-  if (fa && fa.size !== FA.file[1]) miss.push(FA.file[0]);
-  if (miss.length)
-    throw new Error('缺少或大小不對：' + miss.join('、') + '。請選含有這 ' + QW.files.length + ' 個模型檔的資料夾。');
-  const files = mdlFiles(!!fa),
+/* picked files: which of the models are there, by names and sizes, one folder at a time (two sizes may lie side by side, and some of
+   their files are equally long). → { size, fa, files }: the size asked for or else the other one, null when neither is complete */
+function mdlFind(list, want) {
+  const dirs = {};
+  let fa = null;
+  for (const f of list) {
+    const d = (f.webkitRelativePath || '').replace(/[^/]*$/, '');
+    (dirs[d] ||= []).push(f);
+    if (f.size === FA.file[1] && (f.name === FA.file[0] || f.name === FA.file[4])) fa = f;
+  }
+  for (const size of [want, ...Object.keys(QW).filter(x => x !== want)])
+    for (const L of Object.values(dirs)) {
+      const by = {};
+      for (const [n, bytes, , , own] of QW[size].files) by[n] = L.find(f => f.name === own && f.size === bytes);
+      if (Object.values(by).every(Boolean)) return { size, fa: !!fa, by: fa ? { ...by, [FA.file[0]]: fa } : by };
+    }
+  return { size: null, fa: !!fa, by: fa ? { [FA.file[0]]: fa } : {} };
+}
+// copy what is there into IndexedDB (or keep the File objects for this session) → { size, fa }: what is new here
+async function qwFromFolder(list, onProg, sig, want) {
+  const { size: got, fa, by } = mdlFind(list, want);
+  if (!got) {
+    const own = QW[want].files,
+      half = own.filter(([, bytes, , , n]) => list.some(f => f.name === n && f.size === bytes)).length;
+    if (half > 3 || !fa || !(await qwHave()))
+      throw new Error(
+        half > 3
+          ? `${want}B 的檔案缺少或大小不對：${own
+              .filter(([, bytes, , , n]) => !list.some(f => f.name === n && f.size === bytes))
+              .map(f => f[4])
+              .join('、')}`
+          : `這個資料夾沒有完整的轉錄模型。要有下面列的 8 個檔案，大小也要對；可以用腳本下載。`
+      );
+  }
+  const files = [...(got ? QW[got].files : []), ...(fa ? [FA.file] : [])],
     total = mdlSize(files);
+  const now = {
+    size: got && !(await mdlHave(QW[got].files)) ? got : null,
+    fa: fa && !(await faHave())
+  };
+  if (!now.size && !now.fa) throw new Error('這個資料夾裡的模型都已經裝過了，沒有新的。');
   try {
     await qwDB();
   } catch (e) {
     console.warn('IndexedDB unavailable, keeping the picked files for this session', e);
-    QWMEM = by;
-    return;
+    QWMEM = { ...QWMEM, ...by };
+    return now;
   }
   let base = 0;
   for (const [n, size] of files) {
@@ -247,4 +287,5 @@ async function qwFromFolder(list, onProg, sig, add) {
   try {
     await navigator.storage.persist?.();
   } catch (_) {}
+  return now;
 }

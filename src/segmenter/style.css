@@ -1171,3 +1171,32 @@ body.app .work > .prog {
   flex-basis: 100%;
   order: 9;
 }
+
+.asrsz {
+  border: 0;
+  margin: 12px 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.asrsz legend {
+  padding: 0 0 6px;
+}
+.asrsz label {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  align-items: flex-start;
+}
+.asrsz input {
+  flex: none;
+  width: auto;
+  min-height: 0;
+  margin: 4px 0 0;
+}
+.asrsz label > span {
+  min-width: 0;
+}
+.asrsz small {
+  display: block;
+}

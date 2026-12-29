@@ -1178,6 +1178,35 @@ body.app .work > .prog {
   flex-basis: 100%;
   order: 9;
 }
+
+.asrsz {
+  border: 0;
+  margin: 12px 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.asrsz legend {
+  padding: 0 0 6px;
+}
+.asrsz label {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  align-items: flex-start;
+}
+.asrsz input {
+  flex: none;
+  width: auto;
+  min-height: 0;
+  margin: 4px 0 0;
+}
+.asrsz label > span {
+  min-width: 0;
+}
+.asrsz small {
+  display: block;
+}
 </style>
 </head>
 <body>
@@ -1211,7 +1240,7 @@ body.app .work > .prog {
         <li>多數影片用這行，原音軌直接複製，不重新壓縮，快而且音質不變：<div class="cmd"><code>ffmpeg -i "影片.mp4" -vn -c:a copy "聲音.m4a"</code><button type="button" class="ghost sm">複製</button></div></li>
         <li>原本不是 AAC（例如相機的未壓縮聲音、WebM），或上面那行出錯，就轉成 AAC：<div class="cmd"><code>ffmpeg -i "影片.mp4" -vn -c:a aac -b:a 192k "聲音.m4a"</code><button type="button" class="ghost sm">複製</button></div></li>
       </ul>
-      <p><b>安裝轉錄模型</b>：約 0.88 GB，加上字幕對時模型（可不裝，字幕時間更準）共 1.93 GB，裝一次就好，之後不用連線。需要瀏覽器能用的 GPU，內建顯示也可以，按下按鈕會先幫你檢查。可以現在裝，也可以等用到再裝。</p>
+      <p><b>安裝轉錄模型</b>：有 0.6B（0.88 GB）和較準的 1.7B（1.95 GB）可以選，字幕對時模型（1.05 GB，可不裝）另計。裝一次就好，之後不用連線。需要瀏覽器能用的 GPU，內建顯示也可以，按下按鈕會先幫你檢查。可以現在裝，也可以等用到再裝。</p>
       <ul>
         <li>能連到 Hugging Face：按下面的按鈕，再按「從 Hugging Face 下載」。</li>
         <li>在網頁裡下載不了，或要裝到好幾台電腦：同一個視窗裡有腳本，會把模型下載成一個資料夾，再用「從資料夾載入」。</li>
@@ -1255,7 +1284,7 @@ body.app .work > .prog {
       <div data-pane="exp" id="tp-exp" role="tabpanel" aria-labelledby="tab-exp" hidden>
         <section class="mcbox" aria-labelledby="mcH"><h2 id="mcH">MC 文字</h2><p class="sm" id="mcInfo"></p>
           <div class="row"><button id="mcGo">轉錄全部</button><button class="ghost" id="mcTime" hidden title="重新對一次聲音，文字不變">對準字幕時間</button><button class="ghost" id="mcCancel" hidden>取消</button><button class="ghost" id="mcAi" hidden>給 AI 校正</button><label class="sm">語言 <select id="mcLang"><option value="auto">自動偵測</option><option value="zh">中文（轉台灣繁體）</option><option value="ja">日文</option><option value="en">英文</option><option value="ko">韓文</option><option value="yue">粵語（轉香港繁體）</option></select></label><span class="sm mute" id="mcRun"></span></div>
-          <p class="note">用 Qwen3-ASR-0.6B 在你的 GPU 上轉錄判成講話的段落，第一次使用要載入模型（約 0.88 GB）。轉錄時可以照常檢查接點。</p></section>
+          <p class="note">用 Qwen3-ASR 在你的 GPU 上轉錄判成講話的段落，第一次使用要先安裝模型。轉錄時可以照常檢查接點。</p></section>
         <div class="row"><label class="sm">範圍 <select id="xScope"></select></label><label class="sm">格式 <select id="xFmt"><option value="yt">YouTube 章節</option><option value="edl">EDL（DaVinci Resolve 標記）</option><option value="fcp">FCPXML（Final Cut Pro，實驗性）</option><option value="rsv">Resolve 標記（貼到腳本）</option><option value="csv">CSV 表格</option><option value="txt">MC 逐字稿（TXT）</option><option value="ai">MC 文字＋提示詞（貼給 AI 校正）</option><option value="srt">MC 字幕（SRT）</option><option value="vtt">MC 字幕（WebVTT）</option><option value="seg">分段標示（SRT，剪輯用）</option><option value="json">專案檔（JSON）</option></select></label></div>
         <div class="row sm" style="margin:8px 0"><label class="xtk"><input type="checkbox" id="xTalk" checked>列出講話</label><label class="xsn" hidden><input type="checkbox" id="xSound">標出歌曲和掌聲</label><label class="xtc">影格率 <select id="xFps"><option>23.976</option><option>24</option><option>25</option><option>29.97</option><option>30</option><option>50</option><option>59.94</option><option>60</option></select></label><label class="xtc"><input type="checkbox" id="xDf">Drop-frame</label><label class="xtc"><input type="checkbox" id="x1h" checked>時間碼從 01:00:00:00 起</label></div>
         <label class="f xai" style="margin-bottom:10px" hidden><span>活動資料（可空白；有出演名單或主辦貼文最有幫助）</span><textarea id="xInfo" style="min-height:112px" spellcheck="false" placeholder="活動名稱、日期、場地：&#10;出演名單：&#10;主辦貼文、售票頁或影片說明（貼連結或全文）："></textarea></label>
@@ -1276,20 +1305,24 @@ body.app .work > .prog {
   <div class="row"><span class="sp"></span><button class="ghost" id="helpClose">關閉</button></div>
 </dialog>
 <dialog id="asrDlg" class="dlg" aria-labelledby="asrH">
-  <h2 id="asrH">轉錄需要先載入模型</h2>
-  <p>MC 和歌詞都用同一個模型 Qwen3-ASR-0.6B（Apache-2.0）。只需要載入一次，之後離線也能用。</p>
+  <h2 id="asrH">安裝轉錄模型</h2>
+  <p>MC 和歌詞都用同一個模型 Qwen3-ASR（Apache-2.0）。只需要載入一次，之後離線也能用。</p>
+  <fieldset class="asrsz"><legend>模型大小</legend>
+    <label><input type="radio" name="asrSize" value="0.6" checked><span><b>0.6B</b>，0.88 GB<span id="asrOwn06"></span><small>較快，多數電腦跑得動</small></span></label>
+    <label><input type="radio" name="asrSize" value="1.7"><span><b>1.7B</b>，1.95 GB<span id="asrOwn17"></span><small>較準，較慢；執行時要多約 1.5 GB 顯示卡記憶體（內建顯示用的是電腦記憶體）</small></span></label>
+  </fieldset>
   <ul class="asrinfo"><li id="asrGpu">檢查 GPU 中…</li><li id="asrSize"></li><li id="asrSpace"></li></ul>
-  <label class="sm" style="display:flex;flex-wrap:nowrap;gap:8px;align-items:flex-start;margin:12px 0"><input type="checkbox" id="asrFa" checked style="flex:none;width:auto;min-height:0;margin:4px 0 0"><span>一起裝字幕對時模型（1.05 GB）：轉錄後自動再對一次聲音，字幕時間更準；轉錄時也會一次聽長一點，錯字較少。會多花一點時間。不裝也能轉錄，時間用估算。</span></label>
+  <label class="sm" style="display:flex;flex-wrap:nowrap;gap:8px;align-items:flex-start;margin:12px 0"><input type="checkbox" id="asrFa" checked style="flex:none;width:auto;min-height:0;margin:4px 0 0"><span>一起裝字幕對時模型（1.05 GB）<span id="asrFaOwn"></span>：轉錄後自動再對一次聲音，字幕時間更準；轉錄時也會一次聽長一點，錯字較少。會多花一點時間。不裝也能轉錄，時間用估算。</span></label>
   <div class="asrbtn">
     <button id="asrDl">從 Hugging Face 下載<small id="asrDlS"></small></button>
     <label class="btn ghost" id="asrDir">從資料夾載入<small>已經有模型檔，或連不上 Hugging Face 時。全程不用連線</small><input type="file" id="asrDirIn" class="vh" webkitdirectory multiple></label>
   </div>
   <details class="asrsh"><summary>用腳本下載到本機資料夾</summary>
     <ol class="note"><li>選系統，複製腳本：<div class="row" style="margin:6px 0"><select id="asrSys" aria-label="系統"><option value="win">Windows</option><option value="mac">Mac／Linux</option></select><button type="button" class="ghost" id="asrShCopy">複製腳本</button></div><textarea id="asrSh" aria-label="下載腳本" readonly spellcheck="false" wrap="off" style="min-height:110px;font:12px/1.5 ui-monospace,Consolas,monospace"></textarea></li>
-    <li id="asrHow"></li><li>完成後按上面的「從資料夾載入」，選「下載」裡的 Qwen3-ASR-0.6B。這個資料夾可以留著，或複製到別台電腦用。</li></ol></details>
+    <li id="asrHow"></li><li>完成後按上面的「從資料夾載入」，選「下載」裡的 <span id="asrDirN"></span>。這個資料夾可以留著，或複製到別台電腦用。</li></ol></details>
   <div id="asrProg" hidden><div class="row sm"><span id="asrProgT"></span></div><div class="bar"><i id="asrBar"></i></div></div>
   <p class="warn sm" id="asrErr"></p>
-  <p class="note">資料夾要有這 8 個檔案：encoder.fp16.onnx、decoder_init.q4f16.onnx、decoder_step.q4f16.onnx、decoder_weights.q4f16.data、embed_tokens.int8.bin、embed_scales.f32.bin、vocab.json、prompt_config.json；字幕對時另外要 forced_aligner.q4.onnx（<a href="https://huggingface.co/valoomba/Qwen3-ForcedAligner-0.6B-ONNX/tree/261c9ed100c1b18a4a1fbc488e05625dc9a4ae5c/onnx" target="_blank" rel="noopener">檔案頁</a>裡叫 model_q4.onnx，不用改名），有放就會一起載入。轉錄的檔案可以到 <a href="https://huggingface.co/jiangzhuo9357/Qwen3-ASR-0.6B-ONNX/tree/4a01b95fafe2c9e3af77e33c18bbb7de349c62f6" target="_blank" rel="noopener">Hugging Face 的檔案頁</a>逐一下載，或直接選離線轉錄器的 model\webgpu 資料夾。瀏覽器清理空間時可能刪掉模型，到時再載入一次即可。不需要時，可以在「控制台 › 設定」刪除。</p>
+  <p class="note">資料夾要有這 8 個檔案：encoder.fp16.onnx、decoder_init.q4f16.onnx、decoder_step.q4f16.onnx、decoder_weights.q4f16.data、embed_tokens.int8.bin、embed_scales.f32.bin、vocab.json、prompt_config.json；字幕對時另外要 forced_aligner.q4.onnx（<a href="https://huggingface.co/valoomba/Qwen3-ForcedAligner-0.6B-ONNX/tree/261c9ed100c1b18a4a1fbc488e05625dc9a4ae5c/onnx" target="_blank" rel="noopener">檔案頁</a>裡叫 model_q4.onnx，不用改名），有放就會一起載入。轉錄的檔案可以到 <a id="asrRepo" href="https://huggingface.co/jiangzhuo9357" target="_blank" rel="noopener">Hugging Face 的檔案頁</a>逐一下載，或直接選離線轉錄器的 model\webgpu 資料夾。瀏覽器清理空間時可能刪掉模型，到時再載入一次即可。不需要時，可以在「控制台 › 設定」刪除。</p>
   <div class="row"><span class="sp"></span><button class="ghost" id="asrClose">關閉</button></div>
 </dialog>
 <div id="console" class="float" hidden role="dialog" aria-label="控制台">
@@ -1322,7 +1355,7 @@ body.app .work > .prog {
         <div id="envBox" class="note" hidden></div>
         <label class="sm"><input type="checkbox" id="cKeys" checked>單鍵快捷鍵（Q、E、S、1～4 等）</label>
         <label class="sm"><input type="checkbox" id="cFresh">重新讀取影片（不用已儲存的結果）</label>
-        <div class="row sm" id="mdlRow" hidden><span>轉錄模型：<span id="mdlSize"></span></span><button type="button" class="ghost sm" id="mdlAdd" hidden>加裝字幕對時</button><button type="button" class="ghost sm" id="mdlDel">刪除模型</button></div>
+        <div id="mdlRow"><b class="sm">轉錄模型</b><div id="mdlList"></div><button type="button" class="ghost sm" id="mdlAdd">安裝模型</button></div>
         <div class="row" id="cfgAll" style="margin-top:10px;border-top:1px solid var(--line,#e5e5e5);padding-top:10px"><button type="button" class="ghost" id="tuReset">全部恢復預設</button><button type="button" class="ghost" id="tuCopy">複製有改過的設定</button></div>
 
         <p class="note">預設用 GPU；電腦不支援時會自動改用 CPU（慢很多）。這些設定和分析結果都會記在這台電腦的瀏覽器，下次開同一支影片可以直接載入。</p>
@@ -1346,7 +1379,7 @@ Apache-2.0
 - Qwen3-ASR-0.6B mel filterbank — Alibaba Qwen, huggingface.co/Qwen/Qwen3-ASR-0.6B
 
 第一次轉錄時才下載，不包含在這個檔案裡 / downloaded on first use, not included here:
-- Qwen3-ASR-0.6B（Apache-2.0），ONNX 版 / ONNX version: huggingface.co/jiangzhuo9357/Qwen3-ASR-0.6B-ONNX（Apache-2.0）
+- Qwen3-ASR-0.6B、1.7B（Apache-2.0），ONNX 版 / ONNX version: huggingface.co/jiangzhuo9357/Qwen3-ASR-0.6B-ONNX、Qwen3-ASR-1.7B-ONNX（Apache-2.0）
 - Qwen3-ForcedAligner-0.6B（Apache-2.0），ONNX 版 / ONNX version: huggingface.co/valoomba/Qwen3-ForcedAligner-0.6B-ONNX（Apache-2.0）
 
 ==============================================================================
@@ -3987,7 +4020,7 @@ class Feat {
   }
 }
 /* ---------- performance log (local only; user copies it back to Claude) ---------- */
-const VER = '2026-12-29m';
+const VER = '2026-12-30a';
 // the log survives version updates (the time estimates calibrate on it); PERF_FMT changes only when its shape changes
 const PERF_FMT = 1;
 const PERF = (() => {
@@ -4865,12 +4898,27 @@ async function loadEAT(dev) {
   // full mode computes the spectrogram of each stretch at sr2 (spec), then hands 10-s windows of it to runW
   return { len: 10, sr2: rate, front: !!front, runW, spec };
 }
-/* Qwen3-ASR-0.6B (Alibaba Qwen, Apache-2.0), ONNX layout v2 by jiangzhuo9357 (q4f16, WebGPU with shader-f16).
+/* Qwen3-ASR (Alibaba Qwen, Apache-2.0) in its two sizes, ONNX layout v2 by jiangzhuo9357 (q4f16, WebGPU with shader-f16).
    Pure pipeline: log-mel → encoder → prompt embeddings → greedy decode → text. No DOM here. */
+// a file: name it is stored under, size, SHA-256, where it comes from, its name there and in a folder
+const qwSize = (size, H, rev, files) => {
+  const name = `Qwen3-ASR-${size}B`,
+    repo = `https://huggingface.co/jiangzhuo9357/${name}-ONNX/resolve/${rev}/`,
+    pre = size === '0.6' ? '' : size + '/'; // the files of the first size have always been stored under their bare names
+  return {
+    size,
+    name,
+    id: name.toLowerCase(),
+    repo,
+    pre,
+    H, // width of the embeddings
+    files: files.map(([n, bytes, sha]) => [pre + n, bytes, sha, repo + n, n]),
+    total: files.reduce((s, f) => s + f[1], 0)
+  };
+};
+// the 128×201 Slaney mel filterbank (mel_filters.json) is built into the page. Both have 151,936 tokens, and the same word list
 const QW = {
-  repo: 'https://huggingface.co/jiangzhuo9357/Qwen3-ASR-0.6B-ONNX/resolve/4a01b95fafe2c9e3af77e33c18bbb7de349c62f6/', // pinned revision
-  // name, size, SHA-256
-  files: [
+  0.6: qwSize('0.6', 1024, '4a01b95fafe2c9e3af77e33c18bbb7de349c62f6', [
     ['encoder.fp16.onnx', 376261247, 'af2a517a3d873a401ec9f64a81711e3d780fc8b085fd36f9366f9ac17a54411b'],
     ['decoder_weights.q4f16.data', 344670208, '898d0c82aad4cae494a4241639c73f9c8e79486fea3b4bac918883397b8f0bcc'],
     ['embed_tokens.int8.bin', 155582464, '9ec07c97a15cb9defb675656edeed0370bc3e7b2c478d1eefe6f948fc6516513'],
@@ -4879,12 +4927,18 @@ const QW = {
     ['decoder_step.q4f16.onnx', 350380, '27f4588874d1e50a539aed8de424107a8b934a1a5b13368c3a36b467ffcf2024'],
     ['decoder_init.q4f16.onnx', 348427, '328a14a46d7284bb6dc5242bc9f6029b013a6f2c42579f9e72dadbaa96ba511d'],
     ['prompt_config.json', 2578, '282e0cba43d48f0799c665e2687bea950cbb090bc1def85578d6cdf369c08970']
-  ], // the 128×201 Slaney mel filterbank (mel_filters.json) is built into the page
-
-  H: 1024,
-  V: 151936
+  ]),
+  1.7: qwSize('1.7', 2048, 'fcc238dfdc95cdcccaa9a7e2c7f5abc2f94f44a7', [
+    ['encoder.fp16.onnx', 639098881, '05be4287756a0ced2da6b12cc41ebb79614e41c4363120a18deffebfd7658281'],
+    ['decoder_weights.q4f16.data', 994869248, 'cba56e70640c232f56aca33fb540d2a931a5c832848c9a53dc8adfc87b4d5186'],
+    ['embed_tokens.int8.bin', 311164928, 'aae6843861877411c99999f37dd6767a14cd1384d14e4ec9a94ca473c4cdc8b4'],
+    ['vocab.json', 2776833, 'ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910'],
+    ['embed_scales.f32.bin', 607744, '043e444f62ed1494b0be68b00d06b237a535ac2f6c42ff2d18aea238dddefe3f'],
+    ['decoder_step.q4f16.onnx', 350828, '91d7a2196f632cba12d963ed33da10748fa525962115f88443c31573e8c7e6f3'],
+    ['decoder_init.q4f16.onnx', 348875, '5dce64943cae837e7725ab5cd6db445c8afcc071a4cf6b3267006d3c157c6e53'],
+    ['prompt_config.json', 2578, '95ee1df705db5dde4a06afa75db3a6cf1d1f6a8171edf3b20b44c9281a7728e2']
+  ])
 };
-QW.total = QW.files.reduce((s, f) => s + f[1], 0);
 // half floats as Uint16 bits
 const f2h = (() => {
   const f = new Float32Array(1),
@@ -5063,7 +5117,7 @@ function qwPrompt(pc) {
 }
 // get(name) → Uint8Array; ort: the onnxruntime-web (or -node) module; ep: execution provider
 // mel: Float32Array(128×201), or null to read mel_filters.json through get
-async function qwLoad(get, ort, ep = 'webgpu', mel = null) {
+async function qwLoad(get, ort, ep = 'webgpu', mel = null, H = 1024) {
   const pc = qwPrompt(qwJSON(await get('prompt_config.json'))),
     voc = qwJSON(await get('vocab.json')),
     inv = [];
@@ -5078,13 +5132,21 @@ async function qwLoad(get, ort, ep = 'webgpu', mel = null) {
     kvOut = gpu ? { preferredOutputLocation: { present_keys: 'gpu-buffer', present_values: 'gpu-buffer' } } : {},
     ext = { externalData: [{ path: 'decoder_weights.q4f16.data', data: w }] },
     o = { executionProviders: [ep] };
-  const enc = await ort.InferenceSession.create(await get('encoder.fp16.onnx'), o);
-  const init = await ort.InferenceSession.create(await get('decoder_init.q4f16.onnx'), { ...o, ...ext, ...kvOut });
-  const step = await ort.InferenceSession.create(await get('decoder_step.q4f16.onnx'), { ...o, ...ext, ...kvOut });
-  return { ort, pc, filt, scales, emb, inv, enc, init, step, gpu };
+  const L = [];
+  try {
+    L.push(await ort.InferenceSession.create(await get('encoder.fp16.onnx'), o));
+    for (const n of ['decoder_init', 'decoder_step'])
+      L.push(await ort.InferenceSession.create(await get(n + '.q4f16.onnx'), { ...o, ...ext, ...kvOut }));
+  } catch (e) {
+    // too little memory, most likely: leave it free for the smaller size
+    for (const s of L) await s.release?.()?.catch?.(() => {});
+    throw e;
+  }
+  const [enc, init, step] = L;
+  return { ort, pc, H, filt, scales, emb, inv, enc, init, step, gpu };
 }
 function qwEmbedRow(Q, id, dst, off) {
-  const H = QW.H,
+  const H = Q.H,
     s = Q.scales[id],
     b = id * H;
   for (let j = 0; j < H; j++) dst[off + j] = f2h(Q.emb[b + j] * s);
@@ -5124,7 +5186,7 @@ function qwFree(t) {
 async function qwRun1(Q, pcm, lang, sig, opt, held) {
   const { ort, pc } = Q,
     P = pc.prompt,
-    H = QW.H,
+    H = Q.H,
     mel = qwMel(pcm, Q.filt);
   if (mel.T < 10) return { text: '', finish: 'short', tokens: 0 };
   const ef = await Q.enc.run({ mel: new ort.Tensor('float32', mel.data, [1, 128, mel.T]) }),
@@ -5401,7 +5463,7 @@ function faLines(texts, u, a) {
   });
 }
 /* ---------- text: MC transcription and lyric snippets with Qwen3-ASR (on demand, GPU only) ----------
-   The model (~0.88 GB) is fetched once from Hugging Face or copied from a local folder into the browser's
+   The model (0.88 or 1.95 GB) is fetched once from Hugging Face or copied from a local folder into the browser's
    IndexedDB, in 64 MB pieces (OPFS is refused on file:// pages); after that it loads with no network. The results are in S.text and, for songs, in b.lyric. */
 const QWLOCAL = LOCAL && new URLSearchParams(location.search).has('qwlocal'),
   QWCPU =
@@ -5437,10 +5499,25 @@ async function qwTx(mode, f) {
 const qwMeta = n => qwTx('readonly', st => st.get(n + '#meta'));
 const qwPut = (n, i, blob) => qwTx('readwrite', st => st.put(blob, n + '#' + i));
 const qwDone = (n, size) => qwTx('readwrite', st => st.put({ size, n: Math.ceil(size / QW_CH) }, n + '#meta'));
-// the files to have: those of the transcription and, when wanted, the one for exact subtitle times
-const mdlFiles = fa => (fa ? [...QW.files, FA.file] : QW.files),
+// the files to have: those of the transcription in one size and, when wanted, the one for exact subtitle times
+const mdlFiles = (size, fa) => (fa ? [...QW[size].files, FA.file] : QW[size].files),
   mdlSize = L => L.reduce((s, f) => s + f[1], 0);
-const qwHave = () => mdlHave(QW.files),
+// the size to use: the one chosen or installed last, else the one that is there; null: none is
+let MDLP = null; // for when the browser keeps nothing
+const mdlPick = size => {
+  if (size) MDLP = size;
+  try {
+    if (size) localStorage.setItem('seg:asrSize', size);
+    else MDLP = localStorage.getItem('seg:asrSize') || MDLP;
+  } catch (_) {}
+  return QW[MDLP] ? MDLP : '0.6';
+};
+async function mdlUse() {
+  const p = mdlPick();
+  for (const s of [p, ...Object.keys(QW).filter(x => x !== p)]) if (await mdlHave(QW[s].files)) return s;
+  return null;
+}
+const qwHave = async () => !!(await mdlUse()),
   faHave = () => mdlHave([FA.file]);
 async function mdlHave(files) {
   if (QWLOCAL) return true;
@@ -5462,10 +5539,12 @@ async function qwStored(files) {
   } catch (_) {} // no IndexedDB here: nothing is stored
   return sum;
 }
-// forget the model. What it has transcribed is kept with the shows, not here
-async function qwForget() {
-  QWMEM = null;
-  await qwTx('readwrite', st => st.clear());
+// forget these files. What was transcribed with them is kept with the shows, not here
+async function qwForget(files) {
+  if (QWMEM) for (const [n] of files) delete QWMEM[n];
+  await qwTx('readwrite', st => {
+    for (const [n] of files) st.delete(IDBKeyRange.bound(n + '#', n + '#\uffff'));
+  });
 }
 // read a whole file in 64 MB slices (one huge read can fail on large files)
 async function readAll(f) {
@@ -5525,7 +5604,7 @@ async function qwDownload(files, onProg, sig) {
       onProg(base, n, total);
       continue;
     }
-    const res = await fetch(url || QW.repo + n, { signal: sig });
+    const res = await fetch(url, { signal: sig });
     if (!res.ok) throw new Error(`下載 ${n} 失敗（HTTP ${res.status}）`);
     const rd = res.body.getReader();
     let got = 0,
@@ -5563,19 +5642,18 @@ async function qwDownload(files, onProg, sig) {
 }
 /* the same files by a script, for a computer that cannot fetch them from this page: pasted into a terminal, so no downloaded
    script has to be allowed to run. Files that are there and right are skipped, so it can be run again */
-const QWDIR = 'Qwen3-ASR-0.6B';
-const qwScript = (sys, files) =>
+const qwScript = (sys, files, dir) =>
   sys === 'win'
     ? `& {
-$d = "$HOME\\Downloads\\${QWDIR}"
-$u = '${QW.repo}'
+$d = "$HOME\\Downloads\\${dir}"
+$u = 'https://huggingface.co/'
 New-Item -ItemType Directory -Force $d | Out-Null
 $x = @()
 $p = [Net.WebRequest]::GetSystemWebProxy().GetProxy([Uri]$u)
 if ($p -and $p.Host -ne 'huggingface.co') { $x = '--proxy', $p.AbsoluteUri, '--proxy-anyauth', '--proxy-user', ':' }
 $bad = 0
 foreach ($l in @(
-${files.map(([n, , h, url]) => `  '${n} ${h} ${url || QW.repo + n}'`).join(',\n')}
+${files.map(([n, , h, url, own]) => `  '${url === FA.file[3] ? n : own} ${h} ${url}'`).join(',\n')}
 )) {
   $n, $h, $a = $l -split ' '
   $f = "$d\\$n"
@@ -5589,7 +5667,7 @@ if ($bad) { Write-Host "有 $bad 個檔案失敗，請再貼一次" } else { Wri
 }
 `
     : `(
-d="$HOME/Downloads/${QWDIR}"
+d="$HOME/Downloads/${dir}"
 mkdir -p "$d"
 bad=''
 while read -r n h a; do
@@ -5600,34 +5678,58 @@ while read -r n h a; do
   if echo "$h  $f.part" | shasum -a 256 -c >/dev/null 2>&1; then mv -f "$f.part" "$f"
   else echo "$n 沒有下載成功"; bad="$bad $n"; fi
 done <<'LIST'
-${files.map(([n, , h, url]) => `${n} ${h} ${url || QW.repo + n}`).join('\n')}
+${files.map(([n, , h, url, own]) => `${url === FA.file[3] ? n : own} ${h} ${url}`).join('\n')}
 LIST
 if [ -n "$bad" ]; then echo "沒有成功：$bad。請再貼一次"; else echo "完成：$d"; fi
 )
 `;
-// picked files: check names and sizes, then copy into IndexedDB (or keep the File objects for this session)
-// The transcription files must all be there, or be stored already; the one for subtitle times is taken when it is there
-async function qwFromFolder(list, onProg, sig, add) {
-  const by = {};
-  for (const f of list)
-    for (const [n, size, , , there] of mdlFiles(true))
-      if (f.name === n || (f.name === there && f.size === size)) by[n] = f;
-  const bad = async ([n, size]) => by[n]?.size !== size && (QWMEM || (await qwMeta(n).catch(() => 0))?.size !== size),
-    miss = [];
-  for (const f of QW.files) if (await bad(f)) miss.push(f[0]);
-  const fa = by[FA.file[0]];
-  if (add && !fa) throw new Error(`這個資料夾沒有字幕對時模型（${FA.file[0]}）。可以用下面的腳本下載。`);
-  if (fa && fa.size !== FA.file[1]) miss.push(FA.file[0]);
-  if (miss.length)
-    throw new Error('缺少或大小不對：' + miss.join('、') + '。請選含有這 ' + QW.files.length + ' 個模型檔的資料夾。');
-  const files = mdlFiles(!!fa),
+/* picked files: which of the models are there, by names and sizes, one folder at a time (two sizes may lie side by side, and some of
+   their files are equally long). → { size, fa, files }: the size asked for or else the other one, null when neither is complete */
+function mdlFind(list, want) {
+  const dirs = {};
+  let fa = null;
+  for (const f of list) {
+    const d = (f.webkitRelativePath || '').replace(/[^/]*$/, '');
+    (dirs[d] ||= []).push(f);
+    if (f.size === FA.file[1] && (f.name === FA.file[0] || f.name === FA.file[4])) fa = f;
+  }
+  for (const size of [want, ...Object.keys(QW).filter(x => x !== want)])
+    for (const L of Object.values(dirs)) {
+      const by = {};
+      for (const [n, bytes, , , own] of QW[size].files) by[n] = L.find(f => f.name === own && f.size === bytes);
+      if (Object.values(by).every(Boolean)) return { size, fa: !!fa, by: fa ? { ...by, [FA.file[0]]: fa } : by };
+    }
+  return { size: null, fa: !!fa, by: fa ? { [FA.file[0]]: fa } : {} };
+}
+// copy what is there into IndexedDB (or keep the File objects for this session) → { size, fa }: what is new here
+async function qwFromFolder(list, onProg, sig, want) {
+  const { size: got, fa, by } = mdlFind(list, want);
+  if (!got) {
+    const own = QW[want].files,
+      half = own.filter(([, bytes, , , n]) => list.some(f => f.name === n && f.size === bytes)).length;
+    if (half > 3 || !fa || !(await qwHave()))
+      throw new Error(
+        half > 3
+          ? `${want}B 的檔案缺少或大小不對：${own
+              .filter(([, bytes, , , n]) => !list.some(f => f.name === n && f.size === bytes))
+              .map(f => f[4])
+              .join('、')}`
+          : `這個資料夾沒有完整的轉錄模型。要有下面列的 8 個檔案，大小也要對；可以用腳本下載。`
+      );
+  }
+  const files = [...(got ? QW[got].files : []), ...(fa ? [FA.file] : [])],
     total = mdlSize(files);
+  const now = {
+    size: got && !(await mdlHave(QW[got].files)) ? got : null,
+    fa: fa && !(await faHave())
+  };
+  if (!now.size && !now.fa) throw new Error('這個資料夾裡的模型都已經裝過了，沒有新的。');
   try {
     await qwDB();
   } catch (e) {
     console.warn('IndexedDB unavailable, keeping the picked files for this session', e);
-    QWMEM = by;
-    return;
+    QWMEM = { ...QWMEM, ...by };
+    return now;
   }
   let base = 0;
   for (const [n, size] of files) {
@@ -5649,6 +5751,7 @@ async function qwFromFolder(list, onProg, sig, add) {
   try {
     await navigator.storage.persist?.();
   } catch (_) {}
+  return now;
 }
 /* ---------- transcription: talk blocks → sentences with times, lyric snippets. Reports through UI, no page access ---------- */
 // batch state. ac: stops the block being transcribed; lyric: the same for a lyric run (the two take turns: they share the model)
@@ -5671,22 +5774,43 @@ const asrLang = () => {
     return 'auto';
   }
 };
+// what to do when the larger model fails: most likely it does not fit on this GPU
+const sizeTip = async size =>
+  size !== '1.7'
+    ? ''
+    : '。1.7B 要比較多顯示卡記憶體，可以到「控制台 › 設定」' +
+      ((await mdlHave(QW['0.6'].files)) ? '改用 0.6B' : '按「安裝模型」加裝 0.6B');
 async function getQwen() {
   if (QWQ) return QWQ;
   if (QWP) return QWP;
   if (!(await qwHave())) await UI.model();
   QWP = (async () => {
     const t0 = ms0(),
+      M = QW[(await mdlUse()) || mdlPick()],
       ort = await ortLib();
-    UI.progress(0, '載入轉錄模型…（約 0.88 GB，第一次較久）');
+    UI.progress(0, `載入轉錄模型 ${M.size}B…（約 ${(M.total / 1e9).toFixed(2)} GB，第一次較久）`);
     const ep = QWCPU ? 'wasm' : 'webgpu';
     if (ep === 'webgpu' && !(await gpuF16()).ok) throw new Error('轉錄需要支援 f16 的 GPU');
     const m = embBytes('qwMel', '/models/qwen_mel_filters.f32').then(
         u => new Float32Array(u.buffer, u.byteOffset, u.byteLength / 4)
       ),
-      Q = await qwLoad(qwGet, ort, ep, await m).finally(() => ep === 'webgpu' && watchGPU());
+      Q = await qwLoad(n => qwGet(M.pre + n), ort, ep, await m, M.H)
+        .catch(e => {
+          PERF.lyr.push({
+            at: new Date().toLocaleString(),
+            kind: 'load',
+            model: M.id,
+            dev: ep,
+            err: String(e.message).slice(0, 200)
+          });
+          perfSave();
+          throw Object.assign(new Error(e.message), { size: M.size });
+        })
+        .finally(() => ep === 'webgpu' && watchGPU());
     Q.loadSec = +((ms0() - t0) / 1000).toFixed(1);
     Q.ep = ep;
+    Q.id = M.id;
+    Q.size = M.size;
     return (QWQ = Q);
   })();
   try {
@@ -5730,7 +5854,11 @@ async function alignText(jobs) {
       m = await embBytes('qwMel', '/models/qwen_mel_filters.f32'),
       mel = new Float32Array(m.buffer, m.byteOffset, m.byteLength / 4);
     signal.throwIfAborted();
-    A = await faLoad(qwGet, await ortLib(), ep, mel).finally(() => ep === 'webgpu' && watchGPU());
+    const own = await mdlUse(); // the word list is the same in both sizes
+    if (!own) throw new Error('對準也要用到轉錄模型的詞彙檔，請先安裝轉錄模型');
+    A = await faLoad(n => qwGet((n === 'vocab.json' ? QW[own].pre : '') + n), await ortLib(), ep, mel).finally(
+      () => ep === 'webgpu' && watchGPU()
+    );
     L.dev = ep;
     L.loadSec = +((ms0() - t0) / 1000).toFixed(1);
     const t1 = ms0();
@@ -5919,10 +6047,10 @@ function textState(b) {
   return L.some(l => l.flag) ? 'flag' : 'ok';
 }
 // how long `sec` seconds of talk take on this computer, from its own past runs; before there are any: half their length
-function asrTime(sec, dev) {
-  const L = PERF.lyr.filter(l => l.kind === 'mc' && l.dev === dev && l.inferSec),
+function asrTime(sec, Q) {
+  const L = PERF.lyr.filter(l => l.kind === 'mc' && l.dev === Q.ep && l.model === Q.id && l.inferSec),
     sum = k => L.reduce((s, l) => s + l[k], 0);
-  return L.length ? (sec * sum('inferSec')) / sum('audioSec') : sec / 2;
+  return L.length ? (sec * sum('inferSec')) / sum('audioSec') : Q.size === '1.7' ? sec * 0.8 : sec / 2;
 }
 /* the batch: talk blocks in order, one at a time; the analysis has the GPU first */
 async function transcribe(ids) {
@@ -5974,7 +6102,7 @@ async function transcribeQueue() {
     Q = await getQwen();
   } catch (e) {
     TX.queue = [];
-    if (e.message !== CANCELLED) UI.notice('無法載入轉錄模型：' + e.message, true);
+    if (e.message !== CANCELLED) UI.notice('無法載入轉錄模型：' + e.message + (await sizeTip(e.size)), true);
     return [];
   }
   const lang = asrLang();
@@ -5993,7 +6121,7 @@ async function transcribeQueue() {
       L = {
         at: new Date().toLocaleString(),
         kind: 'mc',
-        model: 'qwen3-asr-0.6b',
+        model: Q.id,
         dev: Q.ep,
         audioSec: +(z - a).toFixed(1),
         loadSec: Q.loadSec
@@ -6010,7 +6138,7 @@ async function transcribeQueue() {
           const next = TX.queue.map(i => S.blocks.find(x => x.id === i)).reduce((s, x) => s + (x ? x.e - x.s : 0), 0);
           UI.progress(
             (TX.done + f) / TX.total,
-            `轉錄 MC ${TX.done + 1} / ${TX.total}：${fmt(a)}–${fmt(z)}，約還要 ${fmtD(asrTime((z - a) * (1 - f) + next, Q.ep))}`
+            `轉錄 MC ${TX.done + 1} / ${TX.total}：${fmt(a)}–${fmt(z)}，約還要 ${fmtD(asrTime((z - a) * (1 - f) + next, Q))}`
           );
         },
         long
@@ -6041,7 +6169,7 @@ async function transcribeQueue() {
       else
         UI.notice(
           `轉錄失敗${e.gpu ? '，已停止（再按一次會重新載入模型並繼續）' : ''}：` +
-            (e.gpu ? await gpuWhy(e, t0) : e.message),
+            (e.gpu ? (await gpuWhy(e, t0)) + (await sizeTip(Q.size)) : e.message),
           true
         );
     }
@@ -6066,11 +6194,13 @@ async function lyricSnippet(b, a, z) {
     doc = S.docNo,
     src = S.src,
     t0 = ms0(),
-    L = { at: new Date().toLocaleString(), kind: 'lyric', model: 'qwen3-asr-0.6b', audioSec: +(z - a).toFixed(1) };
+    L = { at: new Date().toLocaleString(), kind: 'lyric', audioSec: +(z - a).toFixed(1) };
   UI.lyric('載入模型中…');
   try {
     const Q = await getQwen();
     L.dev = Q.ep;
+    L.model = Q.id;
+    L.size = Q.size;
     UI.lyric(`辨識 ${fmt(a)} – ${fmt(z)} 中…`);
     const r = await transcribeRange(Q, src, a, z, asrLang(), signal),
       lyric = r.lines.map(l => l.t).join(' ') || '（沒有辨識出文字）';
@@ -6083,7 +6213,11 @@ async function lyricSnippet(b, a, z) {
     L.err = String(e.message).slice(0, 200);
     if (e.gpu) dropQwen();
     if (S.docNo === doc)
-      UI.lyric(e.message === CANCELLED ? '已取消' : '辨識失敗：' + (e.gpu ? await gpuWhy(e, t0) : e.message));
+      UI.lyric(
+        e.message === CANCELLED
+          ? '已取消'
+          : '辨識失敗：' + (e.gpu ? await gpuWhy(e, t0) : e.message) + (await sizeTip(e.gpu ? L.size : e.size))
+      );
   } finally {
     TX.lyric = null;
     PERF.lyr.push(L);
@@ -10558,7 +10692,8 @@ $('#slSplit').onclick = () => {
 };
 /* ---------- text panel: model card, captions, the 文字 section, line editing, the batch box ---------- */
 /* the model card: GPU check, download or folder; resolves when the model files are in place */
-function modelCard() {
+// fa: with the one for subtitle times ticked
+function modelCard(fa) {
   const dlg = $('#asrDlg'),
     lock = v => {
       for (const id of ['asrDl', 'asrDirIn']) $('#' + id).disabled = v;
@@ -10578,11 +10713,18 @@ function modelCard() {
     $('#asrSpace').textContent = q;
     $('#asrProg').hidden = true;
     $('#asrErr').textContent = '';
-    const add = (await qwHave()) && !(await faHave()), // only the one for subtitle times is missing
-      files = () => (add ? [FA.file] : mdlFiles($('#asrFa').checked));
-    $('#asrH').textContent = add ? '加裝字幕對時模型' : '轉錄需要先載入模型';
-    if (add) $('#asrFa').checked = true;
-    $('#asrFa').disabled = add;
+    const have = new Set(), // what is stored already
+      size = () => dlg.querySelector('[name=asrSize]:checked').value,
+      all = () => mdlFiles(size(), $('#asrFa').checked),
+      left = () => all().filter(([n]) => !have.has(n)),
+      look = async () => {
+        for (const s of Object.keys(QW)) for (const f of mdlFiles(s, true)) if (await mdlHave([f])) have.add(f[0]);
+      };
+    await look();
+    const now = await mdlUse(),
+      use = now && !fa ? Object.keys(QW).find(s => s !== now) : now || mdlPick(); // from the settings: to add the other one
+    for (const r of dlg.querySelectorAll('[name=asrSize]')) r.checked = r.value === use;
+    $('#asrFa').checked = fa || !now || have.has(FA.file[0]);
     const prog = (b, n, all) => {
       $('#asrProg').hidden = false;
       $('#asrBar').style.width = ((100 * b) / all).toFixed(1) + '%';
@@ -10594,39 +10736,60 @@ function modelCard() {
       lock(true);
       TX.fetching = true;
       try {
-        await f();
-        res();
+        const r = await f();
+        if (r.size) {
+          if (QWQ && QWQ.size !== r.size) await dropQwen();
+          mdlPick(r.size);
+          TX.short = false;
+        }
+        res(r);
         dlg.close();
       } catch (e) {
         $('#asrErr').textContent = e.message;
         lock(false);
+        await look();
+        show();
       } finally {
         TX.fetching = false;
         renderModel();
       }
     };
-    $('#asrDl').onclick = () => run(() => qwDownload(files(), prog, sig));
+    $('#asrDl').onclick = () =>
+      run(async () => {
+        const s = size(),
+          L = left();
+        await qwDownload(L, prog, sig);
+        return { size: L.some(f => f !== FA.file) ? s : null, fa: L.includes(FA.file) };
+      });
     $('#asrDirIn').onchange = e => {
       const files = [...e.target.files];
       e.target.value = ''; // so the same choice can be made again
-      if (files.length) run(() => qwFromFolder(files, prog, sig, add));
+      if (files.length) run(() => qwFromFolder(files, prog, sig, size()));
     };
     const sh = $('#asrSys');
     if (!$('#asrSh').value) sh.value = /Windows/.test(navigator.userAgent) ? 'win' : 'mac'; // the first time
-    $('#asrFa').onchange = () => {
-      const gb = (mdlSize(files()) / 1e9).toFixed(2) + ' GB';
-      $('#asrSize').textContent = `大小：約 ${gb}，存在這個瀏覽器的本機空間`;
-      $('#asrDlS').textContent = `需要連線一次，約 ${gb}`;
-      sh.onchange();
-    };
-    (sh.onchange = () => {
-      $('#asrSh').value = qwScript(sh.value, files());
+    const show = () => {
+      const L = left(),
+        gb = (mdlSize(L) / 1e9).toFixed(2) + ' GB',
+        dir = QW[size()].name;
+      for (const s of Object.keys(QW))
+        $('#asrOwn' + s.replace('.', '')).textContent = QW[s].files.every(([n]) => have.has(n)) ? '（已安裝）' : '';
+      $('#asrFaOwn').textContent = have.has(FA.file[0]) ? '（已安裝）' : '';
+      $('#asrSize').textContent = L.length ? `還要下載約 ${gb}，存在這個瀏覽器的本機空間` : '選的都已經安裝了';
+      $('#asrDlS').textContent = L.length ? `需要連線一次，約 ${gb}` : '沒有要下載的';
+      if (!$('#asrDirIn').disabled) $('#asrDl').disabled = !L.length;
+      // what is missing; when nothing is, everything, for another computer
+      $('#asrSh').value = qwScript(sh.value, L.length ? L : all(), dir);
+      $('#asrDirN').textContent = dir;
+      $('#asrRepo').href = QW[size()].repo.replace('/resolve/', '/tree/').replace(/\/$/, '');
       $('#asrHow').textContent =
         sh.value === 'win'
           ? '按開始鍵，輸入 PowerShell 打開，貼上後按 Enter。'
           : '打開「終端機」（Terminal），貼上後按 Enter。';
-    })();
-    $('#asrFa').onchange();
+    };
+    sh.onchange = $('#asrFa').onchange = show;
+    for (const r of dlg.querySelectorAll('[name=asrSize]')) r.onchange = show;
+    show();
     $('#asrShCopy').onclick = async () => {
       try {
         await navigator.clipboard.writeText($('#asrSh').value);
@@ -10645,38 +10808,59 @@ function modelCard() {
     dlg.showModal();
   });
 }
-// the settings: how much room the model takes, and a way to be rid of it
+// the settings: which models are here, how much room each takes, which size is in use, and a way to be rid of them
+let mdlHtml = '';
 async function renderModel() {
-  const n = await qwStored(QW.files),
-    f = await qwStored([FA.file]),
-    have = n >= QW.total,
-    fa = f >= FA.file[1];
-  $('#mdl0B').hidden = have && fa; // the first screen
-  $('#mdl0B').textContent = have ? '加裝字幕對時模型' : n ? '繼續安裝轉錄模型' : '安裝轉錄模型';
-  $('#mdl0T').innerHTML = have
-    ? `<span class="ok">✓</span> 轉錄模型已安裝${fa ? '，字幕對時模型已安裝' : ''}`
-    : n
+  const use = await mdlUse(),
+    rows = [];
+  let got = 0; // of a size that is not complete
+  for (const s of Object.keys(QW)) {
+    const ok = await mdlHave(QW[s].files),
+      n = QWMEM && ok ? QW[s].total : await qwStored(QW[s].files);
+    if (!n) continue;
+    if (!ok) got = n;
+    rows.push(
+      `<div class="row sm"><span>轉錄 ${s}B：${(n / 1e9).toFixed(2)} GB${ok ? '' : '，只下載到一半'}${s === use ? '，<b>使用中</b>' : ''}</span>` +
+        (ok && s !== use ? `<button type="button" class="ghost sm" data-use="${s}">改用 ${s}B</button>` : '') +
+        `<button type="button" class="ghost sm" data-del="${s}" aria-label="刪除轉錄 ${s}B">刪除</button></div>`
+    );
+  }
+  const fa = await faHave(),
+    f = QWMEM && fa ? FA.file[1] : await qwStored([FA.file]);
+  if (f)
+    rows.push(
+      `<div class="row sm"><span>字幕對時：${(f / 1e9).toFixed(2)} GB${fa ? '' : '，只下載到一半'}</span>` +
+        `<button type="button" class="ghost sm" data-del="fa" aria-label="刪除字幕對時">刪除</button></div>`
+    );
+  if (QWMEM) rows.push('<p class="note">這個瀏覽器不能存檔，關掉分頁後要再選一次資料夾。</p>');
+  const html = rows.join('') || '<span class="sm mute">還沒有安裝轉錄模型</span>';
+  if (mdlHtml !== html) $('#mdlList').innerHTML = mdlHtml = html; // not under a finger for nothing
+  $('#mdl0B').hidden = !!use && fa; // the first screen
+  $('#mdl0B').textContent = use ? '加裝字幕對時模型' : got ? '繼續安裝轉錄模型' : '安裝轉錄模型';
+  $('#mdl0T').innerHTML = use
+    ? `<span class="ok">✓</span> 轉錄模型 ${use}B 已安裝${fa ? '，字幕對時模型已安裝' : ''}`
+    : got
       ? '轉錄模型只下載到一半'
       : '';
-  $('#mdlRow').hidden = !(n + f);
-  $('#mdlAdd').hidden = !have || fa;
-  TX.fa = fa || (await faHave()); // for the button in the export tab
+  TX.fa = fa && !!use; // for the button in the export tab: it needs the word list of the other one
   UI.update();
-  $('#mdlSize').textContent =
-    `${have ? '已下載' : '只下載到一半'}${fa ? '，含字幕對時' : ''}，占 ${((n + f) / 1e9).toFixed(2)} GB`;
 }
-$('#mdl0B').onclick = $('#mdlAdd').onclick = () =>
-  modelCard().then(
-    async () =>
+$('#mdl0B').onclick = $('#mdlAdd').onclick = e => {
+  if (TX.running || TX.lyric || TX.fetching || QWP) return toast('正在轉錄，完成後才能安裝模型');
+  return modelCard(e?.currentTarget?.id === 'mdl0B').then(
+    async r =>
       toast(
-        !(await faHave())
-          ? '轉錄模型已安裝，沒有裝字幕對時'
-          : textUntimed().length
-            ? '字幕對時模型已安裝。已經轉錄的文字，到「匯出」的「MC 文字」按「對準字幕時間」'
-            : '轉錄和字幕對時模型已安裝'
+        [r.size && `轉錄模型 ${r.size}B`, r.fa && '字幕對時模型'].filter(Boolean).join('和') +
+          '已安裝' +
+          (!(await faHave())
+            ? '，沒有裝字幕對時'
+            : textUntimed().length
+              ? '。已經轉錄的文字，到「匯出」的「MC 文字」按「對準字幕時間」'
+              : '')
       ),
     () => {} // closed without one
   );
+};
 renderModel();
 // the commands in the guide
 for (const b of $$('.cmd button'))
@@ -10698,14 +10882,26 @@ $('#flow').ontoggle = () => {
     localStorage.setItem('seg:flow', $('#flow').open ? '1' : '0');
   } catch (_) {}
 };
-$('#mdlDel').onclick = async () => {
-  if (S.busy || TX.running || TX.lyric || TX.fetching || QWP) return toast('正在分析或轉錄，完成後才能刪除模型');
-  const gb = (await qwStored(mdlFiles(true))) / 1e9;
-  if (!confirm(`刪除轉錄模型（${gb.toFixed(2)} GB）？\n已轉錄的文字和存檔都會留著，下次轉錄時要再下載一次。`)) return;
+$('#mdlList').onclick = async e => {
+  const { use, del } = e.target.closest('button')?.dataset || {};
+  if (!use && !del) return;
+  if (S.busy || TX.running || TX.lyric || TX.fetching || QWP) return toast('正在分析或轉錄，完成後才能更換或刪除模型');
+  if (use) {
+    mdlPick(use);
+    TX.short = false;
+    await dropQwen();
+    toast(`之後用 ${use}B 轉錄。已經轉錄的文字不會變`);
+    return renderModel();
+  }
+  const files = del === 'fa' ? [FA.file] : QW[del].files,
+    gb = (await qwStored(files)) / 1e9,
+    name = del === 'fa' ? '字幕對時模型' : `轉錄模型 ${del}B`;
+  if (!confirm(`刪除${name}（${gb.toFixed(2)} GB）？\n已轉錄的文字和存檔都會留著，要再用時得重新下載。`)) return;
   try {
-    dropQwen();
-    await qwForget();
-    toast('已刪除轉錄模型');
+    if (del !== 'fa') await dropQwen();
+    TX.short = false;
+    await qwForget(files);
+    toast(`已刪除${name}`);
   } catch (e) {
     toast('刪除失敗：' + e.message, true);
   }
