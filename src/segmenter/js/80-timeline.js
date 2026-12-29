@@ -22,7 +22,12 @@ new ResizeObserver(fit).observe(fig);
 })();
 const LY = { ov: [2, 18], ru: [30, 20], bl: [52, 64], cu: [120, 48] };
 const tx = t => ((t - S.view.t0) / S.view.span) * W,
-  tAt = x => S.view.t0 + (x / W) * S.view.span;
+  tAt = x => S.view.t0 + (x / W) * S.view.span,
+  // where a junction's handle is: at the very start or end of the picture it is moved in, so that all of it can be seen and taken
+  gripAt = t => {
+    const x = tx(t);
+    return x < -1 || x > W + 1 ? x : clamp(x, 7, Math.max(7, W - 7));
+  };
 const probe = document.createElement('i');
 probe.style.cssText = 'display:none;forced-color-adjust:none'; // in Windows high contrast every colour would come out the same
 document.body.appendChild(probe);
@@ -212,7 +217,7 @@ function paint() {
       g.fillRect(Math.round(tx(b.s)) - 1, by, 2, bh);
     }
     if (i > 0 && b.rev) {
-      const x = tx(b.s);
+      const x = gripAt(b.s);
       g.fillStyle = C.ink;
       g.beginPath();
       g.arc(x, by + bh - 7, 5, 0, 7);
@@ -384,11 +389,12 @@ function paint() {
     g.strokeStyle = C.bg;
     g.lineWidth = 2;
     g.beginPath();
-    g.roundRect(x - 5, by + bh / 2 - 15, 10, 30, 4);
+    const gx = gripAt(S.blocks[i].s);
+    g.roundRect(gx - 5, by + bh / 2 - 15, 10, 30, 4);
     g.fill();
     g.stroke();
     g.fillStyle = C.bg;
-    for (const dy of [-6, 0, 6]) g.fillRect(x - 2, by + bh / 2 + dy - 0.75, 4, 1.5);
+    for (const dy of [-6, 0, 6]) g.fillRect(gx - 2, by + bh / 2 + dy - 0.75, 4, 1.5);
   }
   const held = drag?.moved ? heldAt(drag) : null;
   if (held != null) {
@@ -457,7 +463,7 @@ function hit(px, py) {
     let best = -1,
       bd = tol;
     for (let i = 1; i < S.blocks.length; i++) {
-      const d = Math.abs(tx(S.blocks[i].s) - px);
+      const d = Math.abs(gripAt(S.blocks[i].s) - px);
       if (d < bd) {
         bd = d;
         best = i;

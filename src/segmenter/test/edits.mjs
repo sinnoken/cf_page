@@ -235,6 +235,10 @@ await check('a dragged junction clings to a part marker and does not take it alo
   await load({ parts: [150] }); r = await pull(100, 1, 0, [[140, 0], [149.8, 0], [150, 0], [150.2, 0], [170, 0]]); assert.deepEqual(r.parts, [150]); assert.ok(Math.abs(r.starts[1] - 170) < 0.11, 'junction at ' + r.starts[1]);
   await load({ parts: [200], pn: { '200.0': '下半場' } }); r = await pull(200, 1, 0, [[230, 0]]); assert.equal(r.parts[0], r.starts[2]); assert.deepEqual(Object.values(r.pn), ['下半場']); assert.equal(await ev(() => document.querySelectorAll('#rows input.pn')[1].value), '下半場');
 });
+await check('a junction at the very edge of the picture has its whole handle inside, and is taken there', async () => {
+  await fresh(); await load({ dur: 8600, blocks: [[0, 'quiet'], [2, 'song'], [4000, 'talk']].map(([s, type], i) => ({ id: i + 1, type, s, e: [2, 4000, 8600][i], name: '', conf: 1 })), parts: [] }); await click('#zAll'); await wait(100);
+  const r = await pull(2, 1, 8, [[2, 30]]); assert.ok(Math.abs(r.starts[1] - (2 + 30 * r.px)) < 0.2, 'junction at ' + r.starts[1]);
+});
 await check('both cling to the play position; a part prefers a junction', async () => {
   await fresh(); await open('a.m4a'); const at = async t => { await ev(t => { const v = document.querySelector('video'); v.pause(); v.currentTime = t; }, t); await wait(300); };
   const lay = () => ev(() => { const B = [[0, 'song'], [15, 'talk'], [30, 'song']]; __S.blocks = B.map(([s, type], i) => ({ id: 50 + i, type, s, e: B[i + 1]?.[0] ?? __S.dur, name: '', conf: 1 })); __S.parts = [30]; __S.undo = []; __T.renderAll(); });
