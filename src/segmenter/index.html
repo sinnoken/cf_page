@@ -38,7 +38,7 @@
         <li>多數影片用這行，原音軌直接複製，不重新壓縮，快而且音質不變：<div class="cmd"><code>ffmpeg -i "影片.mp4" -vn -c:a copy "聲音.m4a"</code><button type="button" class="ghost sm">複製</button></div></li>
         <li>原本不是 AAC（例如相機的未壓縮聲音、WebM），或上面那行出錯，就轉成 AAC：<div class="cmd"><code>ffmpeg -i "影片.mp4" -vn -c:a aac -b:a 192k "聲音.m4a"</code><button type="button" class="ghost sm">複製</button></div></li>
       </ul>
-      <p><b>安裝轉錄模型</b>：約 0.88 GB，裝一次就好，之後不用連線。需要瀏覽器能用的 GPU，內建顯示也可以，按下按鈕會先幫你檢查。可以現在裝，也可以等用到再裝。</p>
+      <p><b>安裝轉錄模型</b>：約 0.88 GB，加上字幕對時模型（可不裝，字幕時間更準）共 1.93 GB，裝一次就好，之後不用連線。需要瀏覽器能用的 GPU，內建顯示也可以，按下按鈕會先幫你檢查。可以現在裝，也可以等用到再裝。</p>
       <ul>
         <li>能連到 Hugging Face：按下面的按鈕，再按「從 Hugging Face 下載」。</li>
         <li>在網頁裡下載不了，或要裝到好幾台電腦：同一個視窗裡有腳本，會把模型下載成一個資料夾，再用「從資料夾載入」。</li>
@@ -81,7 +81,7 @@
       </div>
       <div data-pane="exp" id="tp-exp" role="tabpanel" aria-labelledby="tab-exp" hidden>
         <section class="mcbox" aria-labelledby="mcH"><h2 id="mcH">MC 文字</h2><p class="sm" id="mcInfo"></p>
-          <div class="row"><button id="mcGo">轉錄全部</button><button class="ghost" id="mcCancel" hidden>取消</button><button class="ghost" id="mcAi" hidden>給 AI 校正</button><label class="sm">語言 <select id="mcLang"><option value="auto">自動偵測</option><option value="zh">中文（轉台灣繁體）</option><option value="ja">日文</option><option value="en">英文</option><option value="ko">韓文</option><option value="yue">粵語（轉香港繁體）</option></select></label><span class="sm mute" id="mcRun"></span></div>
+          <div class="row"><button id="mcGo">轉錄全部</button><button class="ghost" id="mcTime" hidden title="重新對一次聲音，文字不變">對準字幕時間</button><button class="ghost" id="mcCancel" hidden>取消</button><button class="ghost" id="mcAi" hidden>給 AI 校正</button><label class="sm">語言 <select id="mcLang"><option value="auto">自動偵測</option><option value="zh">中文（轉台灣繁體）</option><option value="ja">日文</option><option value="en">英文</option><option value="ko">韓文</option><option value="yue">粵語（轉香港繁體）</option></select></label><span class="sm mute" id="mcRun"></span></div>
           <p class="note">用 Qwen3-ASR-0.6B 在你的 GPU 上轉錄判成講話的段落，第一次使用要載入模型（約 0.88 GB）。轉錄時可以照常檢查接點。</p></section>
         <div class="row"><label class="sm">範圍 <select id="xScope"></select></label><label class="sm">格式 <select id="xFmt"><option value="yt">YouTube 章節</option><option value="edl">EDL（DaVinci Resolve 標記）</option><option value="fcp">FCPXML（Final Cut Pro，實驗性）</option><option value="rsv">Resolve 標記（貼到腳本）</option><option value="csv">CSV 表格</option><option value="txt">MC 逐字稿（TXT）</option><option value="ai">MC 文字＋提示詞（貼給 AI 校正）</option><option value="srt">MC 字幕（SRT）</option><option value="vtt">MC 字幕（WebVTT）</option><option value="seg">分段標示（SRT，剪輯用）</option><option value="json">專案檔（JSON）</option></select></label></div>
         <div class="row sm" style="margin:8px 0"><label class="xtk"><input type="checkbox" id="xTalk" checked>列出講話</label><label class="xsn" hidden><input type="checkbox" id="xSound">標出歌曲和掌聲</label><label class="xtc">影格率 <select id="xFps"><option>23.976</option><option>24</option><option>25</option><option>29.97</option><option>30</option><option>50</option><option>59.94</option><option>60</option></select></label><label class="xtc"><input type="checkbox" id="xDf">Drop-frame</label><label class="xtc"><input type="checkbox" id="x1h" checked>時間碼從 01:00:00:00 起</label></div>
@@ -105,9 +105,10 @@
 <dialog id="asrDlg" class="dlg" aria-labelledby="asrH">
   <h2 id="asrH">轉錄需要先載入模型</h2>
   <p>MC 和歌詞都用同一個模型 Qwen3-ASR-0.6B（Apache-2.0）。只需要載入一次，之後離線也能用。</p>
-  <ul class="asrinfo"><li id="asrGpu">檢查 GPU 中…</li><li>大小：約 0.88 GB，存在這個瀏覽器的本機空間</li><li id="asrSpace"></li></ul>
+  <ul class="asrinfo"><li id="asrGpu">檢查 GPU 中…</li><li id="asrSize"></li><li id="asrSpace"></li></ul>
+  <label class="sm" style="display:flex;flex-wrap:nowrap;gap:8px;align-items:flex-start;margin:12px 0"><input type="checkbox" id="asrFa" checked style="flex:none;width:auto;min-height:0;margin:4px 0 0"><span>一起裝字幕對時模型（1.05 GB）：轉錄後自動再對一次聲音，多花一點時間，字幕時間更準。不裝也能轉錄，時間用估算。</span></label>
   <div class="asrbtn">
-    <button id="asrDl">從 Hugging Face 下載<small>需要連線一次，約 0.88 GB</small></button>
+    <button id="asrDl">從 Hugging Face 下載<small id="asrDlS"></small></button>
     <label class="btn ghost" id="asrDir">從資料夾載入<small>已經有模型檔，或連不上 Hugging Face 時。全程不用連線</small><input type="file" id="asrDirIn" class="vh" webkitdirectory multiple></label>
   </div>
   <details class="asrsh"><summary>用腳本下載到本機資料夾</summary>
@@ -115,7 +116,7 @@
     <li id="asrHow"></li><li>完成後按上面的「從資料夾載入」，選「下載」裡的 Qwen3-ASR-0.6B。這個資料夾可以留著，或複製到別台電腦用。</li></ol></details>
   <div id="asrProg" hidden><div class="row sm"><span id="asrProgT"></span></div><div class="bar"><i id="asrBar"></i></div></div>
   <p class="warn sm" id="asrErr"></p>
-  <p class="note">資料夾要有這 8 個檔案：encoder.fp16.onnx、decoder_init.q4f16.onnx、decoder_step.q4f16.onnx、decoder_weights.q4f16.data、embed_tokens.int8.bin、embed_scales.f32.bin、vocab.json、prompt_config.json。可以到 <a href="https://huggingface.co/jiangzhuo9357/Qwen3-ASR-0.6B-ONNX/tree/4a01b95fafe2c9e3af77e33c18bbb7de349c62f6" target="_blank" rel="noopener">Hugging Face 的檔案頁</a>逐一下載，或直接選離線轉錄器的 model\webgpu 資料夾。瀏覽器清理空間時可能刪掉模型，到時再載入一次即可。不需要時，可以在「控制台 › 設定」刪除。</p>
+  <p class="note">資料夾要有這 8 個檔案：encoder.fp16.onnx、decoder_init.q4f16.onnx、decoder_step.q4f16.onnx、decoder_weights.q4f16.data、embed_tokens.int8.bin、embed_scales.f32.bin、vocab.json、prompt_config.json；字幕對時另外要 forced_aligner.q4.onnx（<a href="https://huggingface.co/valoomba/Qwen3-ForcedAligner-0.6B-ONNX/tree/261c9ed100c1b18a4a1fbc488e05625dc9a4ae5c/onnx" target="_blank" rel="noopener">檔案頁</a>裡叫 model_q4.onnx，不用改名），有放就會一起載入。轉錄的檔案可以到 <a href="https://huggingface.co/jiangzhuo9357/Qwen3-ASR-0.6B-ONNX/tree/4a01b95fafe2c9e3af77e33c18bbb7de349c62f6" target="_blank" rel="noopener">Hugging Face 的檔案頁</a>逐一下載，或直接選離線轉錄器的 model\webgpu 資料夾。瀏覽器清理空間時可能刪掉模型，到時再載入一次即可。不需要時，可以在「控制台 › 設定」刪除。</p>
   <div class="row"><span class="sp"></span><button class="ghost" id="asrClose">關閉</button></div>
 </dialog>
 <div id="console" class="float" hidden role="dialog" aria-label="控制台">
@@ -148,7 +149,7 @@
         <div id="envBox" class="note" hidden></div>
         <label class="sm"><input type="checkbox" id="cKeys" checked>單鍵快捷鍵（Q、E、S、1～4 等）</label>
         <label class="sm"><input type="checkbox" id="cFresh">重新讀取影片（不用已儲存的結果）</label>
-        <div class="row sm" id="mdlRow" hidden><span>轉錄模型：<span id="mdlSize"></span></span><button type="button" class="ghost sm" id="mdlDel">刪除模型</button></div>
+        <div class="row sm" id="mdlRow" hidden><span>轉錄模型：<span id="mdlSize"></span></span><button type="button" class="ghost sm" id="mdlAdd" hidden>加裝字幕對時</button><button type="button" class="ghost sm" id="mdlDel">刪除模型</button></div>
         <div class="row" id="cfgAll" style="margin-top:10px;border-top:1px solid var(--line,#e5e5e5);padding-top:10px"><button type="button" class="ghost" id="tuReset">全部恢復預設</button><button type="button" class="ghost" id="tuCopy">複製有改過的設定</button></div>
 
         <p class="note">預設用 GPU；電腦不支援時會自動改用 CPU（慢很多）。這些設定和分析結果都會記在這台電腦的瀏覽器，下次開同一支影片可以直接載入。</p>

@@ -35,21 +35,27 @@ async function qwTx(mode, f) {
 const qwMeta = n => qwTx('readonly', st => st.get(n + '#meta'));
 const qwPut = (n, i, blob) => qwTx('readwrite', st => st.put(blob, n + '#' + i));
 const qwDone = (n, size) => qwTx('readwrite', st => st.put({ size, n: Math.ceil(size / QW_CH) }, n + '#meta'));
-async function qwHave() {
-  if (QWLOCAL || QWMEM) return true;
+// the files to have: those of the transcription and, when wanted, the one for exact subtitle times
+const mdlFiles = fa => (fa ? [...QW.files, FA.file] : QW.files),
+  mdlSize = L => L.reduce((s, f) => s + f[1], 0);
+const qwHave = () => mdlHave(QW.files),
+  faHave = () => mdlHave([FA.file]);
+async function mdlHave(files) {
+  if (QWLOCAL) return true;
+  if (QWMEM) return files.every(([n]) => QWMEM[n]);
   try {
-    for (const [n, size] of QW.files) if ((await qwMeta(n))?.size !== size) return false;
+    for (const [n, size] of files) if ((await qwMeta(n))?.size !== size) return false;
     return true;
   } catch (_) {
     return false;
   }
 }
-// how much of the model is stored here, in bytes: 0 nothing, less than QW.total a download that was broken off
-async function qwStored() {
+// how much of these files is stored here, in bytes: 0 nothing, less than their size a download that was broken off
+async function qwStored(files) {
   let sum = 0;
   try {
     const have = new Set(await qwTx('readonly', st => st.getAllKeys()));
-    for (const [n, size] of QW.files)
+    for (const [n, size] of files)
       for (let o = 0, i = 0; o < size; o += QW_CH, i++) if (have.has(n + '#' + i)) sum += Math.min(QW_CH, size - o);
   } catch (_) {} // no IndexedDB here: nothing is stored
   return sum;
@@ -108,15 +114,16 @@ async function gpuF16() {
   }
 }
 // download into IndexedDB, file by file, in 64 MB pieces (never the whole model in memory)
-async function qwDownload(onProg, sig) {
+async function qwDownload(files, onProg, sig) {
+  const total = mdlSize(files);
   let base = 0;
-  for (const [n, size] of QW.files) {
+  for (const [n, size, , url] of files) {
     if ((await qwMeta(n))?.size === size) {
       base += size;
-      onProg(base, n);
+      onProg(base, n, total);
       continue;
     }
-    const res = await fetch(QW.repo + n, { signal: sig });
+    const res = await fetch(url || QW.repo + n, { signal: sig });
     if (!res.ok) throw new Error(`下載 ${n} 失敗（HTTP ${res.status}）`);
     const rd = res.body.getReader();
     let got = 0,
@@ -141,7 +148,7 @@ async function qwDownload(onProg, sig) {
         v = v.subarray(take);
         if (bl === QW_CH) await flush();
       }
-      onProg(base + got, n);
+      onProg(base + got, n, total);
     }
     if (bl) await flush();
     if (got !== size) throw new Error(`${n} 大小不對（${got} / ${size}）`);
@@ -155,7 +162,7 @@ async function qwDownload(onProg, sig) {
 /* the same files by a script, for a computer that cannot fetch them from this page: pasted into a terminal, so no downloaded
    script has to be allowed to run. Files that are there and right are skipped, so it can be run again */
 const QWDIR = 'Qwen3-ASR-0.6B';
-const qwScript = sys =>
+const qwScript = (sys, files) =>
   sys === 'win'
     ? `& {
 $d = "$HOME\\Downloads\\${QWDIR}"
@@ -166,13 +173,13 @@ $p = [Net.WebRequest]::GetSystemWebProxy().GetProxy([Uri]$u)
 if ($p -and $p.Host -ne 'huggingface.co') { $x = '--proxy', $p.AbsoluteUri, '--proxy-anyauth', '--proxy-user', ':' }
 $bad = 0
 foreach ($l in @(
-${QW.files.map(([n, , h]) => `  '${n} ${h}'`).join(',\n')}
+${files.map(([n, , h, url]) => `  '${n} ${h} ${url || QW.repo + n}'`).join(',\n')}
 )) {
-  $n, $h = $l -split ' '
+  $n, $h, $a = $l -split ' '
   $f = "$d\\$n"
   if ((Test-Path $f) -and (Get-FileHash $f).Hash -eq $h) { Write-Host "已經有 $n"; continue }
   Write-Host "下載 $n"
-  curl.exe -L --fail --retry 3 --ssl-revoke-best-effort @x -o "$f.part" "$u$n"
+  curl.exe -L --fail --retry 3 --ssl-revoke-best-effort @x -o "$f.part" $a
   if ((Test-Path "$f.part") -and (Get-FileHash "$f.part").Hash -eq $h) { Move-Item -Force "$f.part" $f }
   else { Write-Host "$n 沒有下載成功"; $bad++ }
 }
@@ -181,29 +188,38 @@ if ($bad) { Write-Host "有 $bad 個檔案失敗，請再貼一次" } else { Wri
 `
     : `(
 d="$HOME/Downloads/${QWDIR}"
-u='${QW.repo}'
 mkdir -p "$d"
 bad=''
-while read -r n h; do
+while read -r n h a; do
   f="$d/$n"
   if echo "$h  $f" | shasum -a 256 -c >/dev/null 2>&1; then echo "已經有 $n"; continue; fi
   echo "下載 $n"
-  curl -L --fail --retry 3 --progress-bar -o "$f.part" "$u$n" </dev/null
+  curl -L --fail --retry 3 --progress-bar -o "$f.part" "$a" </dev/null
   if echo "$h  $f.part" | shasum -a 256 -c >/dev/null 2>&1; then mv -f "$f.part" "$f"
   else echo "$n 沒有下載成功"; bad="$bad $n"; fi
 done <<'LIST'
-${QW.files.map(([n, , h]) => `${n} ${h}`).join('\n')}
+${files.map(([n, , h, url]) => `${n} ${h} ${url || QW.repo + n}`).join('\n')}
 LIST
 if [ -n "$bad" ]; then echo "沒有成功：$bad。請再貼一次"; else echo "完成：$d"; fi
 )
 `;
 // picked files: check names and sizes, then copy into IndexedDB (or keep the File objects for this session)
-async function qwFromFolder(list, onProg, sig) {
+// The transcription files must all be there, or be stored already; the one for subtitle times is taken when it is there
+async function qwFromFolder(list, onProg, sig, add) {
   const by = {};
-  for (const f of list) if (QW.files.some(([n]) => n === f.name)) by[f.name] = f;
-  const miss = QW.files.filter(([n, size]) => !by[n] || by[n].size !== size).map(([n]) => n);
+  for (const f of list)
+    for (const [n, size, , , there] of mdlFiles(true))
+      if (f.name === n || (f.name === there && f.size === size)) by[n] = f;
+  const bad = async ([n, size]) => by[n]?.size !== size && (QWMEM || (await qwMeta(n).catch(() => 0))?.size !== size),
+    miss = [];
+  for (const f of QW.files) if (await bad(f)) miss.push(f[0]);
+  const fa = by[FA.file[0]];
+  if (add && !fa) throw new Error(`這個資料夾沒有字幕對時模型（${FA.file[0]}）。可以用下面的腳本下載。`);
+  if (fa && fa.size !== FA.file[1]) miss.push(FA.file[0]);
   if (miss.length)
     throw new Error('缺少或大小不對：' + miss.join('、') + '。請選含有這 ' + QW.files.length + ' 個模型檔的資料夾。');
+  const files = mdlFiles(!!fa),
+    total = mdlSize(files);
   try {
     await qwDB();
   } catch (e) {
@@ -212,21 +228,21 @@ async function qwFromFolder(list, onProg, sig) {
     return;
   }
   let base = 0;
-  for (const [n, size] of QW.files) {
+  for (const [n, size] of files) {
     if ((await qwMeta(n))?.size !== size)
       try {
         for (let o = 0, i = 0; o < size; o += QW_CH, i++) {
           sig.throwIfAborted();
           // read it here: a stored slice of a File would still point at the picked file
           await qwPut(n, i, new Blob([await by[n].slice(o, Math.min(size, o + QW_CH)).arrayBuffer()]));
-          onProg(base + Math.min(size, o + QW_CH), n);
+          onProg(base + Math.min(size, o + QW_CH), n, total);
         }
         await qwDone(n, size);
       } catch (e) {
         throw fileErr(e, '模型檔 ' + n);
       }
     base += size;
-    onProg(base, n);
+    onProg(base, n, total);
   }
   try {
     await navigator.storage.persist?.();

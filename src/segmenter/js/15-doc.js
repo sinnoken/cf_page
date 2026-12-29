@@ -5,7 +5,7 @@
      docGenerated(blocks…) new blocks from the analysis or the rules (no undo step)
      docBegin … docDone / docStopped   around an analysis: one undo step back to the show before it
      docPatch(id, o)       facts about one block that are not an undo step (lyric, checked)
-     docText, docLine      a transcribed range, a corrected sentence: not undo steps, and no undo touches them
+     docText, docTimes, docLine   a transcribed range, its times, a corrected sentence: not undo steps, and no undo touches them
      docReset / docLoad    another file, a saved project */
 function docChanged() {
   S.parts = [...new Set(S.parts.map(t => Math.round(t * 10) / 10))]
@@ -208,6 +208,15 @@ function docText(a, z, { lines, ...how }) {
       ...lines.filter(l => mine.reduce((s, m) => s + Math.max(0, common(m, l)), 0) <= 0.5 * (l.e - l.s))
     ].sort(byMid)
   };
+  UI.save();
+}
+// a–z got exact times (al): [sentence, { s, e, w }] …; a sentence that is gone since then is left out
+function docTimes(a, z, list) {
+  const r = { s: a, e: z };
+  S.text.ranges = S.text.ranges.map(x => (common(x, r) > 0.5 * (x.e - x.s) ? { ...x, al: 1 } : x));
+  const have = new Set(S.text.lines);
+  for (const [l, t] of list) if (have.has(l)) Object.assign(l, t);
+  S.text.lines.sort(byMid);
   UI.save();
 }
 function docLine(l, text) {

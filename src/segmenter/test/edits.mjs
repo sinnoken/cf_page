@@ -481,7 +481,7 @@ await check('the first screen says which model needs installing, opens its card,
   await until(() => !document.querySelector('#mdl0B').hidden); assert.deepEqual(await now(), ['', '安裝轉錄模型']); await p.click('#mdl0B'); await until(() => document.querySelector('#asrDlg').open); await p.click('#asrClose'); assert.equal(await ev(() => document.querySelector('#empty').hidden), false);
   await ev(async () => { await __T.qwHave(); const db = await new Promise(r => { const q = indexedDB.open('seg-qwen', 1); q.onsuccess = () => r(q.result); }), tx = db.transaction('f', 'readwrite'), st = tx.objectStore('f'); for (const [n, size] of __T.QW().files) { for (let i = 0; i * 2 ** 26 < size; i++) st.put(new Blob(['x']), n + '#' + i); st.put({ size, n: 1 }, n + '#meta'); } await new Promise(r => (tx.oncomplete = r)); db.close(); });
   await p.click('#flow summary'); await wait(100); await p.reload(); await p.waitForFunction(() => window.__T); await wait(300); assert.equal(await ev(() => document.querySelector('#flow').open), false); // stays folded
-  assert.deepEqual(await now(), ['✓ 轉錄模型已安裝', '']);
+  assert.deepEqual(await now(), ['✓ 轉錄模型已安裝', '加裝字幕對時模型']);
   await load(); await click('.acts .icon'); await p.click('#ctab-cfg'); await until(() => !document.querySelector('#mdlRow').hidden); answer = true; await p.click('#mdlDel'); await until(() => document.querySelector('#mdlRow').hidden); await p.click('#conClose');
 });
 await check('the model card shows a script for the folder, for this system first, the other one a choice away', async () => {
@@ -499,7 +499,7 @@ await check('the speech model can be deleted in the settings; shows and their te
     cons = async () => { if (await ev(() => !document.querySelector('#console').hidden)) await p.click('#conClose'); await p.click('.acts .icon'); await p.click('#ctab-cfg'); await wait(150); };
   await cons(); assert.equal(await row(), '');
   await put(false); await cons(); assert.equal(await row(), '轉錄模型：只下載到一半，占 0.13 GB 刪除模型');
-  await put(true); await cons(); assert.equal(await row(), '轉錄模型：已下載，占 0.88 GB 刪除模型'); assert.equal(await ev(() => __T.qwHave()), true);
+  await put(true); await cons(); assert.equal(await row(), '轉錄模型：已下載，占 0.88 GB 加裝字幕對時 刪除模型'); assert.equal(await ev(() => __T.qwHave()), true);
   // busy: not now. no: nothing happens
   asked = []; await ev(() => { __T.TX().running = true; }); await p.click('#mdlDel'); await wait(100); assert.deepEqual(asked, []); assert.match(await ev(() => document.querySelector('#toast').textContent), /完成後才能刪除模型/);
   await ev(() => { __T.TX().running = false; }); answer = false; await p.click('#mdlDel'); await wait(150); assert.match(asked[0], /0\.88 GB.*\n已轉錄的文字和存檔都會留著/); assert.equal(await ev(() => __T.qwHave()), true);

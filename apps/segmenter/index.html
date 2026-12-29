@@ -1211,7 +1211,7 @@ body.app .work > .prog {
         <li>多數影片用這行，原音軌直接複製，不重新壓縮，快而且音質不變：<div class="cmd"><code>ffmpeg -i "影片.mp4" -vn -c:a copy "聲音.m4a"</code><button type="button" class="ghost sm">複製</button></div></li>
         <li>原本不是 AAC（例如相機的未壓縮聲音、WebM），或上面那行出錯，就轉成 AAC：<div class="cmd"><code>ffmpeg -i "影片.mp4" -vn -c:a aac -b:a 192k "聲音.m4a"</code><button type="button" class="ghost sm">複製</button></div></li>
       </ul>
-      <p><b>安裝轉錄模型</b>：約 0.88 GB，裝一次就好，之後不用連線。需要瀏覽器能用的 GPU，內建顯示也可以，按下按鈕會先幫你檢查。可以現在裝，也可以等用到再裝。</p>
+      <p><b>安裝轉錄模型</b>：約 0.88 GB，加上字幕對時模型（可不裝，字幕時間更準）共 1.93 GB，裝一次就好，之後不用連線。需要瀏覽器能用的 GPU，內建顯示也可以，按下按鈕會先幫你檢查。可以現在裝，也可以等用到再裝。</p>
       <ul>
         <li>能連到 Hugging Face：按下面的按鈕，再按「從 Hugging Face 下載」。</li>
         <li>在網頁裡下載不了，或要裝到好幾台電腦：同一個視窗裡有腳本，會把模型下載成一個資料夾，再用「從資料夾載入」。</li>
@@ -1254,7 +1254,7 @@ body.app .work > .prog {
       </div>
       <div data-pane="exp" id="tp-exp" role="tabpanel" aria-labelledby="tab-exp" hidden>
         <section class="mcbox" aria-labelledby="mcH"><h2 id="mcH">MC 文字</h2><p class="sm" id="mcInfo"></p>
-          <div class="row"><button id="mcGo">轉錄全部</button><button class="ghost" id="mcCancel" hidden>取消</button><button class="ghost" id="mcAi" hidden>給 AI 校正</button><label class="sm">語言 <select id="mcLang"><option value="auto">自動偵測</option><option value="zh">中文（轉台灣繁體）</option><option value="ja">日文</option><option value="en">英文</option><option value="ko">韓文</option><option value="yue">粵語（轉香港繁體）</option></select></label><span class="sm mute" id="mcRun"></span></div>
+          <div class="row"><button id="mcGo">轉錄全部</button><button class="ghost" id="mcTime" hidden title="重新對一次聲音，文字不變">對準字幕時間</button><button class="ghost" id="mcCancel" hidden>取消</button><button class="ghost" id="mcAi" hidden>給 AI 校正</button><label class="sm">語言 <select id="mcLang"><option value="auto">自動偵測</option><option value="zh">中文（轉台灣繁體）</option><option value="ja">日文</option><option value="en">英文</option><option value="ko">韓文</option><option value="yue">粵語（轉香港繁體）</option></select></label><span class="sm mute" id="mcRun"></span></div>
           <p class="note">用 Qwen3-ASR-0.6B 在你的 GPU 上轉錄判成講話的段落，第一次使用要載入模型（約 0.88 GB）。轉錄時可以照常檢查接點。</p></section>
         <div class="row"><label class="sm">範圍 <select id="xScope"></select></label><label class="sm">格式 <select id="xFmt"><option value="yt">YouTube 章節</option><option value="edl">EDL（DaVinci Resolve 標記）</option><option value="fcp">FCPXML（Final Cut Pro，實驗性）</option><option value="rsv">Resolve 標記（貼到腳本）</option><option value="csv">CSV 表格</option><option value="txt">MC 逐字稿（TXT）</option><option value="ai">MC 文字＋提示詞（貼給 AI 校正）</option><option value="srt">MC 字幕（SRT）</option><option value="vtt">MC 字幕（WebVTT）</option><option value="seg">分段標示（SRT，剪輯用）</option><option value="json">專案檔（JSON）</option></select></label></div>
         <div class="row sm" style="margin:8px 0"><label class="xtk"><input type="checkbox" id="xTalk" checked>列出講話</label><label class="xsn" hidden><input type="checkbox" id="xSound">標出歌曲和掌聲</label><label class="xtc">影格率 <select id="xFps"><option>23.976</option><option>24</option><option>25</option><option>29.97</option><option>30</option><option>50</option><option>59.94</option><option>60</option></select></label><label class="xtc"><input type="checkbox" id="xDf">Drop-frame</label><label class="xtc"><input type="checkbox" id="x1h" checked>時間碼從 01:00:00:00 起</label></div>
@@ -1278,9 +1278,10 @@ body.app .work > .prog {
 <dialog id="asrDlg" class="dlg" aria-labelledby="asrH">
   <h2 id="asrH">轉錄需要先載入模型</h2>
   <p>MC 和歌詞都用同一個模型 Qwen3-ASR-0.6B（Apache-2.0）。只需要載入一次，之後離線也能用。</p>
-  <ul class="asrinfo"><li id="asrGpu">檢查 GPU 中…</li><li>大小：約 0.88 GB，存在這個瀏覽器的本機空間</li><li id="asrSpace"></li></ul>
+  <ul class="asrinfo"><li id="asrGpu">檢查 GPU 中…</li><li id="asrSize"></li><li id="asrSpace"></li></ul>
+  <label class="sm" style="display:flex;flex-wrap:nowrap;gap:8px;align-items:flex-start;margin:12px 0"><input type="checkbox" id="asrFa" checked style="flex:none;width:auto;min-height:0;margin:4px 0 0"><span>一起裝字幕對時模型（1.05 GB）：轉錄後自動再對一次聲音，多花一點時間，字幕時間更準。不裝也能轉錄，時間用估算。</span></label>
   <div class="asrbtn">
-    <button id="asrDl">從 Hugging Face 下載<small>需要連線一次，約 0.88 GB</small></button>
+    <button id="asrDl">從 Hugging Face 下載<small id="asrDlS"></small></button>
     <label class="btn ghost" id="asrDir">從資料夾載入<small>已經有模型檔，或連不上 Hugging Face 時。全程不用連線</small><input type="file" id="asrDirIn" class="vh" webkitdirectory multiple></label>
   </div>
   <details class="asrsh"><summary>用腳本下載到本機資料夾</summary>
@@ -1288,7 +1289,7 @@ body.app .work > .prog {
     <li id="asrHow"></li><li>完成後按上面的「從資料夾載入」，選「下載」裡的 Qwen3-ASR-0.6B。這個資料夾可以留著，或複製到別台電腦用。</li></ol></details>
   <div id="asrProg" hidden><div class="row sm"><span id="asrProgT"></span></div><div class="bar"><i id="asrBar"></i></div></div>
   <p class="warn sm" id="asrErr"></p>
-  <p class="note">資料夾要有這 8 個檔案：encoder.fp16.onnx、decoder_init.q4f16.onnx、decoder_step.q4f16.onnx、decoder_weights.q4f16.data、embed_tokens.int8.bin、embed_scales.f32.bin、vocab.json、prompt_config.json。可以到 <a href="https://huggingface.co/jiangzhuo9357/Qwen3-ASR-0.6B-ONNX/tree/4a01b95fafe2c9e3af77e33c18bbb7de349c62f6" target="_blank" rel="noopener">Hugging Face 的檔案頁</a>逐一下載，或直接選離線轉錄器的 model\webgpu 資料夾。瀏覽器清理空間時可能刪掉模型，到時再載入一次即可。不需要時，可以在「控制台 › 設定」刪除。</p>
+  <p class="note">資料夾要有這 8 個檔案：encoder.fp16.onnx、decoder_init.q4f16.onnx、decoder_step.q4f16.onnx、decoder_weights.q4f16.data、embed_tokens.int8.bin、embed_scales.f32.bin、vocab.json、prompt_config.json；字幕對時另外要 forced_aligner.q4.onnx（<a href="https://huggingface.co/valoomba/Qwen3-ForcedAligner-0.6B-ONNX/tree/261c9ed100c1b18a4a1fbc488e05625dc9a4ae5c/onnx" target="_blank" rel="noopener">檔案頁</a>裡叫 model_q4.onnx，不用改名），有放就會一起載入。轉錄的檔案可以到 <a href="https://huggingface.co/jiangzhuo9357/Qwen3-ASR-0.6B-ONNX/tree/4a01b95fafe2c9e3af77e33c18bbb7de349c62f6" target="_blank" rel="noopener">Hugging Face 的檔案頁</a>逐一下載，或直接選離線轉錄器的 model\webgpu 資料夾。瀏覽器清理空間時可能刪掉模型，到時再載入一次即可。不需要時，可以在「控制台 › 設定」刪除。</p>
   <div class="row"><span class="sp"></span><button class="ghost" id="asrClose">關閉</button></div>
 </dialog>
 <div id="console" class="float" hidden role="dialog" aria-label="控制台">
@@ -1321,7 +1322,7 @@ body.app .work > .prog {
         <div id="envBox" class="note" hidden></div>
         <label class="sm"><input type="checkbox" id="cKeys" checked>單鍵快捷鍵（Q、E、S、1～4 等）</label>
         <label class="sm"><input type="checkbox" id="cFresh">重新讀取影片（不用已儲存的結果）</label>
-        <div class="row sm" id="mdlRow" hidden><span>轉錄模型：<span id="mdlSize"></span></span><button type="button" class="ghost sm" id="mdlDel">刪除模型</button></div>
+        <div class="row sm" id="mdlRow" hidden><span>轉錄模型：<span id="mdlSize"></span></span><button type="button" class="ghost sm" id="mdlAdd" hidden>加裝字幕對時</button><button type="button" class="ghost sm" id="mdlDel">刪除模型</button></div>
         <div class="row" id="cfgAll" style="margin-top:10px;border-top:1px solid var(--line,#e5e5e5);padding-top:10px"><button type="button" class="ghost" id="tuReset">全部恢復預設</button><button type="button" class="ghost" id="tuCopy">複製有改過的設定</button></div>
 
         <p class="note">預設用 GPU；電腦不支援時會自動改用 CPU（慢很多）。這些設定和分析結果都會記在這台電腦的瀏覽器，下次開同一支影片可以直接載入。</p>
@@ -1346,6 +1347,7 @@ Apache-2.0
 
 第一次轉錄時才下載，不包含在這個檔案裡 / downloaded on first use, not included here:
 - Qwen3-ASR-0.6B（Apache-2.0），ONNX 版 / ONNX version: huggingface.co/jiangzhuo9357/Qwen3-ASR-0.6B-ONNX（Apache-2.0）
+- Qwen3-ForcedAligner-0.6B（Apache-2.0），ONNX 版 / ONNX version: huggingface.co/valoomba/Qwen3-ForcedAligner-0.6B-ONNX（Apache-2.0）
 
 ==============================================================================
 EfficientAT (MIT)
@@ -1455,7 +1457,7 @@ ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ==============================================================================
-YAMNet, BudouX, OpenCC, Qwen3-ASR (Apache License 2.0)
+YAMNet, BudouX, OpenCC, Qwen3-ASR, Qwen3-ForcedAligner (Apache License 2.0)
 ==============================================================================
 
 Apache License
@@ -1949,7 +1951,7 @@ const isSong = b => b.type === 'song' && !b.se,
      docGenerated(blocks…) new blocks from the analysis or the rules (no undo step)
      docBegin … docDone / docStopped   around an analysis: one undo step back to the show before it
      docPatch(id, o)       facts about one block that are not an undo step (lyric, checked)
-     docText, docLine      a transcribed range, a corrected sentence: not undo steps, and no undo touches them
+     docText, docTimes, docLine   a transcribed range, its times, a corrected sentence: not undo steps, and no undo touches them
      docReset / docLoad    another file, a saved project */
 function docChanged() {
   S.parts = [...new Set(S.parts.map(t => Math.round(t * 10) / 10))]
@@ -2152,6 +2154,15 @@ function docText(a, z, { lines, ...how }) {
       ...lines.filter(l => mine.reduce((s, m) => s + Math.max(0, common(m, l)), 0) <= 0.5 * (l.e - l.s))
     ].sort(byMid)
   };
+  UI.save();
+}
+// a–z got exact times (al): [sentence, { s, e, w }] …; a sentence that is gone since then is left out
+function docTimes(a, z, list) {
+  const r = { s: a, e: z };
+  S.text.ranges = S.text.ranges.map(x => (common(x, r) > 0.5 * (x.e - x.s) ? { ...x, al: 1 } : x));
+  const have = new Set(S.text.lines);
+  for (const [l, t] of list) if (have.has(l)) Object.assign(l, t);
+  S.text.lines.sort(byMid);
   UI.save();
 }
 function docLine(l, text) {
@@ -3976,7 +3987,7 @@ class Feat {
   }
 }
 /* ---------- performance log (local only; user copies it back to Claude) ---------- */
-const VER = '2026-12-29k';
+const VER = '2026-12-29l';
 // the log survives version updates (the time estimates calibrate on it); PERF_FMT changes only when its shape changes
 const PERF_FMT = 1;
 const PERF = (() => {
@@ -5245,6 +5256,133 @@ function qwMid(pcm, sr = 16000) {
   }
   return best;
 }
+/* ---------- align: when each character of a transcript is said, with Qwen3-ForcedAligner-0.6B (Alibaba Qwen, Apache-2.0) ----------
+   It hears a stretch together with its text and answers all times at once, in steps of 80 ms. The ONNX file (q4) is valoomba's
+   conversion; the word list is the one of Qwen3-ASR. Optional: without it the times are estimated from the lengths (toLines).
+   No DOM here. */
+const FA = {
+  // name here, size, SHA-256, where it comes from, its name there
+  file: [
+    'forced_aligner.q4.onnx',
+    1048397349,
+    '59b528896d70b34e57838e160d16d5f7cfc02d86c7c6ad46cdc57c25c15497b7',
+    'https://huggingface.co/valoomba/Qwen3-ForcedAligner-0.6B-ONNX/resolve/261c9ed100c1b18a4a1fbc488e05625dc9a4ae5c/onnx/model_q4.onnx',
+    'model_q4.onnx'
+  ],
+  TIME: 151705, // <timestamp>: the answer stands at these
+  STEP: 0.08,
+  V: 5000 // possible answers
+};
+// what gets a time: each CJK character or kana, each word of other scripts → [text, index in t]
+function faUnits(t) {
+  return Array.from(t.matchAll(/[\u2e80-\u{3ffff}]|(?:(?![\u2e80-\u{3ffff}])[\p{L}\p{N}\p{M}'])+/gu), m => [
+    m[0],
+    m.index
+  ]).filter(([x]) => /[\p{L}\p{N}]/u.test(x));
+}
+// text → token ids. In Qwen's word list the ids are in the order the pairs are joined, so no separate list of joins is needed
+function faEncode(voc, text) {
+  const ids = [];
+  for (const m of text
+    .normalize('NFC')
+    .matchAll(/'(?:s|t|re|ve|m|ll|d)|[^\r\n\p{L}\p{N}]?\p{L}+|\p{N}|[^\p{L}\p{N}]+/giu)) {
+    const p = Array.from(new TextEncoder().encode(m[0]), b => QW_CHAR[b]);
+    for (;;) {
+      let at = -1,
+        best = Infinity;
+      for (let i = 0; i + 1 < p.length; i++) {
+        const r = voc[p[i] + p[i + 1]];
+        if (r < best) ((best = r), (at = i));
+      }
+      if (at < 0) break;
+      p.splice(at, 2, p[at] + p[at + 1]);
+    }
+    for (const x of p) ids.push(voc[x]);
+  }
+  return ids;
+}
+const QW_CHAR = []; // byte → its character in the word list
+for (const [c, b] of QW_BYTE) QW_CHAR[b] = c;
+// times must not run backwards: keep the longest run that does not, and spread the others between their neighbours
+function faOrder(v) {
+  const n = v.length,
+    len = new Array(n).fill(1),
+    from = new Array(n).fill(-1);
+  let z = 0;
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < i; j++) if (v[j] <= v[i] && len[j] + 1 > len[i]) ((len[i] = len[j] + 1), (from[i] = j));
+    if (len[i] > len[z]) z = i;
+  }
+  const keep = [];
+  for (let i = n ? z : -1; i >= 0; i = from[i]) keep.unshift(i);
+  const out = v.slice();
+  for (let k = 0; k <= keep.length; k++) {
+    const a = k ? keep[k - 1] : -1,
+      b = k < keep.length ? keep[k] : n;
+    for (let i = a + 1; i < b; i++) out[i] = a < 0 ? v[b] : b === n ? v[a] : v[a] + ((v[b] - v[a]) * (i - a)) / (b - a);
+  }
+  return { t: out, kept: n ? keep.length / n : 0 };
+}
+async function faLoad(get, ort, ep, mel) {
+  const voc = qwJSON(await get('vocab.json')),
+    s = await ort.InferenceSession.create(await get(FA.file[0]), { executionProviders: [ep] });
+  return { ort, voc, filt: mel, s, ep };
+}
+// how many places a sound of T frames takes in the text
+const faPads = T => {
+  const h = x => Math.floor((x - 1) / 2) + 1,
+    r = T % 100;
+  return (r ? h(h(h(r))) : 0) + Math.floor(T / 100) * 13;
+};
+// pcm: mono 16 kHz, at most some minutes → { u: [[text, index, start, end] …], kept }: seconds in pcm; kept: share of times in order
+async function faRun(A, pcm, text) {
+  const { ort } = A,
+    U = faUnits(text),
+    mel = qwMel(pcm, A.filt),
+    T = mel.T;
+  if (!U.length || T < 10) return { u: [], kept: 0 };
+  const ids = [151669, ...new Array(faPads(T)).fill(151676), 151670];
+  for (const [x] of U) ids.push(...faEncode(A.voc, x), FA.TIME, FA.TIME);
+  const n = ids.length,
+    r = await A.s.run({
+      input_ids: new ort.Tensor('int64', BigInt64Array.from(ids, BigInt), [1, n]),
+      attention_mask: new ort.Tensor('int64', new BigInt64Array(n).fill(1n), [1, n]),
+      input_features: new ort.Tensor('float32', mel.data, [1, 128, T]),
+      feature_attention_mask: new ort.Tensor('int32', new Int32Array(T).fill(1), [1, T])
+    }),
+    lg = r.logits.data,
+    v = [];
+  for (let i = 0; i < n; i++) if (ids[i] === FA.TIME) v.push(qwArgmax(lg.subarray(i * FA.V, (i + 1) * FA.V)) * FA.STEP);
+  qwFree(r.logits);
+  const { t, kept } = faOrder(v),
+    end = pcm.length / 16000;
+  return { u: U.map(([x, i], k) => [x, i, Math.min(t[2 * k], end), Math.min(t[2 * k + 1], end)]), kept };
+}
+/* the sentences of one piece (texts, joined by line ends) and its times → for each sentence { s, e, w }; one of only marks goes to
+   the end of the one before, or is null when there is none.
+   a: where the piece starts. w: the times inside the sentence, up to four characters together, for the subtitles (subCharTimes) */
+function faLines(texts, u, a) {
+  const r = x => Math.round((a + x) * 100) / 100;
+  let o = 0,
+    k = 0,
+    was = null;
+  return texts.map(t => {
+    const z = o + t.length,
+      w = [];
+    let end = -1; // index after the last group
+    for (; k < u.length && u[k][1] < z; k++) {
+      const [x, i, s, e] = u[k],
+        g = w.at(-1);
+      if (g && i === end && g.t.length + x.length <= 4 && s - g.e <= 0.1) ((g.t += x), (g.e = Math.max(g.e, e)));
+      else w.push({ t: x, s, e });
+      end = i + x.length;
+    }
+    o = z + 1;
+    if (!w.length) return was && { s: was.e, e: was.e + 0.1 };
+    for (const g of w) ((g.s = r(g.s)), (g.e = r(g.e)));
+    return (was = { s: w[0].s, e: Math.max(w.at(-1).e, w[0].s + 0.1), w });
+  });
+}
 /* ---------- text: MC transcription and lyric snippets with Qwen3-ASR (on demand, GPU only) ----------
    The model (~0.88 GB) is fetched once from Hugging Face or copied from a local folder into the browser's
    IndexedDB, in 64 MB pieces (OPFS is refused on file:// pages); after that it loads with no network. The results are in S.text and, for songs, in b.lyric. */
@@ -5282,21 +5420,27 @@ async function qwTx(mode, f) {
 const qwMeta = n => qwTx('readonly', st => st.get(n + '#meta'));
 const qwPut = (n, i, blob) => qwTx('readwrite', st => st.put(blob, n + '#' + i));
 const qwDone = (n, size) => qwTx('readwrite', st => st.put({ size, n: Math.ceil(size / QW_CH) }, n + '#meta'));
-async function qwHave() {
-  if (QWLOCAL || QWMEM) return true;
+// the files to have: those of the transcription and, when wanted, the one for exact subtitle times
+const mdlFiles = fa => (fa ? [...QW.files, FA.file] : QW.files),
+  mdlSize = L => L.reduce((s, f) => s + f[1], 0);
+const qwHave = () => mdlHave(QW.files),
+  faHave = () => mdlHave([FA.file]);
+async function mdlHave(files) {
+  if (QWLOCAL) return true;
+  if (QWMEM) return files.every(([n]) => QWMEM[n]);
   try {
-    for (const [n, size] of QW.files) if ((await qwMeta(n))?.size !== size) return false;
+    for (const [n, size] of files) if ((await qwMeta(n))?.size !== size) return false;
     return true;
   } catch (_) {
     return false;
   }
 }
-// how much of the model is stored here, in bytes: 0 nothing, less than QW.total a download that was broken off
-async function qwStored() {
+// how much of these files is stored here, in bytes: 0 nothing, less than their size a download that was broken off
+async function qwStored(files) {
   let sum = 0;
   try {
     const have = new Set(await qwTx('readonly', st => st.getAllKeys()));
-    for (const [n, size] of QW.files)
+    for (const [n, size] of files)
       for (let o = 0, i = 0; o < size; o += QW_CH, i++) if (have.has(n + '#' + i)) sum += Math.min(QW_CH, size - o);
   } catch (_) {} // no IndexedDB here: nothing is stored
   return sum;
@@ -5355,15 +5499,16 @@ async function gpuF16() {
   }
 }
 // download into IndexedDB, file by file, in 64 MB pieces (never the whole model in memory)
-async function qwDownload(onProg, sig) {
+async function qwDownload(files, onProg, sig) {
+  const total = mdlSize(files);
   let base = 0;
-  for (const [n, size] of QW.files) {
+  for (const [n, size, , url] of files) {
     if ((await qwMeta(n))?.size === size) {
       base += size;
-      onProg(base, n);
+      onProg(base, n, total);
       continue;
     }
-    const res = await fetch(QW.repo + n, { signal: sig });
+    const res = await fetch(url || QW.repo + n, { signal: sig });
     if (!res.ok) throw new Error(`下載 ${n} 失敗（HTTP ${res.status}）`);
     const rd = res.body.getReader();
     let got = 0,
@@ -5388,7 +5533,7 @@ async function qwDownload(onProg, sig) {
         v = v.subarray(take);
         if (bl === QW_CH) await flush();
       }
-      onProg(base + got, n);
+      onProg(base + got, n, total);
     }
     if (bl) await flush();
     if (got !== size) throw new Error(`${n} 大小不對（${got} / ${size}）`);
@@ -5402,7 +5547,7 @@ async function qwDownload(onProg, sig) {
 /* the same files by a script, for a computer that cannot fetch them from this page: pasted into a terminal, so no downloaded
    script has to be allowed to run. Files that are there and right are skipped, so it can be run again */
 const QWDIR = 'Qwen3-ASR-0.6B';
-const qwScript = sys =>
+const qwScript = (sys, files) =>
   sys === 'win'
     ? `& {
 $d = "$HOME\\Downloads\\${QWDIR}"
@@ -5413,13 +5558,13 @@ $p = [Net.WebRequest]::GetSystemWebProxy().GetProxy([Uri]$u)
 if ($p -and $p.Host -ne 'huggingface.co') { $x = '--proxy', $p.AbsoluteUri, '--proxy-anyauth', '--proxy-user', ':' }
 $bad = 0
 foreach ($l in @(
-${QW.files.map(([n, , h]) => `  '${n} ${h}'`).join(',\n')}
+${files.map(([n, , h, url]) => `  '${n} ${h} ${url || QW.repo + n}'`).join(',\n')}
 )) {
-  $n, $h = $l -split ' '
+  $n, $h, $a = $l -split ' '
   $f = "$d\\$n"
   if ((Test-Path $f) -and (Get-FileHash $f).Hash -eq $h) { Write-Host "已經有 $n"; continue }
   Write-Host "下載 $n"
-  curl.exe -L --fail --retry 3 --ssl-revoke-best-effort @x -o "$f.part" "$u$n"
+  curl.exe -L --fail --retry 3 --ssl-revoke-best-effort @x -o "$f.part" $a
   if ((Test-Path "$f.part") -and (Get-FileHash "$f.part").Hash -eq $h) { Move-Item -Force "$f.part" $f }
   else { Write-Host "$n 沒有下載成功"; $bad++ }
 }
@@ -5428,29 +5573,38 @@ if ($bad) { Write-Host "有 $bad 個檔案失敗，請再貼一次" } else { Wri
 `
     : `(
 d="$HOME/Downloads/${QWDIR}"
-u='${QW.repo}'
 mkdir -p "$d"
 bad=''
-while read -r n h; do
+while read -r n h a; do
   f="$d/$n"
   if echo "$h  $f" | shasum -a 256 -c >/dev/null 2>&1; then echo "已經有 $n"; continue; fi
   echo "下載 $n"
-  curl -L --fail --retry 3 --progress-bar -o "$f.part" "$u$n" </dev/null
+  curl -L --fail --retry 3 --progress-bar -o "$f.part" "$a" </dev/null
   if echo "$h  $f.part" | shasum -a 256 -c >/dev/null 2>&1; then mv -f "$f.part" "$f"
   else echo "$n 沒有下載成功"; bad="$bad $n"; fi
 done <<'LIST'
-${QW.files.map(([n, , h]) => `${n} ${h}`).join('\n')}
+${files.map(([n, , h, url]) => `${n} ${h} ${url || QW.repo + n}`).join('\n')}
 LIST
 if [ -n "$bad" ]; then echo "沒有成功：$bad。請再貼一次"; else echo "完成：$d"; fi
 )
 `;
 // picked files: check names and sizes, then copy into IndexedDB (or keep the File objects for this session)
-async function qwFromFolder(list, onProg, sig) {
+// The transcription files must all be there, or be stored already; the one for subtitle times is taken when it is there
+async function qwFromFolder(list, onProg, sig, add) {
   const by = {};
-  for (const f of list) if (QW.files.some(([n]) => n === f.name)) by[f.name] = f;
-  const miss = QW.files.filter(([n, size]) => !by[n] || by[n].size !== size).map(([n]) => n);
+  for (const f of list)
+    for (const [n, size, , , there] of mdlFiles(true))
+      if (f.name === n || (f.name === there && f.size === size)) by[n] = f;
+  const bad = async ([n, size]) => by[n]?.size !== size && (QWMEM || (await qwMeta(n).catch(() => 0))?.size !== size),
+    miss = [];
+  for (const f of QW.files) if (await bad(f)) miss.push(f[0]);
+  const fa = by[FA.file[0]];
+  if (add && !fa) throw new Error(`這個資料夾沒有字幕對時模型（${FA.file[0]}）。可以用下面的腳本下載。`);
+  if (fa && fa.size !== FA.file[1]) miss.push(FA.file[0]);
   if (miss.length)
     throw new Error('缺少或大小不對：' + miss.join('、') + '。請選含有這 ' + QW.files.length + ' 個模型檔的資料夾。');
+  const files = mdlFiles(!!fa),
+    total = mdlSize(files);
   try {
     await qwDB();
   } catch (e) {
@@ -5459,21 +5613,21 @@ async function qwFromFolder(list, onProg, sig) {
     return;
   }
   let base = 0;
-  for (const [n, size] of QW.files) {
+  for (const [n, size] of files) {
     if ((await qwMeta(n))?.size !== size)
       try {
         for (let o = 0, i = 0; o < size; o += QW_CH, i++) {
           sig.throwIfAborted();
           // read it here: a stored slice of a File would still point at the picked file
           await qwPut(n, i, new Blob([await by[n].slice(o, Math.min(size, o + QW_CH)).arrayBuffer()]));
-          onProg(base + Math.min(size, o + QW_CH), n);
+          onProg(base + Math.min(size, o + QW_CH), n, total);
         }
         await qwDone(n, size);
       } catch (e) {
         throw fileErr(e, '模型檔 ' + n);
       }
     base += size;
-    onProg(base, n);
+    onProg(base, n, total);
   }
   try {
     await navigator.storage.persist?.();
@@ -5481,7 +5635,17 @@ async function qwFromFolder(list, onProg, sig) {
 }
 /* ---------- transcription: talk blocks → sentences with times, lyric snippets. Reports through UI, no page access ---------- */
 // batch state. ac: stops the block being transcribed; lyric: the same for a lyric run (the two take turns: they share the model)
-const TX = { queue: [], cur: null, ac: null, lyric: null, running: false, fetching: false, done: 0, total: 0 }; // fetching: the model is being downloaded or copied
+const TX = {
+  queue: [],
+  cur: null,
+  ac: null,
+  lyric: null,
+  running: false,
+  aligning: false,
+  fetching: false,
+  done: 0,
+  total: 0
+}; // fetching: the model is being downloaded or copied
 const asrLang = () => {
   try {
     return localStorage.getItem('seg:asrLang') || 'auto';
@@ -5514,14 +5678,105 @@ async function getQwen() {
     if (!S.busy && !TX.running) UI.done();
   }
 }
-// the model failed while running: the next try loads it again
+// the model failed while running (the next try loads it again), or its memory is needed
 function dropQwen() {
   const Q = QWQ;
   QWQ = null;
-  for (const s of [Q?.enc, Q?.init, Q?.step])
+  return dropSessions(Q?.enc, Q?.init, Q?.step);
+}
+async function dropSessions(...L) {
+  for (const s of L)
     try {
-      s?.release?.()?.catch?.(() => {});
+      await s?.release?.();
     } catch (_) {}
+}
+/* the exact times of sentences that are there. jobs: [{ s, e }], stretches that were transcribed in one go (textUntimed). Each is
+   cut into the same pieces again, and a piece is heard together with its sentences. The transcription model makes room for this
+   one, which goes again at the end: both together are more than many a GPU has. Whatever goes wrong here, the text stays, with
+   the estimated times it has, and can be done later */
+async function alignText(jobs) {
+  const src = S.src,
+    doc = S.docNo,
+    { signal } = (TX.ac = new AbortController()),
+    all = jobs.reduce((s, j) => s + j.e - j.s, 0),
+    t0 = ms0(),
+    L = { at: new Date().toLocaleString(), kind: 'align', model: 'qwen3-forcedaligner-0.6b', off: 0 };
+  let A = null,
+    sec = 0; // done
+  TX.aligning = true;
+  UI.update();
+  try {
+    UI.progress(0, '載入字幕對時模型…（約 1.05 GB）');
+    await dropQwen();
+    const ep = QWCPU ? 'wasm' : 'webgpu',
+      m = await embBytes('qwMel', '/models/qwen_mel_filters.f32'),
+      mel = new Float32Array(m.buffer, m.byteOffset, m.byteLength / 4);
+    signal.throwIfAborted();
+    A = await faLoad(qwGet, await ortLib(), ep, mel).finally(() => ep === 'webgpu' && watchGPU());
+    L.dev = ep;
+    L.loadSec = +((ms0() - t0) / 1000).toFixed(1);
+    const t1 = ms0();
+    for (const j of jobs) {
+      const pcm = await getRange(src, j.s, j.e, signal),
+        lines = S.text.lines.filter(l => midOf(l) >= j.s && midOf(l) < j.e),
+        out = [];
+      const own = lines.map(l => ({ s: l.s - j.s, e: l.e - j.s, l }));
+      for (const { a, z, own: mine } of alignPieces(qwPieces(pcm), own, j.e - j.s)) {
+        signal.throwIfAborted();
+        const got = sec + a,
+          left = got > 5 ? `，約還要 ${fmtD((((ms0() - t1) / 1000) * (all - got)) / got)}` : '';
+        UI.progress(got / all, `對準字幕時間：${fmt(j.s + a)}${left}`);
+        const texts = mine.map(x => x.l.t),
+          r = await faRun(A, pcm.subarray(Math.round(a * SR), Math.round(z * SR)), texts.join('\n'));
+        // text and sound do not go together (a wrong transcript, noise): the estimate is no worse
+        if (r.kept < 0.6) L.off++;
+        else faLines(texts, r.u, j.s + a).forEach((t, i) => t && out.push([mine[i].l, t]));
+      }
+      if (S.docNo !== doc) throw new Error(CANCELLED);
+      docTimes(j.s, j.e, out);
+      sec += j.e - j.s;
+      UI.update();
+    }
+    L.inferSec = +((ms0() - t1) / 1000).toFixed(1);
+  } catch (e) {
+    L.err = String(e.message).slice(0, 200);
+    if (e.message !== CANCELLED && !signal.aborted)
+      UI.notice('字幕時間沒有全部對準，文字都在。可以在「匯出」的「MC 文字」再按一次：' + (await gpuWhy(e, t0)), true);
+  } finally {
+    L.audioSec = +sec.toFixed(1);
+    TX.aligning = false;
+    await dropSessions(A?.s);
+    PERF.lyr.push(L);
+    perfSave();
+  }
+}
+/* which sentences to hear with which piece. The sentences of a piece fill it exactly when it is cut as it was when they were
+   transcribed. After an edge was moved, or in an old file, the cuts can differ: pieces that a sentence reaches across are heard as
+   one, so no sentence is looked for in sound it is not in. Over a minute in one go: left as they are */
+function alignPieces(P, own, dur) {
+  let G = P.map(([a, z]) => ({ a, z, own: [] }));
+  for (const x of own) {
+    const s = clamp(x.s, 0, dur),
+      e = clamp(x.e, 0, dur),
+      hit = G.filter(g => Math.min(g.z, e) - Math.max(g.a, s) > 0.05),
+      n = hit[0] || { a: s, z: e, own: [] };
+    n.a = Math.min(n.a, s, ...hit.map(g => g.a));
+    n.z = Math.max(n.z, e, ...hit.map(g => g.z));
+    n.own.push(...hit.slice(1).flatMap(g => g.own), x);
+    G = [...G.filter(g => !hit.includes(g)), n];
+  }
+  for (const g of G) g.own.sort((x, y) => x.s + x.e - y.s - y.e);
+  return G.filter(g => g.own.length && g.z - g.a <= 60).sort((x, y) => x.a - y.a);
+}
+// the transcribed stretches whose times are still estimates. One that was cut where segments meet (blocksOut) is whole again here
+function textUntimed() {
+  const o = [];
+  for (const r of S.text.ranges) {
+    const p = o.at(-1);
+    if (p && !p.al === !r.al && r.at && p.at === r.at && r.s - p.e < 0.02) p.e = r.e;
+    else o.push({ ...r });
+  }
+  return o.filter(r => !r.al && S.text.lines.some(l => midOf(l) >= r.s && midOf(l) < r.e));
 }
 /* text → lines with times: sentences spread over the piece by length; Chinese to Taiwan Traditional */
 let CC_TW = null,
@@ -5643,19 +5898,48 @@ async function transcribe(ids) {
   for (const id of ids) if (!TX.queue.includes(id) && TX.cur !== id) TX.queue.push(id);
   TX.total = TX.queue.length + (TX.cur != null ? 1 : 0) + TX.done;
   UI.update();
-  if (TX.running) return;
+  if (!TX.running) await textRun([]);
+}
+// exact times for what was transcribed without them
+async function alignRest() {
+  if (S.busy) return UI.notice('分析完成後才能對準');
+  if (!S.src || S.opening) return UI.notice('請先開啟這支影片');
+  if (TX.lyric || TX.running) return;
+  await textRun(textUntimed());
+}
+// what is asked for while the times are being worked out comes after them
+async function textRun(jobs) {
   TX.running = true;
-  let Q;
+  try {
+    for (;;)
+      if (TX.queue.length) jobs.push(...(await transcribeQueue()));
+      else if (jobs.length) {
+        const j = jobs;
+        jobs = [];
+        if (await faHave()) await alignText(j);
+        else if (TX.fa) {
+          TX.fa = false; // the browser has cleared it away
+          UI.notice('字幕對時模型不在了，字幕時間維持估算。可以重新加裝');
+        }
+      } else break;
+  } finally {
+    TX.queue = [];
+    TX.running = false;
+    TX.done = TX.total = 0;
+    if (!S.busy) UI.done();
+    UI.update();
+  }
+}
+// → what was transcribed, for alignText; nothing when the user has cancelled or the GPU has failed: that can be done later
+async function transcribeQueue() {
+  let Q,
+    jobs = [];
   try {
     Q = await getQwen();
   } catch (e) {
     TX.queue = [];
-    TX.running = false;
-    TX.done = TX.total = 0;
-    UI.done();
-    UI.update();
     if (e.message !== CANCELLED) UI.notice('無法載入轉錄模型：' + e.message, true);
-    return;
+    return [];
   }
   const lang = asrLang();
   // cancelText empties the queue; blocks asked for after that are simply next
@@ -5688,6 +5972,7 @@ async function transcribe(ids) {
       });
       if (S.docNo !== doc) throw new Error(CANCELLED); // another show was opened
       docText(a, z, { lang: r.lang || lang, auto: lang === 'auto', at: Date.now(), lines: r.lines });
+      jobs.push({ s: a, e: z });
       L.inferSec = +((ms0() - t0) / 1000).toFixed(1);
       L.chars = r.lines.reduce((s, l) => s + l.t.length, 0);
       L.reruns = r.reruns;
@@ -5697,8 +5982,10 @@ async function transcribe(ids) {
       if (e.gpu) {
         dropQwen();
         TX.queue = [];
+        jobs = [];
       }
-      if (e.message !== CANCELLED)
+      if (e.message === CANCELLED || signal.aborted) jobs = [];
+      else
         UI.notice(
           `轉錄失敗${e.gpu ? '，已停止（再按一次會重新載入模型並繼續）' : ''}：` +
             (e.gpu ? await gpuWhy(e, t0) : e.message),
@@ -5711,11 +5998,7 @@ async function transcribe(ids) {
     TX.cur = null;
     UI.update();
   }
-  TX.queue = [];
-  TX.running = false;
-  TX.done = TX.total = 0;
-  UI.done();
-  UI.update();
+  return jobs;
 }
 function cancelText() {
   TX.queue = [];
@@ -10242,10 +10525,15 @@ function modelCard() {
     $('#asrSpace').textContent = q;
     $('#asrProg').hidden = true;
     $('#asrErr').textContent = '';
-    const prog = (b, n) => {
+    const add = (await qwHave()) && !(await faHave()), // only the one for subtitle times is missing
+      files = () => (add ? [FA.file] : mdlFiles($('#asrFa').checked));
+    $('#asrH').textContent = add ? '加裝字幕對時模型' : '轉錄需要先載入模型';
+    if (add) $('#asrFa').checked = true;
+    $('#asrFa').disabled = add;
+    const prog = (b, n, all) => {
       $('#asrProg').hidden = false;
-      $('#asrBar').style.width = ((100 * b) / QW.total).toFixed(1) + '%';
-      $('#asrProgT').textContent = `${n}　${Math.round(b / 1e6)} / ${Math.round(QW.total / 1e6)} MB`;
+      $('#asrBar').style.width = ((100 * b) / all).toFixed(1) + '%';
+      $('#asrProgT').textContent = `${n}　${Math.round(b / 1e6)} / ${Math.round(all / 1e6)} MB`;
     };
     const ac = new AbortController(),
       sig = ac.signal;
@@ -10264,21 +10552,28 @@ function modelCard() {
         renderModel();
       }
     };
-    $('#asrDl').onclick = () => run(() => qwDownload(prog, sig));
+    $('#asrDl').onclick = () => run(() => qwDownload(files(), prog, sig));
     $('#asrDirIn').onchange = e => {
       const files = [...e.target.files];
       e.target.value = ''; // so the same choice can be made again
-      if (files.length) run(() => qwFromFolder(files, prog, sig));
+      if (files.length) run(() => qwFromFolder(files, prog, sig, add));
     };
     const sh = $('#asrSys');
     if (!$('#asrSh').value) sh.value = /Windows/.test(navigator.userAgent) ? 'win' : 'mac'; // the first time
+    $('#asrFa').onchange = () => {
+      const gb = (mdlSize(files()) / 1e9).toFixed(2) + ' GB';
+      $('#asrSize').textContent = `大小：約 ${gb}，存在這個瀏覽器的本機空間`;
+      $('#asrDlS').textContent = `需要連線一次，約 ${gb}`;
+      sh.onchange();
+    };
     (sh.onchange = () => {
-      $('#asrSh').value = qwScript(sh.value);
+      $('#asrSh').value = qwScript(sh.value, files());
       $('#asrHow').textContent =
         sh.value === 'win'
           ? '按開始鍵，輸入 PowerShell 打開，貼上後按 Enter。'
           : '打開「終端機」（Terminal），貼上後按 Enter。';
     })();
+    $('#asrFa').onchange();
     $('#asrShCopy').onclick = async () => {
       try {
         await navigator.clipboard.writeText($('#asrSh').value);
@@ -10299,17 +10594,34 @@ function modelCard() {
 }
 // the settings: how much room the model takes, and a way to be rid of it
 async function renderModel() {
-  const n = await qwStored(),
-    have = n >= QW.total;
-  $('#mdl0B').hidden = have; // the first screen
-  $('#mdl0B').textContent = n && !have ? '繼續安裝轉錄模型' : '安裝轉錄模型';
-  $('#mdl0T').innerHTML = have ? '<span class="ok">✓</span> 轉錄模型已安裝' : n ? '轉錄模型只下載到一半' : '';
-  $('#mdlRow').hidden = !n;
-  $('#mdlSize').textContent = `${n < QW.total ? '只下載到一半' : '已下載'}，占 ${(n / 1e9).toFixed(2)} GB`;
+  const n = await qwStored(QW.files),
+    f = await qwStored([FA.file]),
+    have = n >= QW.total,
+    fa = f >= FA.file[1];
+  $('#mdl0B').hidden = have && fa; // the first screen
+  $('#mdl0B').textContent = have ? '加裝字幕對時模型' : n ? '繼續安裝轉錄模型' : '安裝轉錄模型';
+  $('#mdl0T').innerHTML = have
+    ? `<span class="ok">✓</span> 轉錄模型已安裝${fa ? '，字幕對時模型已安裝' : ''}`
+    : n
+      ? '轉錄模型只下載到一半'
+      : '';
+  $('#mdlRow').hidden = !(n + f);
+  $('#mdlAdd').hidden = !have || fa;
+  TX.fa = fa || (await faHave()); // for the button in the export tab
+  UI.update();
+  $('#mdlSize').textContent =
+    `${have ? '已下載' : '只下載到一半'}${fa ? '，含字幕對時' : ''}，占 ${((n + f) / 1e9).toFixed(2)} GB`;
 }
-$('#mdl0B').onclick = () =>
+$('#mdl0B').onclick = $('#mdlAdd').onclick = () =>
   modelCard().then(
-    () => toast('轉錄模型已安裝'),
+    async () =>
+      toast(
+        !(await faHave())
+          ? '轉錄模型已安裝，沒有裝字幕對時'
+          : textUntimed().length
+            ? '字幕對時模型已安裝。已經轉錄的文字，到「匯出」的「MC 文字」按「對準字幕時間」'
+            : '轉錄和字幕對時模型已安裝'
+      ),
     () => {} // closed without one
   );
 renderModel();
@@ -10335,7 +10647,7 @@ $('#flow').ontoggle = () => {
 };
 $('#mdlDel').onclick = async () => {
   if (S.busy || TX.running || TX.lyric || TX.fetching || QWP) return toast('正在分析或轉錄，完成後才能刪除模型');
-  const gb = (await qwStored()) / 1e9;
+  const gb = (await qwStored(mdlFiles(true))) / 1e9;
   if (!confirm(`刪除轉錄模型（${gb.toFixed(2)} GB）？\n已轉錄的文字和存檔都會留著，下次轉錄時要再下載一次。`)) return;
   try {
     dropQwen();
@@ -10492,13 +10804,24 @@ function renderTextBox() {
   $('#mcGo').hidden = run || !todo.length;
   $('#mcGo').textContent = todo.length === T.length ? `轉錄全部 ${T.length} 段` : `轉錄剩下 ${todo.length} 段`;
   $('#mcGo').disabled = S.busy;
+  const est = TX.fa && !run ? textUntimed() : [];
+  $('#mcTime').hidden = !est.length;
+  $('#mcTime').disabled = S.busy || !S.src;
+  $('#mcTime').textContent = `對準字幕時間（${fmtL(est.reduce((s, r) => s + r.e - r.s, 0))}）`;
   $('#mcCancel').hidden = !run;
   $('#mcAi').hidden = run || !T.some(b => textOf(b).length);
-  $('#mcRun').textContent = run ? `轉錄中：第 ${TX.done + 1} / ${TX.total} 段` : S.busy ? '分析完成後才能轉錄。' : '';
+  $('#mcRun').textContent = run
+    ? TX.aligning
+      ? '文字已完成，正在對準字幕時間。'
+      : `轉錄中：第 ${TX.done + 1} / ${TX.total} 段`
+    : S.busy
+      ? '分析完成後才能轉錄。'
+      : '';
 }
 $('#mcGo').onclick = () =>
   transcribe(S.blocks.filter(b => b.type === 'talk' && ['none', 'stale'].includes(textState(b))).map(b => b.id));
 $('#mcCancel').onclick = cancelText;
+$('#mcTime').onclick = alignRest;
 $('#mcLang').value = asrLang();
 $('#mcLang').onchange = e => {
   try {

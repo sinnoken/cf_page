@@ -19,6 +19,7 @@ Apache-2.0
 
 第一次轉錄時才下載，不包含在這個檔案裡 / downloaded on first use, not included here:
 - Qwen3-ASR-0.6B（Apache-2.0），ONNX 版 / ONNX version: huggingface.co/jiangzhuo9357/Qwen3-ASR-0.6B-ONNX（Apache-2.0）
+- Qwen3-ForcedAligner-0.6B（Apache-2.0），ONNX 版 / ONNX version: huggingface.co/valoomba/Qwen3-ForcedAligner-0.6B-ONNX（Apache-2.0）
 
 ==============================================================================
 EfficientAT (MIT)
@@ -128,7 +129,7 @@ ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ==============================================================================
-YAMNet, BudouX, OpenCC, Qwen3-ASR (Apache License 2.0)
+YAMNet, BudouX, OpenCC, Qwen3-ASR, Qwen3-ForcedAligner (Apache License 2.0)
 ==============================================================================
 
 Apache License

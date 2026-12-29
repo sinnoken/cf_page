@@ -1,6 +1,16 @@
 /* ---------- transcription: talk blocks → sentences with times, lyric snippets. Reports through UI, no page access ---------- */
 // batch state. ac: stops the block being transcribed; lyric: the same for a lyric run (the two take turns: they share the model)
-const TX = { queue: [], cur: null, ac: null, lyric: null, running: false, fetching: false, done: 0, total: 0 }; // fetching: the model is being downloaded or copied
+const TX = {
+  queue: [],
+  cur: null,
+  ac: null,
+  lyric: null,
+  running: false,
+  aligning: false,
+  fetching: false,
+  done: 0,
+  total: 0
+}; // fetching: the model is being downloaded or copied
 const asrLang = () => {
   try {
     return localStorage.getItem('seg:asrLang') || 'auto';
@@ -33,14 +43,105 @@ async function getQwen() {
     if (!S.busy && !TX.running) UI.done();
   }
 }
-// the model failed while running: the next try loads it again
+// the model failed while running (the next try loads it again), or its memory is needed
 function dropQwen() {
   const Q = QWQ;
   QWQ = null;
-  for (const s of [Q?.enc, Q?.init, Q?.step])
+  return dropSessions(Q?.enc, Q?.init, Q?.step);
+}
+async function dropSessions(...L) {
+  for (const s of L)
     try {
-      s?.release?.()?.catch?.(() => {});
+      await s?.release?.();
     } catch (_) {}
+}
+/* the exact times of sentences that are there. jobs: [{ s, e }], stretches that were transcribed in one go (textUntimed). Each is
+   cut into the same pieces again, and a piece is heard together with its sentences. The transcription model makes room for this
+   one, which goes again at the end: both together are more than many a GPU has. Whatever goes wrong here, the text stays, with
+   the estimated times it has, and can be done later */
+async function alignText(jobs) {
+  const src = S.src,
+    doc = S.docNo,
+    { signal } = (TX.ac = new AbortController()),
+    all = jobs.reduce((s, j) => s + j.e - j.s, 0),
+    t0 = ms0(),
+    L = { at: new Date().toLocaleString(), kind: 'align', model: 'qwen3-forcedaligner-0.6b', off: 0 };
+  let A = null,
+    sec = 0; // done
+  TX.aligning = true;
+  UI.update();
+  try {
+    UI.progress(0, '載入字幕對時模型…（約 1.05 GB）');
+    await dropQwen();
+    const ep = QWCPU ? 'wasm' : 'webgpu',
+      m = await embBytes('qwMel', '/models/qwen_mel_filters.f32'),
+      mel = new Float32Array(m.buffer, m.byteOffset, m.byteLength / 4);
+    signal.throwIfAborted();
+    A = await faLoad(qwGet, await ortLib(), ep, mel).finally(() => ep === 'webgpu' && watchGPU());
+    L.dev = ep;
+    L.loadSec = +((ms0() - t0) / 1000).toFixed(1);
+    const t1 = ms0();
+    for (const j of jobs) {
+      const pcm = await getRange(src, j.s, j.e, signal),
+        lines = S.text.lines.filter(l => midOf(l) >= j.s && midOf(l) < j.e),
+        out = [];
+      const own = lines.map(l => ({ s: l.s - j.s, e: l.e - j.s, l }));
+      for (const { a, z, own: mine } of alignPieces(qwPieces(pcm), own, j.e - j.s)) {
+        signal.throwIfAborted();
+        const got = sec + a,
+          left = got > 5 ? `，約還要 ${fmtD((((ms0() - t1) / 1000) * (all - got)) / got)}` : '';
+        UI.progress(got / all, `對準字幕時間：${fmt(j.s + a)}${left}`);
+        const texts = mine.map(x => x.l.t),
+          r = await faRun(A, pcm.subarray(Math.round(a * SR), Math.round(z * SR)), texts.join('\n'));
+        // text and sound do not go together (a wrong transcript, noise): the estimate is no worse
+        if (r.kept < 0.6) L.off++;
+        else faLines(texts, r.u, j.s + a).forEach((t, i) => t && out.push([mine[i].l, t]));
+      }
+      if (S.docNo !== doc) throw new Error(CANCELLED);
+      docTimes(j.s, j.e, out);
+      sec += j.e - j.s;
+      UI.update();
+    }
+    L.inferSec = +((ms0() - t1) / 1000).toFixed(1);
+  } catch (e) {
+    L.err = String(e.message).slice(0, 200);
+    if (e.message !== CANCELLED && !signal.aborted)
+      UI.notice('字幕時間沒有全部對準，文字都在。可以在「匯出」的「MC 文字」再按一次：' + (await gpuWhy(e, t0)), true);
+  } finally {
+    L.audioSec = +sec.toFixed(1);
+    TX.aligning = false;
+    await dropSessions(A?.s);
+    PERF.lyr.push(L);
+    perfSave();
+  }
+}
+/* which sentences to hear with which piece. The sentences of a piece fill it exactly when it is cut as it was when they were
+   transcribed. After an edge was moved, or in an old file, the cuts can differ: pieces that a sentence reaches across are heard as
+   one, so no sentence is looked for in sound it is not in. Over a minute in one go: left as they are */
+function alignPieces(P, own, dur) {
+  let G = P.map(([a, z]) => ({ a, z, own: [] }));
+  for (const x of own) {
+    const s = clamp(x.s, 0, dur),
+      e = clamp(x.e, 0, dur),
+      hit = G.filter(g => Math.min(g.z, e) - Math.max(g.a, s) > 0.05),
+      n = hit[0] || { a: s, z: e, own: [] };
+    n.a = Math.min(n.a, s, ...hit.map(g => g.a));
+    n.z = Math.max(n.z, e, ...hit.map(g => g.z));
+    n.own.push(...hit.slice(1).flatMap(g => g.own), x);
+    G = [...G.filter(g => !hit.includes(g)), n];
+  }
+  for (const g of G) g.own.sort((x, y) => x.s + x.e - y.s - y.e);
+  return G.filter(g => g.own.length && g.z - g.a <= 60).sort((x, y) => x.a - y.a);
+}
+// the transcribed stretches whose times are still estimates. One that was cut where segments meet (blocksOut) is whole again here
+function textUntimed() {
+  const o = [];
+  for (const r of S.text.ranges) {
+    const p = o.at(-1);
+    if (p && !p.al === !r.al && r.at && p.at === r.at && r.s - p.e < 0.02) p.e = r.e;
+    else o.push({ ...r });
+  }
+  return o.filter(r => !r.al && S.text.lines.some(l => midOf(l) >= r.s && midOf(l) < r.e));
 }
 /* text → lines with times: sentences spread over the piece by length; Chinese to Taiwan Traditional */
 let CC_TW = null,
@@ -162,19 +263,48 @@ async function transcribe(ids) {
   for (const id of ids) if (!TX.queue.includes(id) && TX.cur !== id) TX.queue.push(id);
   TX.total = TX.queue.length + (TX.cur != null ? 1 : 0) + TX.done;
   UI.update();
-  if (TX.running) return;
+  if (!TX.running) await textRun([]);
+}
+// exact times for what was transcribed without them
+async function alignRest() {
+  if (S.busy) return UI.notice('分析完成後才能對準');
+  if (!S.src || S.opening) return UI.notice('請先開啟這支影片');
+  if (TX.lyric || TX.running) return;
+  await textRun(textUntimed());
+}
+// what is asked for while the times are being worked out comes after them
+async function textRun(jobs) {
   TX.running = true;
-  let Q;
+  try {
+    for (;;)
+      if (TX.queue.length) jobs.push(...(await transcribeQueue()));
+      else if (jobs.length) {
+        const j = jobs;
+        jobs = [];
+        if (await faHave()) await alignText(j);
+        else if (TX.fa) {
+          TX.fa = false; // the browser has cleared it away
+          UI.notice('字幕對時模型不在了，字幕時間維持估算。可以重新加裝');
+        }
+      } else break;
+  } finally {
+    TX.queue = [];
+    TX.running = false;
+    TX.done = TX.total = 0;
+    if (!S.busy) UI.done();
+    UI.update();
+  }
+}
+// → what was transcribed, for alignText; nothing when the user has cancelled or the GPU has failed: that can be done later
+async function transcribeQueue() {
+  let Q,
+    jobs = [];
   try {
     Q = await getQwen();
   } catch (e) {
     TX.queue = [];
-    TX.running = false;
-    TX.done = TX.total = 0;
-    UI.done();
-    UI.update();
     if (e.message !== CANCELLED) UI.notice('無法載入轉錄模型：' + e.message, true);
-    return;
+    return [];
   }
   const lang = asrLang();
   // cancelText empties the queue; blocks asked for after that are simply next
@@ -207,6 +337,7 @@ async function transcribe(ids) {
       });
       if (S.docNo !== doc) throw new Error(CANCELLED); // another show was opened
       docText(a, z, { lang: r.lang || lang, auto: lang === 'auto', at: Date.now(), lines: r.lines });
+      jobs.push({ s: a, e: z });
       L.inferSec = +((ms0() - t0) / 1000).toFixed(1);
       L.chars = r.lines.reduce((s, l) => s + l.t.length, 0);
       L.reruns = r.reruns;
@@ -216,8 +347,10 @@ async function transcribe(ids) {
       if (e.gpu) {
         dropQwen();
         TX.queue = [];
+        jobs = [];
       }
-      if (e.message !== CANCELLED)
+      if (e.message === CANCELLED || signal.aborted) jobs = [];
+      else
         UI.notice(
           `轉錄失敗${e.gpu ? '，已停止（再按一次會重新載入模型並繼續）' : ''}：` +
             (e.gpu ? await gpuWhy(e, t0) : e.message),
@@ -230,11 +363,7 @@ async function transcribe(ids) {
     TX.cur = null;
     UI.update();
   }
-  TX.queue = [];
-  TX.running = false;
-  TX.done = TX.total = 0;
-  UI.done();
-  UI.update();
+  return jobs;
 }
 function cancelText() {
   TX.queue = [];
