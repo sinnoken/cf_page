@@ -1,0 +1,89 @@
+partdown 3
+part "上蓋（年輪）" {
+  material "PLA"
+  color "#d9b683"
+  made by print(walls: 3, infill: 15)
+  or made by print(walls: 3, infill: 15), material "PETG"
+
+  param half = 60.4 mm in 60..61 mm "樹樁半寬"
+  param drop_d = 11.4 mm in 11..12 mm "落珠孔直徑"
+
+  // z = 0 是上蓋頂面，厚 4 mm。
+  let axis_at = 28.6 mm
+  let ring_r = 18 mm
+  let dials = mirrored([[axis_at, axis_at]], across: both)
+  let corners = mirrored([[54 mm, 54 mm]], across: both)
+
+  // 樹樁的切面。前緣多出一條，蓋住小閘門的軌道，小閘門就不會被抽走。
+  sketch slab_plan on xy(-4 mm) {
+    trunk = rect(2 * half, 2 * half, corner: 7 mm)
+    porch = rect(69.6 mm, 12 mm, center: [18.8 mm, -60.6 mm], corner: 2 mm)
+    outline = trunk + porch
+  }
+  slab = extrude(slab_plan, 4 mm)
+  slab_edge = chamfer(edges(slab.top, slab.sides), 0.8 mm)
+  slab_foot = chamfer(edges(slab.bottom, slab.sides), 0.5 mm)
+
+  // 年輪，只畫在看得到的外圈。
+  sketch rings_plan on slab.top {
+    ring_a = rect(114.6 mm, 114.6 mm, corner: 9 mm) - rect(112.8 mm, 112.8 mm, corner: 8.1 mm)
+    ring_b = rect(108 mm, 108 mm, corner: 16 mm) - rect(106.4 mm, 106.4 mm, corner: 15.2 mm)
+    ring_c = rect(100 mm, 100 mm, corner: 24 mm) - rect(98.6 mm, 98.6 mm, corner: 23.3 mm)
+    keep_out = repeat(circle(r: 8.6 mm), at: corners) + spin(rect(9 mm, 15 mm, center: [50 mm, 0]) , count: 4)
+    outline = ring_a + ring_b + ring_c - keep_out
+  }
+  rings = cut(rings_plan, depth: 0.5 mm)
+
+  // 轉盤的轉軸從這裡穿出來。
+  dial_holes = hole(slab.top, at: dials, d: 16.6 mm)
+  // why: 每個轉盤一個真的落珠孔，底面再配五個一樣的假凹洞。六個方向完全相同，搖出來的密碼才公平。
+  drop_holes = hole(slab.top, at: mirrored([[axis_at - ring_r * cos(45 deg), axis_at - ring_r * sin(45 deg)]], across: both), d: drop_d)
+  let f = formula(c, k, is: [c[0] + ring_r * cos(atan2(-c[1], -c[0]) + 60 deg * k), c[1] + ring_r * sin(atan2(-c[1], -c[0]) + 60 deg * k)])
+  sketch dimple_plan on xy(-1.4 mm) {
+    d1 = repeat(circle(d: drop_d), at: [f([axis_at, axis_at], 1), f([axis_at, axis_at], 2), f([axis_at, axis_at], 3), f([axis_at, axis_at], 4), f([axis_at, axis_at], 5)])
+    d2 = repeat(circle(d: drop_d), at: [f([-axis_at, axis_at], 1), f([-axis_at, axis_at], 2), f([-axis_at, axis_at], 3), f([-axis_at, axis_at], 4), f([-axis_at, axis_at], 5)])
+    d3 = repeat(circle(d: drop_d), at: [f([-axis_at, -axis_at], 1), f([-axis_at, -axis_at], 2), f([-axis_at, -axis_at], 3), f([-axis_at, -axis_at], 4), f([-axis_at, -axis_at], 5)])
+    d4 = repeat(circle(d: drop_d), at: [f([axis_at, -axis_at], 1), f([axis_at, -axis_at], 2), f([axis_at, -axis_at], 3), f([axis_at, -axis_at], 4), f([axis_at, -axis_at], 5)])
+  }
+  dimples = cut(dimple_plan, depth: 5 mm)
+
+  // 四葉草的軸孔，和兩根限位柱：四葉草只能轉 45 度。
+  clover_hole = hole(slab.top, at: [0, 0], d: 15.6 mm)
+  sketch stops_plan on slab.top { pins = spin(circle(d: 4.2 mm, center: [12 mm * cos(67.5 deg), 12 mm * sin(67.5 deg)]), count: 2) }
+  stops = extrude(stops_plan, 2.2 mm)
+
+  screw_holes = hole(slab.top, at: corners, d: 8.8 mm)
+
+  // 每個轉盤的小指標，指著現在選的圖案。
+  sketch pointer_plan on slab.top {
+    tip = turn(polygon([[17.6 mm, 0], [21.5 mm, 2.7 mm], [24 mm, 1.5 mm], [24 mm, -1.5 mm], [21.5 mm, -2.7 mm]], corner: 0.4 mm), 45 deg)
+    one = move(tip, by: [axis_at, axis_at])
+    two = one + mirror(one, across: y)
+    outline = two + mirror(two, across: x)
+  }
+  pointers = extrude(pointer_plan, 1.4 mm)
+
+  // 小圓點對號碼：四葉草右邊那格餵 1 號盤，後面 2 號，左邊 3 號，前面 4 號。
+  let row_at = formula(t, is: [27.2 mm * cos(45 deg) - t * sin(45 deg), 27.2 mm * sin(45 deg) + t * cos(45 deg)])
+  sketch dots_plan on slab.top {
+    dot = circle(d: 2.6 mm)
+    a1 = move(dot, by: [axis_at + row_at(0 mm)[0], axis_at + row_at(0 mm)[1]])
+    a2 = repeat(dot, at: [[-axis_at - row_at(-1.8 mm)[0], axis_at + row_at(-1.8 mm)[1]], [-axis_at - row_at(1.8 mm)[0], axis_at + row_at(1.8 mm)[1]]])
+    a3 = repeat(dot, at: [[-axis_at - row_at(-3.6 mm)[0], -axis_at - row_at(-3.6 mm)[1]], [-axis_at - row_at(0 mm)[0], -axis_at - row_at(0 mm)[1]], [-axis_at - row_at(3.6 mm)[0], -axis_at - row_at(3.6 mm)[1]]])
+    a4 = repeat(dot, at: [[axis_at + row_at(-5.4 mm)[0], -axis_at - row_at(-5.4 mm)[1]], [axis_at + row_at(-1.8 mm)[0], -axis_at - row_at(-1.8 mm)[1]], [axis_at + row_at(1.8 mm)[0], -axis_at - row_at(1.8 mm)[1]], [axis_at + row_at(5.4 mm)[0], -axis_at - row_at(5.4 mm)[1]]])
+    b1 = move(dot, by: [34.4 mm, 0])
+    b2 = repeat(dot, at: [[-1.8 mm, 34.4 mm], [1.8 mm, 34.4 mm]])
+    b3 = repeat(dot, at: [[-34.4 mm, -3.6 mm], [-34.4 mm, 0], [-34.4 mm, 3.6 mm]])
+    b4 = repeat(dot, at: [[-5.4 mm, -34.4 mm], [-1.8 mm, -34.4 mm], [1.8 mm, -34.4 mm], [5.4 mm, -34.4 mm]])
+    outline = a1 + a2 + a3 + a4 + b1 + b2 + b3 + b4
+  }
+  dots = extrude(dots_plan, 1 mm)
+
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame pivot = place(origin: [0, 0, 0.1 mm], z: [0, 0, 1], x: [1, 0, 0])
+  frame screw_1 = place(origin: [54 mm, 54 mm, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame screw_2 = place(origin: [-54 mm, 54 mm, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame screw_3 = place(origin: [-54 mm, -54 mm, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame screw_4 = place(origin: [54 mm, -54 mm, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame print_bed = place(slab.bottom, at: [0, 0])
+}

@@ -1,0 +1,49 @@
+{
+ "title": "側推杯口",
+ "format": "4.156",
+ "target": 3,
+ "body": "level3",
+ "inputs": [],
+ "partMaterial": "PLA",
+ "madeFor": {
+  "loads": "source=dd6t4jj2166136261;axis=z;parts=1n34w,1,0 37fdo,1,1 3kbwy,1,0 3rri8,1,0 6je63,1,0 cbcwa,1,0 d7prm,1,0 dmcf7,1,1 fatq4,1,0 g6liv,1,0 l3jhl,1,0 ppqrn,1,0 s5o75,1,0 xyqx5,1,0 zspcn,1,0;37fdo:contact=-28.1,28.1,-28.1,28.1 -33.3,33.3,-31.4,30.6 0,48,44,48;dmcf7:contact=-28.1,28.1,-28.1,28.1 -33.3,33.3,-31.4,30.6 0,48,0,4;dmcf7:material=PLA;37fdo:layout=3650,0,0,-0.4,68,56.2,66.5,48;#=jxxd71",
+  "touches": "0=1;0:dmcf7=1;1=1;1:37fdo=1",
+  "strength": "formed=",
+  "answer": "source=dd6t4jj2166136261;axis=z;solid=4275621287;strength=402797708;up=[0,0,1];asked=1033372679;seconds=43",
+  "edges": "1932m6z=z 0.6~4 0.6~5 near min:0.6 max:5;1p09jy8=x 0~0 -11.91~11.91 median min0:-8.15 max:11.91,y 30.59~30.59 20.63~30.6 near max:30.6 min:20.63,z 46~46 44~48 middle min:44 max:48|mouths concave [0,0,1] from [-8.15,10.35,42.99] to [8.15,26.65,44] 0t7z-ek6p-22-9vy5-p53h-@gl1f"
+ },
+ "partBox": [
+  [-28.12,-33.25,0],
+  [28.12,33.26,48]
+ ],
+ "partUp": [0,0,1],
+ "down": [0,0,-1],
+ "duration": 0,
+ "clamps": [
+  {
+   "name": "握住底座",
+   "faces": [
+    "foot convex [0,0,1] from [-10,-28.49,0.6] to [10,-17.17,5] 0t7z-etfz-63-h180-1266-@swmc",
+    "foot convex [0,0,1] from [9.91,-19.25,0.6] to [26.02,0,5] 0t7z-n6bv-48-1266-h180-@00id",
+    "foot convex [0,0,1] from [9.91,0,0.6] to [26.02,19.25,5] 0t7z-t812-46-3lj6-uqu5-@0ete",
+    "foot convex [0,0,1] from [-10,17.17,0.6] to [10,28.5,5] 0t7z-fmtz-66-uqu5-3lj6-@2ecj",
+    "foot convex [0,0,1] from [-26.02,0,0.6] to [-9.91,19.25,5] 0t7z-l0oz-48-4z61-d00b-@2snk",
+    "foot convex [0,0,1] from [-26.02,-19.25,0.6] to [-9.91,0,5] 0t7z-joa6-48-d00b-4z61-@1lqh"
+   ],
+   "between": {
+    "z": ["0.6 mm","4 mm"]
+   }
+  }
+ ],
+ "forces": [
+  {
+   "name": "側推",
+   "faces": [
+    "cup convex [0,0,1] from [-11.91,20.63,44] to [11.91,30.6,48] 0t7z-5d2p-57-mbhr-ssfq-@ncm5"
+   ],
+   "spot": [0,"30.59 mm","46 mm"],
+   "force": [0,"-40 N",0],
+   "supports": false
+  }
+ ]
+}

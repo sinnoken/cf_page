@@ -1,0 +1,28 @@
+partdown 3
+part "手轉螺絲" {
+  material "PLA"
+  color "#7d5230"
+  made by print(walls: 4, infill: 60)
+  or made by print(walls: 4, infill: 60), material "PETG"
+
+  // 粗牙、大間隙：印出來手指就能鎖。z = 0 是上蓋頂面。
+  param rod_d = 8 mm in 7.7..8.1 mm "螺桿外徑"
+  let pitch = 2.5 mm
+  let length = 19 mm
+
+  sketch rod_plan on xy { outline = circle(d: rod_d) }
+  rod = extrude(rod_plan, length, down: true)
+  rod_tip = chamfer(edges(rod.end, rod.sides), 1.5 mm)
+  turns = thread(rod.sides, pitch: pitch, length: length - 5 mm, depth: 1.25 mm, angle: 60 deg, from: rod.end)
+
+  // 圓頭：外圍有四道凹槽好抓。
+  sketch nut_half on xz {
+    half = path([0, 0], line([6 mm, 0]), line([6.3 mm, 0.6 mm]), line([6.3 mm, 5.4 mm]), line([4.6 mm, 8 mm]), line([0, 8 mm]))
+  }
+  acorn = revolve(nut_half, axis: y)
+  sketch grip_plan on xy(12 mm) { grips = spin(circle(d: 2.6 mm, center: [7 mm, 0]), count: 8) }
+  grips = cut(grip_plan, depth: 13 mm)
+
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [-1, 0, 0])
+  frame print_bed = place(acorn.top, at: [0, 0])
+}

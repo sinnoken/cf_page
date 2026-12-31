@@ -1,0 +1,1 @@
+{"views": [{"name": "拆開看", "explode": 0.6}, {"name": "滑道剖面", "look": "front", "section": {"axis": "y", "at": 0.36}}, {"name": "透視看滑道", "ghost": true}]}

@@ -1,0 +1,60 @@
+partdown 3
+part "轉盤（六個小洞的碗）" {
+  material "PLA"
+  color "#4a3527"
+  made by print(walls: 3, infill: 20)
+  or made by print(walls: 3, infill: 20), material "PETG"
+
+  param cup_d = 14 mm in 13.6..14.4 mm "小洞直徑"
+  param play = 0.35 mm in 0.2..0.5 mm "轉軸間隙（單邊）"
+
+  // why: 這些尺寸經過大量落珠模擬，改了可能會讓「對」和「錯」判錯。
+  let ring_r = 18 mm
+  let seat_z = 4.8 mm
+  let wide_r = 8.5 mm
+  let wall_in = 26.8 mm
+  let wall_top = 26.6 mm
+  let lid_top = 34.4 mm
+  let cone = formula(r, is: 10.17 mm - (r - ring_r) * tan(8 deg))
+
+  // 碗身、中央轉軸和外圈的牆，一次車出來。
+  sketch half_section on xz {
+    half = polygon([[0, 0], [28.2 mm, 0], [28.2 mm, wall_top], [wall_in, wall_top], [wall_in, cone(wall_in)], [9.2 mm, cone(9.2 mm)], [9.2 mm, wall_top], [8.3 mm - play, wall_top], [8.3 mm - play, lid_top + 0.2 mm], [0, lid_top + 0.2 mm]])
+  }
+  bowl = revolve(half_section, axis: y)
+
+  // 六個小洞：彈珠坐在洞口，沒有彈珠的洞讓珠子直直穿過去。朝外開口，珠子不會卡在兩側。
+  sketch cup_plan on xy(14 mm) {
+    limit = circle(r: wall_in)
+    cups = spin(circle(r: wide_r, center: [ring_r, 0]) + rect(14 mm, 2 * wide_r, center: [ring_r + 7 mm, 0]), count: 6)
+    outline = cups & limit
+  }
+  cups = cut(cup_plan, depth: 14 mm - seat_z - (wide_r - cup_d / 2))
+  sketch throat_half on xz {
+    half = polygon([[ring_r, -1 mm], [ring_r + cup_d / 2, -1 mm], [ring_r + cup_d / 2, seat_z], [ring_r + wide_r + 0.02 mm, seat_z + wide_r - cup_d / 2 + 0.02 mm], [ring_r, seat_z + wide_r - cup_d / 2 + 0.02 mm]])
+  }
+  throat = cut(throat_half, axis: y, at: ring_r)
+  throats = spin(throat, count: 6, about: z)
+
+  // 底面的軸孔和六道 V 槽：靠自己的重量落進托盤的六角冠，轉一格會「喀」一聲。
+  pivot = hole(bowl.bottom, at: [0, 0], d: 6.8 mm + 2 * play, depth: 4.8 mm, point: 90 deg)
+  sketch notch_plan on yz {
+    vee = polygon([[-2.7 mm, -0.1 mm], [2.7 mm, -0.1 mm], [0.2 mm, 2.4 mm], [-0.2 mm, 2.4 mm]])
+  }
+  notch = cut(notch_plan, depth: 6.8 mm, from: -6.8 mm)
+  notches = spin(notch, count: 6, about: z)
+
+  // 露出上蓋的六角柱，套上轉盤帽。小凸環讓帽子扣住，倒過來搖也不會掉。
+  sketch hex_plan on xy(lid_top) { outline = ngon(6, across: 12 mm) }
+  hex = extrude(hex_plan, 10.6 mm)
+  hex_tip = chamfer(edges(hex.top, hex.sides), 0.8 mm)
+  sketch catch_half on xz { half = polygon([[0, lid_top + 1.6 mm], [5.8 mm, lid_top + 1.6 mm], [6.33 mm, lid_top + 2.3 mm], [6.33 mm, lid_top + 2.7 mm], [5.8 mm, lid_top + 3.6 mm], [0, lid_top + 3.6 mm]]) }
+  catch_ring = revolve(catch_half, axis: y)
+
+  foot_edge = chamfer(edges(bowl.bottom, bowl.sides, convex, circular), 0.5 mm)
+
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame stem = place(origin: [0, 0, lid_top], z: [0, 0, 1], x: [1, 0, 0])
+  frame nests = spin(place(origin: [ring_r, 0, seat_z + 3.874 mm], z: [0, 0, 1], x: [1, 0, 0]), count: 6, about: z)
+  frame print_bed = place(bowl.bottom, at: [0, 0])
+}

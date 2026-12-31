@@ -1,0 +1,20 @@
+partdown 3
+part "綠色信件珠" {
+  material "PLA"
+  color "#4f9d52"
+  made by print(walls: 3, infill: 100)
+  or made by print(walls: 3, infill: 100), material "PETG"
+  or made by turn, material "Beech" (density: 720 kg/m3)
+
+  param ball_d = 12 mm in 11.5..12.7 mm "珠子直徑"
+  let r = ball_d / 2
+  // 底部改成 45 度小斜面和平底：不用支撐就能站著印，照樣滾得順。
+  let low = r * 0.86
+  let flat = sqrt(r * r - low * low)
+  sketch half on xz {
+    half = path([0, -low], line([flat, -low]), line([low, -flat]), arc([0, r], center: [0, 0], way: ccw))
+  }
+  bead = revolve(half, axis: y)
+  frame base = place(bead.bottom, at: [0, 0], x: [1, 0, 0])
+  frame print_bed = place(bead.bottom, at: [0, 0])
+}

@@ -1,0 +1,145 @@
+partdown 3
+part "③ 對結" {
+  material "PLA"
+  color "#d9a441"
+  made by print(walls: 3, infill: 15)
+  or made by print(walls: 3, infill: 15), material "PETG"
+
+  param bore = 14.5 mm in 14..14.5 mm "滑道內徑"
+  param gap = 0.35 mm in 0.2..0.5 mm "接合間隙（單邊）"
+  param slot_w = 8 mm in 6..9 mm "觀察縫寬度"
+
+  // 六個門排在半徑 18.5 的圓上，0 號門朝正面 (-Y)，由上往下看逆時針數。
+  let ring_r = 18.5 mm
+  let pitch = 44 mm
+  // why: 管壁 2.25 mm（五道線寬）。1.8 mm 時單指 60 N 壓在觀察縫一側，安全係數只有 2.2。
+  let vine_d = bore + 4.5 mm
+  let ports = ring(center: [0, 0], d: 2 * ring_r, count: 6, start: -90 deg)
+  // 珠子從垂直慢慢轉進斜坡，再慢慢轉回垂直。
+  let ease = formula(x, b, is: min(max(x, 0 mm), b) * min(max(x, 0 mm), b) / 2 + b * max(x - b, 0 mm))
+  let turned = formula(z, from, to, b, c, is: 180 deg * (ease(z - from, b) / b - ease(z - to + c, c) / c) / (to - from - (b + c) / 2))
+  // 取點時兩端較密，曲線才會從垂直平順開始。
+  let along = formula(s, from, to, is: from + (to - from) * (s - 0.09 * sin(360 deg * s)))
+  let around = formula(r, t, a, z, is: [r * cos(a) - t * sin(a), r * sin(a) + t * cos(a), z])
+  // 兩條交換的藤蔓像繩子一樣互繞半圈：over 走外側，under 走內側。
+  let mid_r = ring_r * cos(30 deg)
+  // why: 離底 1 到 3 mm 才起彎，藤蔓最底下才不會擦到下面那節的杯口。
+  let swing = formula(z, is: turned(z, 2.8 mm, 45 mm, 10.5 mm, 11.5 mm))
+  let dip = formula(z, is: turned(z, 1 mm, 44.5 mm, 11 mm, 11 mm))
+  let over_r = formula(z, is: mid_r + 10.1 mm * sin(swing(z)))
+  let over_t = formula(z, is: -ring_r / 2 * cos(swing(z)))
+  let under_r = formula(z, is: mid_r - 6.2 mm * sin(dip(z)))
+  let under_t = formula(z, is: ring_r / 2 * (0.95 * cos(dip(z)) + 0.05 * cos(3 * dip(z))))
+  let over_at = formula(z, a, is: around(over_r(z), over_t(z), a, z))
+  let under_at = formula(z, a, is: around(under_r(z), under_t(z), a, z))
+
+  // 花形底座：平底直接貼床列印，也是插進下一節杯口的公頭。
+  sketch foot_plan on xy { petals = spin(circle(r: 10 mm, center: [0, -ring_r]), count: 6) }
+  foot = extrude(foot_plan, 5 mm)
+  // 倒角避開第一層外擴，也方便對準插入。
+  foot_edge = chamfer(edges(foot.bottom, foot.sides), 0.6 mm)
+
+  // 沒有參與交換的藤蔓直直往下，管壁再厚 0.25 mm：直的縫最怕手指壓。
+  sketch calm_plan on xy {
+    vine_2 = circle(d: vine_d + 0.5 mm, center: ports[2])
+    vine_5 = circle(d: vine_d + 0.5 mm, center: ports[5])
+  }
+  calm = extrude(calm_plan, pitch)
+
+  // 0 號門和 1 號門互換。
+  sketch over_root_0 on xy { disc = circle(d: vine_d, center: ports[0]) }
+  over_0 = sweep(over_root_0, along: spline(plot(s, from: 0, to: 1, count: 9, at: over_at(along(s, 0 mm, 46 mm), -60 deg))))
+  sketch under_root_0 on xy { disc = circle(d: vine_d, center: ports[1]) }
+  under_0 = sweep(under_root_0, along: spline(plot(s, from: 0, to: 1, count: 9, at: under_at(along(s, 0 mm, 46 mm), -60 deg))))
+  // 3 號門和 4 號門互換。
+  sketch over_root_3 on xy { disc = circle(d: vine_d, center: ports[3]) }
+  over_3 = sweep(over_root_3, along: spline(plot(s, from: 0, to: 1, count: 9, at: over_at(along(s, 0 mm, 46 mm), 120 deg))))
+  sketch under_root_3 on xy { disc = circle(d: vine_d, center: ports[4]) }
+  under_3 = sweep(under_root_3, along: spline(plot(s, from: 0, to: 1, count: 9, at: under_at(along(s, 0 mm, 46 mm), 120 deg))))
+
+  // 45 度喇叭口托住杯口，不用支撐。
+  sketch cup_plan on xy(pitch) {
+    petals = spin(circle(r: 12.1 mm, center: [0, -ring_r]), count: 6)
+    core = circle(r: 6.5 mm)
+    outline = petals - core
+  }
+  sketch flare_low on xy(pitch - 2.1 mm) { petals = spin(circle(r: 10 mm, center: [0, -ring_r]), count: 6) }
+  sketch flare_high on xy(pitch) { petals = spin(circle(r: 12.1 mm, center: [0, -ring_r]), count: 6) }
+  flare = loft([flare_low, flare_high])
+  cup = extrude(cup_plan, 4 mm)
+  // why: 沒蓋樹冠時，珠子會從中間的空隙掉進樹幹、卡在看不到的地方；這幾支小臂把它擋在外面。
+  // why: 小臂以 45 度從內壁往中間長，不用支撐；只能長在頂端往內彎或直立的藤蔓上，往外彎的托不住它。
+  sketch guard_plan on yz { web = polygon([[-12 mm, pitch - 13 mm], [-1 mm, pitch - 2 mm], [1 mm, pitch - 2 mm], [12 mm, pitch - 13 mm], [12 mm, pitch + 0.6 mm], [-12 mm, pitch + 0.6 mm]]) }
+  guard = extrude(guard_plan, 3 mm, both: true)
+  // 正面的樹瘤：凸點告訴你這是哪一節、哪一面朝前。
+  sketch knot_low on xy(pitch - 8.5 mm) { ring = circle(r: 9.55 mm, center: [under_r(pitch - 8.5 mm) * cos(-60 deg) - under_t(pitch - 8.5 mm) * sin(-60 deg), under_r(pitch - 8.5 mm) * sin(-60 deg) + under_t(pitch - 8.5 mm) * cos(-60 deg)]) }
+  sketch knot_mid on xy(pitch - 4 mm) { ring = circle(r: 12.1 mm, center: [0, -ring_r]) }
+  knot_foot = loft([knot_low, knot_mid])
+  knot = extrude(knot_mid, 8 mm)
+
+  // 滑道：比 12 mm 的珠子大 2.5 mm。
+  sketch calm_bore_plan on xy {
+    bore_2 = circle(d: bore, center: ports[2])
+    bore_5 = circle(d: bore, center: ports[5])
+  }
+  calm_bores = cut(calm_bore_plan)
+  sketch over_mouth_0 on xy(-2 mm) { disc = circle(d: bore, center: ports[0]) }
+  over_bore_0 = cut(over_mouth_0, along: spline(plot(s, from: 0, to: 1, count: 9, at: over_at(along(s, -2 mm, 47 mm), -60 deg))))
+  sketch under_mouth_0 on xy(-2 mm) { disc = circle(d: bore, center: ports[1]) }
+  under_bore_0 = cut(under_mouth_0, along: spline(plot(s, from: 0, to: 1, count: 9, at: under_at(along(s, -2 mm, 47 mm), -60 deg))))
+  sketch over_mouth_3 on xy(-2 mm) { disc = circle(d: bore, center: ports[3]) }
+  over_bore_3 = cut(over_mouth_3, along: spline(plot(s, from: 0, to: 1, count: 9, at: over_at(along(s, -2 mm, 47 mm), 120 deg))))
+  sketch under_mouth_3 on xy(-2 mm) { disc = circle(d: bore, center: ports[4]) }
+  under_bore_3 = cut(under_mouth_3, along: spline(plot(s, from: 0, to: 1, count: 9, at: under_at(along(s, -2 mm, 47 mm), 120 deg))))
+  // 出口也倒一點角，第一層外擴才不會把洞口擠小。
+  exits = hole(foot.bottom, at: ports, d: bore - 1 mm, depth: 1.5 mm, countersink_d: bore + 1 mm)
+
+  // 觀察縫：看得到珠子跑，但 8 mm 的縫珠子出不來。
+  frame look_0 = place(origin: [40 mm * cos(-60 deg), 40 mm * sin(-60 deg), 0], z: [cos(-60 deg), sin(-60 deg), 0], x: [-sin(-60 deg), cos(-60 deg), 0])
+  sketch over_slot_plan_0 on look_0 { outline = slot(from: [over_t(13.3 mm), 13.3 mm], to: [over_t(32.3 mm), 32.3 mm], width: slot_w) }
+  over_slot_0 = cut(over_slot_plan_0, depth: 19 mm)
+  sketch under_slot_plan_0 on look_0 {
+    low = slot(from: [8.6 mm, 10.8 mm], to: [9.8 mm, 13.6 mm], width: slot_w - 1 mm)
+    high = slot(from: [-9.4 mm, 32.8 mm], to: [-10 mm, 32 mm], width: slot_w - 2 mm)
+  }
+  under_slot_0 = cut(under_slot_plan_0, depth: 24 mm)
+  frame look_3 = place(origin: [40 mm * cos(120 deg), 40 mm * sin(120 deg), 0], z: [cos(120 deg), sin(120 deg), 0], x: [-sin(120 deg), cos(120 deg), 0])
+  sketch over_slot_plan_3 on look_3 { outline = slot(from: [over_t(13.3 mm), 13.3 mm], to: [over_t(32.3 mm), 32.3 mm], width: slot_w) }
+  over_slot_3 = cut(over_slot_plan_3, depth: 19 mm)
+  sketch under_slot_plan_3 on look_3 {
+    low = slot(from: [8.6 mm, 10.8 mm], to: [9.8 mm, 13.6 mm], width: slot_w - 1 mm)
+    high = slot(from: [-9.4 mm, 32.8 mm], to: [-10 mm, 32 mm], width: slot_w - 2 mm)
+  }
+  under_slot_3 = cut(under_slot_plan_3, depth: 24 mm)
+  frame look_2 = place(origin: [40 mm * cos(30 deg), 40 mm * sin(30 deg), 0], z: [cos(30 deg), sin(30 deg), 0], x: [-sin(30 deg), cos(30 deg), 0])
+  sketch calm_slot_plan_2 on look_2 { outline = slot(from: [0, 13.3 mm], to: [0, 32.3 mm], width: slot_w) }
+  calm_slot_2 = cut(calm_slot_plan_2, depth: 22 mm)
+  frame look_5 = place(origin: [40 mm * cos(210 deg), 40 mm * sin(210 deg), 0], z: [cos(210 deg), sin(210 deg), 0], x: [-sin(210 deg), cos(210 deg), 0])
+  sketch calm_slot_plan_5 on look_5 { outline = slot(from: [0, 13.3 mm], to: [0, 32.3 mm], width: slot_w) }
+  calm_slot_5 = cut(calm_slot_plan_5, depth: 22 mm)
+
+  // 3 個凸點。
+  frame dot_seat_0 = place(origin: [11.5 mm * sin(-22 deg), -ring_r - 11.5 mm * cos(-22 deg), 43.9 mm], z: [sin(-22 deg), -cos(-22 deg), 0], x: [cos(-22 deg), sin(-22 deg), 0])
+  sketch dot_plan_0 on dot_seat_0 { disc = circle(d: 2.3 mm) }
+  dot_0 = extrude(dot_plan_0, 1.4 mm)
+  frame dot_seat_1 = place(origin: [11.5 mm * sin(0 deg), -ring_r - 11.5 mm * cos(0 deg), 43.9 mm], z: [sin(0 deg), -cos(0 deg), 0], x: [cos(0 deg), sin(0 deg), 0])
+  sketch dot_plan_1 on dot_seat_1 { disc = circle(d: 2.3 mm) }
+  dot_1 = extrude(dot_plan_1, 1.4 mm)
+  frame dot_seat_2 = place(origin: [11.5 mm * sin(22 deg), -ring_r - 11.5 mm * cos(22 deg), 43.9 mm], z: [sin(22 deg), -cos(22 deg), 0], x: [cos(22 deg), sin(22 deg), 0])
+  sketch dot_plan_2 on dot_seat_2 { disc = circle(d: 2.3 mm) }
+  dot_2 = extrude(dot_plan_2, 1.4 mm)
+
+  // 杯口：上一節的花形底座坐進來，六個角度都合。
+  sketch seat_plan on xy(pitch + 4 mm) {
+    petals = spin(circle(r: 10 mm + gap, center: [0, -ring_r]), count: 6)
+    core = circle(r: 14 mm)
+    outline = petals + core
+  }
+  seat = cut(seat_plan, depth: 4 mm)
+  // 入口倒角：上下兩節就算錯開一點，珠子也不會卡在邊上。
+  mouths = hole(seat.floor, at: ports, d: bore - 1 mm, depth: 1.5 mm, countersink_d: bore + 1.8 mm)
+
+  frame foot_seat = place(foot.bottom, at: [0, 0], x: [1, 0, 0])
+  frame cup_seat = place(origin: [0, 0, pitch], z: [0, 0, 1], x: [1, 0, 0])
+  frame print_bed = place(foot.bottom, at: [0, 0])
+}

@@ -1,0 +1,21 @@
+partdown 3
+part "四葉草卡榫" {
+  material "PLA"
+  color "#e6c24a"
+  made by print(walls: 4, infill: 100)
+  or made by print(walls: 4, infill: 100), material "PETG"
+
+  // 從上蓋底下往上插，四片爪子扣進四葉草。盒子倒過來搖時，四葉草靠它留在上蓋上。
+  // z = 0 和四葉草底面一樣高。
+  param sleeve_d = 15 mm in 14.8..15.2 mm "套筒外徑"
+
+  sketch ring_half on xz {
+    half = polygon([[5.7 mm, -6.3 mm], [10.4 mm, -6.3 mm], [10.4 mm, -4.5 mm], [sleeve_d / 2, -4.5 mm], [sleeve_d / 2, 9.7 mm], [8.1 mm, 10.05 mm], [8.1 mm, 10.7 mm], [7 mm, 12.4 mm], [5.7 mm, 12.4 mm]])
+  }
+  sleeve = revolve(ring_half, axis: y)
+  sketch slit_plan on xy(13 mm) { slits = rect(30 mm, 2 mm) + rect(2 mm, 30 mm) }
+  slits = cut(slit_plan, depth: 16 mm)
+
+  frame hub = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame print_bed = place(sleeve.bottom, at: [0, 0])
+}

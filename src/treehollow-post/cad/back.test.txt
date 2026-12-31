@@ -1,0 +1,44 @@
+{
+ "title": "扳靠背",
+ "format": "4.156",
+ "target": 3,
+ "body": "roots",
+ "inputs": [],
+ "partMaterial": "PLA",
+ "madeFor": {
+  "loads": "source=dd6t4jj2166136261;axis=z;parts=1n34w,2,0 37fdo,1,0 3kbwy,1,1 3rri8,1,0 6je63,1,0 cbcwa,1,0 d7prm,1,0 dmcf7,1,0 fatq4,1,0 g6liv,1,0 l3jhl,1,0 ppqrn,1,0 xyqx5,1,0 zspcn,1,0;3kbwy:contact=-56.2,56.2,-34.8,28.1 -61.8,61.8,-33.3,33.3 0,36,32,36;#=jgsv13",
+  "strength": "formed=",
+  "answer": "source=dd6t4jj2166136261;axis=z;solid=651898875;strength=402797708;up=[0,0,1];asked=2326047487;seconds=25",
+  "edges": "190szd1=x -25~25 -53.96~53.96 middle min0:12.4 max1:-12.4,y -25~25 -60.4~60.4 middle max0:-27.04 min2:27.04|ground_edge concave [0,0,-1] from [12.4,-34.64,0] to [23.8,-27.04,0.6] 0t7z-vbsd-15-f4um-8040-@h2ku|ground_edge concave [0,0,-1] from [-23.8,27.04,0] to [-12.4,34.64,0.6] 0t7z-nkr7-15-zcj7-7zb2-@h2ku|ground_edge concave [0,0,-1] from [12.4,27.04,0] to [23.8,34.64,0.6] 0t7z-kach-15-f4um-c1zl-@h2ku;2zqqus=x 0~0 -10~10 middle min:-10 max:10,y -58~-58 -58~-38 near min:-58 min:-58,z 21~21 5.88~22.13 near max:22.13 min:5.88"
+ },
+ "partBox": [
+  [-56.22,-61.8,0],
+  [56.22,61.8,36]
+ ],
+ "partUp": [0,0,1],
+ "down": [0,0,-1],
+ "duration": 0,
+ "clamps": [
+  {
+   "name": "按住底座",
+   "faces": [
+    "stump flat [0,0,-1] from [-53.96,-60.4,0] to [53.96,60.4,0] 0t7z-uf2p-52-nfpx-ts5d-@e80a"
+   ],
+   "between": {
+    "x": ["-25 mm","25 mm"],
+    "y": ["-25 mm","25 mm"]
+   }
+  }
+ ],
+ "forces": [
+  {
+   "name": "外扳",
+   "faces": [
+    "nest hole [0,0,-1] from [-10,-58,5.88] to [10,-38,22.13] 0t7z-lpm3-117-@2ih5"
+   ],
+   "spot": [0,"-58 mm","21 mm"],
+   "force": [0,"-40 N",0],
+   "supports": false
+  }
+ ]
+}

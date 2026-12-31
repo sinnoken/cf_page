@@ -1,0 +1,20 @@
+partdown 3
+part "小珠子（10 mm）" {
+  material "PLA"
+  color "#f0c437"
+  made by print(walls: 3, infill: 100)
+  or made by print(walls: 3, infill: 100), material "PETG"
+  or made by turn, material "Beech" (density: 720 kg/m3)
+
+  param ball_d = 10 mm in 9.7..10.3 mm "珠子直徑"
+  let r = ball_d / 2
+  // 底部留一小塊平底，不用支撐就能站著印。
+  let low = r * 0.95
+  sketch half on xz {
+    half = path([0, -low], line([sqrt(r * r - low * low), -low]), arc([0, r], center: [0, 0], way: ccw))
+  }
+  bead = revolve(half, axis: y)
+  frame middle = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame base = place(bead.bottom, at: [0, 0], x: [1, 0, 0])
+  frame print_bed = place(bead.bottom, at: [0, 0])
+}

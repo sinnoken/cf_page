@@ -1,0 +1,12 @@
+partdown 3
+part "藏起來的彈珠（16 mm 玻璃珠）" {
+  material "Glass" (density: 2500 kg/m3)
+  color "#79b7c9"
+  bought
+  designation "玻璃彈珠 {marble_d:mm}"
+
+  param marble_d = 16 mm in 15.6..16.4 mm "彈珠直徑"
+  sketch half on xz { half = path([0, -marble_d / 2], arc([0, marble_d / 2], center: [0, 0], way: ccw)) }
+  bead = revolve(half, axis: y)
+  frame middle = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

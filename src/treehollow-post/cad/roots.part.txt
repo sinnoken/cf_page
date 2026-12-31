@@ -1,0 +1,128 @@
+partdown 3
+part "樹根郵局（底座）" {
+  material "PLA"
+  color "#9c7350"
+  made by print(walls: 3, infill: 15)
+  or made by print(walls: 3, infill: 15), material "PETG"
+
+  param bore = 14.5 mm in 14..14.5 mm "滑道內徑"
+  param gap = 0.35 mm in 0.2..0.5 mm "接合間隙（單邊）"
+  param shell_h = 24 mm in 18..28 mm "信箱背板高度"
+
+  // 六個門排在半徑 18.5 的圓上，0 號門朝正面 (-Y)，和樹幹各節相同。
+  let ring_r = 18.5 mm
+  let seat_z = 32 mm
+  let nest_r = 48 mm
+  let nest_d = 20 mm
+  let rim_z = 10.5 mm
+  let rise = shell_h - rim_z
+  let ports = ring(center: [0, 0], d: 2 * ring_r, count: 6, start: -90 deg)
+
+  // 六條樹根從樹幹往外伸，盡頭各有一個樹洞信箱。
+  sketch ground_plan on xy {
+    roots = spin(slot(from: [0, 0], to: [0, -nest_r], width: nest_d + 6 mm), count: 6)
+    outline = round(roots, 7 mm)
+  }
+  stump = extrude(ground_plan, seat_z + 4 mm)
+  // 一條曲線從樹幹滑下來、在信箱兩側壓低讓手指捏得到珠子，再翹起成靠背，擋住跑太快的珠子。
+  // why: 靠背從整圈信箱壁長出來，根部才夠寬；之前的窄葉片用 40 N 一扳就會斷。
+  sketch bell on xz {
+    half = path([0, -1 mm], line([70 mm, -1 mm]), line([70 mm, shell_h]), line([60.4 mm, shell_h]), spline([[59 mm, rim_z + rise * 0.94], [57.4 mm, rim_z + rise * 0.8], [55.1 mm, rim_z + rise * 0.5], [52.6 mm, rim_z + rise * 0.2], [48.4 mm, rim_z], [43 mm, 12.6 mm], [36.5 mm, 17.6 mm], [32.8 mm, 24.4 mm], [31.6 mm, 31 mm]]), line([31.6 mm, 36 mm]), line([0, 36 mm]))
+  }
+  bell_shape = cut(bell, axis: y, outside: true)
+  // 貼床的邊倒角，避開第一層外擴。
+  ground_edge = chamfer(edges(stump.bottom, stump.sides), 0.6 mm)
+
+  // 杯口：任何一節樹幹都能從六個角度坐進來。
+  sketch seat_plan on xy(seat_z + 4 mm) {
+    petals = spin(circle(r: 10 mm + gap, center: [0, -ring_r]), count: 6)
+    core = circle(r: 14 mm)
+    outline = petals + core
+  }
+  seat = cut(seat_plan, depth: 4 mm)
+
+  // 六口落珠井，先挖過頭一點，再把斜地板補回來。
+  sketch well_plan on xy(seat_z + 1 mm) { wells = spin(circle(d: bore, center: [0, -ring_r]), count: 6) }
+  wells = cut(well_plan, depth: seat_z - 7 mm)
+  // 尖拱門：45 度的拱頂不用支撐。門外是開頂的滑槽，珠子一出來就看得到。
+  sketch door_plan on xz(41.6 mm) { arch = polygon([[-bore / 2, 5.1 mm], [bore / 2, 5.1 mm], [bore / 2, 20.4 mm], [0, 20.4 mm + bore / 2], [-bore / 2, 20.4 mm]]) }
+  door = cut(door_plan, depth: 23.1 mm)
+  doors = spin(door, count: 6, about: z)
+  mouths = hole(seat.floor, at: ports, d: bore - 1 mm, depth: 1.5 mm, countersink_d: bore + 1.8 mm)
+
+  // why: 井底只斜 9 度，珠子在井裡彈幾下就沒力，不會衝出去；出了門改 20 度，一路滑進信箱，中間沒有台階。
+  // 地板做成和滑道一樣圓的半管：帶平底的列印珠在上面站不住，會一直滾進信箱。
+  let floor_cut = formula(f, is: rect(bore + 0.8 mm, f + 2.1 mm, center: [0, (f + 10.9 mm) / 2]) - circle(r: bore / 2 + 0.05 mm, center: [0, f + bore / 2 + 0.05 mm]))
+  sketch floor_in on xz(10 mm) { outline = floor_cut(12.95 mm) }
+  sketch floor_crest on xz(26.5 mm) { outline = floor_cut(10.35 mm) }
+  sketch floor_out on xz(41.7 mm) { outline = floor_cut(4.83 mm) }
+  landing = loft([floor_in, floor_crest])
+  ramp = loft([floor_crest, floor_out])
+  floors = spin(landing + ramp, count: 6, about: z)
+
+  // 信箱：微微凹的碗底，兩側只比珠子的腰高一點，珠子停得住、手指捏得起來。
+  sketch nest_half on yz {
+    half = polygon([[-nest_r, 3.2 mm], [-nest_r + nest_d / 2, 3.2 mm + nest_d / 2 * tan(15 deg)], [-nest_r + nest_d / 2, seat_z + 5 mm], [-nest_r, seat_z + 5 mm]])
+  }
+  nest = cut(nest_half, axis: y, at: -nest_r)
+  nests = spin(nest, count: 6, about: z)
+
+  // 每個信箱背板上有一枚凸起的森林徽章：從正面起逆時針是橡實、葉子、蘑菇、月亮、腳印、兔子。
+  frame sign_0 = place(origin: [59.5 mm * cos(-90 deg), 59.5 mm * sin(-90 deg), 11.6 mm], z: [cos(-90 deg), sin(-90 deg), 0], x: [-sin(-90 deg), cos(-90 deg), 0])
+  sketch acorn_plan on sign_0 {
+    nut = circle(r: 3.6 mm, center: [0, -1.1 mm]) + polygon([[-2 mm, -4 mm], [2 mm, -4 mm], [0, -5.9 mm]]) - rect(10 mm, 5 mm, center: [0, 2.6 mm])
+    cap = ellipse(9.6 mm, 5.6 mm, center: [0, 1.7 mm]) - rect(12 mm, 4 mm, center: [0, -1 mm])
+    stem = rect(1.6 mm, 2.2 mm, center: [0, 5 mm])
+    outline = nut + cap + stem
+  }
+  acorn = extrude(acorn_plan, 2.3 mm)
+  frame sign_1 = place(origin: [59.5 mm * cos(-30 deg), 59.5 mm * sin(-30 deg), 11.6 mm], z: [cos(-30 deg), sin(-30 deg), 0], x: [-sin(-30 deg), cos(-30 deg), 0])
+  sketch leaf_plan on sign_1 {
+    blade = path([0, -4.4 mm], arc([0, 5.8 mm], radius: 5.7 mm, way: ccw), arc([0, -4.4 mm], radius: 5.7 mm, way: ccw))
+    stem = rect(1.3 mm, 2.6 mm, center: [0, -5 mm])
+    rib = stroke([[0, -3 mm], [0, 3.4 mm]], width: 0.9 mm)
+    outline = blade - rib + stem
+  }
+  leaf = extrude(leaf_plan, 2.3 mm)
+  frame sign_2 = place(origin: [59.5 mm * cos(30 deg), 59.5 mm * sin(30 deg), 11.6 mm], z: [cos(30 deg), sin(30 deg), 0], x: [-sin(30 deg), cos(30 deg), 0])
+  sketch mushroom_plan on sign_2 {
+    cap = circle(r: 5.4 mm) - rect(13 mm, 6.4 mm, center: [0, -3 mm])
+    stem = rect(3.6 mm, 6 mm, center: [0, -2.4 mm], corner: 1.2 mm)
+    spots = circle(r: 0.95 mm, center: [-2.4 mm, 1.9 mm]) + circle(r: 1.05 mm, center: [1.7 mm, 2.8 mm])
+    outline = cap + stem - spots
+  }
+  mushroom = extrude(mushroom_plan, 2.3 mm)
+  frame sign_3 = place(origin: [59.5 mm * cos(90 deg), 59.5 mm * sin(90 deg), 11.6 mm], z: [cos(90 deg), sin(90 deg), 0], x: [-sin(90 deg), cos(90 deg), 0])
+  sketch moon_plan on sign_3 { outline = circle(r: 5.4 mm) - circle(r: 4.7 mm, center: [2.6 mm, 1.2 mm]) }
+  moon = extrude(moon_plan, 2.3 mm)
+  frame sign_4 = place(origin: [59.5 mm * cos(150 deg), 59.5 mm * sin(150 deg), 11.6 mm], z: [cos(150 deg), sin(150 deg), 0], x: [-sin(150 deg), cos(150 deg), 0])
+  sketch paw_plan on sign_4 {
+    pad = ellipse(6.6 mm, 5.4 mm, center: [0, -2 mm])
+    toe_a = circle(r: 1.4 mm, center: [-4 mm, 1.2 mm])
+    toe_b = circle(r: 1.55 mm, center: [-1.65 mm, 3.5 mm])
+    toe_c = circle(r: 1.55 mm, center: [1.65 mm, 3.5 mm])
+    toe_d = circle(r: 1.4 mm, center: [4 mm, 1.2 mm])
+  }
+  paw = extrude(paw_plan, 2.3 mm)
+  frame sign_5 = place(origin: [59.5 mm * cos(210 deg), 59.5 mm * sin(210 deg), 11.6 mm], z: [cos(210 deg), sin(210 deg), 0], x: [-sin(210 deg), cos(210 deg), 0])
+  sketch rabbit_plan on sign_5 {
+    head = ellipse(7.4 mm, 6.2 mm, center: [0, -2.3 mm])
+    ear_a = slot(from: [-1.7 mm, 0], to: [-2.4 mm, 4.4 mm], width: 2.2 mm)
+    ear_b = slot(from: [1.7 mm, 0], to: [2.4 mm, 4.4 mm], width: 2.2 mm)
+    outline = head + ear_a + ear_b
+  }
+  rabbit = extrude(rabbit_plan, 2.3 mm)
+
+  // 正面星星：和樹冠上的星星對齊，投遞單才對得上。
+  frame star_seat = place(origin: [0, -30.6 mm, 31.6 mm], z: [0, -1, 0], x: [1, 0, 0])
+  sketch star_plan on star_seat { outline = polygon([[0.00 mm, 3.20 mm], [-0.88 mm, 1.21 mm], [-3.04 mm, 0.99 mm], [-1.43 mm, -0.46 mm], [-1.88 mm, -2.59 mm], [-0.00 mm, -1.50 mm], [1.88 mm, -2.59 mm], [1.43 mm, -0.46 mm], [3.04 mm, 0.99 mm], [0.88 mm, 1.21 mm]]) }
+  star = extrude(star_plan, 1.8 mm)
+
+  // why: 題卡可能弄丟，警語要留在玩具上：12 mm 的珠子對三歲以下幼兒有噎到的危險。
+  // why: 字高 10.5 到 11 mm、深 0.4 mm：再密或再深，切片軟體就會建議開支撐，而支撐會堵住滑道。
+  sketch warning_plan on stump.bottom { words = import("warning.svg", width: 52.58 mm, at: [0.00 mm, 11.14 mm]) }
+  warning_mark = cut(warning_plan, depth: 0.4 mm)
+
+  frame cup_seat = place(origin: [0, 0, seat_z], z: [0, 0, 1], x: [1, 0, 0])
+  frame print_bed = place(stump.bottom, at: [0, 0])
+}

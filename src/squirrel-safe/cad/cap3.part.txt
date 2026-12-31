@@ -1,0 +1,91 @@
+partdown 3
+part "藍綠色轉盤帽" {
+  material "PLA"
+  color "#2f8a86"
+  made by print(walls: 3, infill: 15)
+  or made by print(walls: 3, infill: 15), material "PETG"
+
+  param cap_r = 16.5 mm in 15..17 mm "帽子半徑"
+  param gap = 0.15 mm in 0.05..0.2 mm "六角孔間隙（單邊）"
+
+  // 從這裡量：z = 0 是上蓋的頂面。帽簷留在 11.4 以上，四葉草和珠子才轉得過去。
+  let top_z = 19.4 mm
+
+  // 圓帽：頂面朝下列印，斜邊 45 度以內，不用支撐。
+  sketch dome on xz {
+    half = path([0, 11.6 mm], line([cap_r - 1.2 mm, 11.6 mm]), arc([cap_r, 12.8 mm], center: [cap_r - 1.2 mm, 12.8 mm], way: ccw), line([cap_r, 14.8 mm]), line([cap_r - 3.4 mm, 18.6 mm]), line([cap_r - 4.2 mm, top_z]), line([0, top_z]))
+  }
+  crown = revolve(dome, axis: y)
+  sketch hollow on xz {
+    half = polygon([[8.4 mm, 11 mm], [cap_r - 2 mm, 11 mm], [cap_r - 2 mm, 14.4 mm], [cap_r - 3.7 mm, 16.4 mm], [8.4 mm, 16.4 mm]])
+  }
+  gills = cut(hollow, axis: y)
+
+  // 六角套筒：切成六瓣，套上轉軸時會撐開一點再扣住。
+  sketch boss_plan on xy(0.8 mm) { outline = circle(r: 7.7 mm) }
+  boss = extrude(boss_plan, 12 mm)
+  sketch socket_plan on xy(0.8 mm) { outline = ngon(6, across: 12 mm + 2 * gap) }
+  socket = cut(socket_plan, depth: 10.6 mm, from: -10.4 mm)
+  sketch groove_half on xz { half = polygon([[0, 1.2 mm], [5.9 mm, 1.2 mm], [6.5 mm, 2 mm], [6.5 mm, 2.9 mm], [5.9 mm, 3.8 mm], [0, 3.8 mm]]) }
+  groove = cut(groove_half, axis: y)
+  // 套筒口的斜邊，讓六角柱自己找到位置。
+  sketch lead_half on xz { half = polygon([[0, 0.7 mm], [7.1 mm, 0.7 mm], [6 mm, 1.8 mm], [0, 1.8 mm]]) }
+  lead = cut(lead_half, axis: y)
+  sketch slit_plan on xy(0.7 mm) { slits = turn(spin(rect(9 mm, 1.6 mm, center: [4.5 mm, 0]), count: 6), 30 deg) }
+  slits = cut(slit_plan, depth: 9.4 mm, from: -9.4 mm)
+
+  // 橡實
+  frame sign_0 = place(origin: [9.3 mm * cos(-6 deg), 9.3 mm * sin(-6 deg), top_z], z: [0, 0, 1], x: [sin(-6 deg), -cos(-6 deg), 0])
+  sketch acorn_plan on sign_0 {
+    nut = circle(r: 2.23 mm, center: [0, -0.68 mm]) + polygon([[-1.24 mm, -2.48 mm], [1.24 mm, -2.48 mm], [0, -3.66 mm]]) - rect(6.20 mm, 3.10 mm, center: [0, 1.61 mm])
+    cap = ellipse(5.95 mm, 3.47 mm, center: [0, 1.18 mm]) - rect(7.44 mm, 2.48 mm, center: [0, -0.56 mm])
+    stem = rect(1.18 mm, 1.36 mm, center: [0, 3.10 mm])
+    outline = nut + cap + stem
+  }
+  acorn = cut(acorn_plan, depth: 0.4 mm)
+  // 葉子
+  frame sign_1 = place(origin: [9.3 mm * cos(54 deg), 9.3 mm * sin(54 deg), top_z], z: [0, 0, 1], x: [sin(54 deg), -cos(54 deg), 0])
+  sketch leaf_plan on sign_1 {
+    blade = path([0, -2.73 mm], arc([0, 3.60 mm], radius: 3.53 mm, way: ccw), arc([0, -2.73 mm], radius: 3.53 mm, way: ccw))
+    stem = rect(1.05 mm, 1.61 mm, center: [0, -3.10 mm])
+    rib = stroke([[0, -1.86 mm], [0, 2.11 mm]], width: 0.81 mm)
+    outline = blade - rib + stem
+  }
+  leaf = cut(leaf_plan, depth: 0.4 mm)
+  // 蘑菇
+  frame sign_2 = place(origin: [9.3 mm * cos(114 deg), 9.3 mm * sin(114 deg), top_z], z: [0, 0, 1], x: [sin(114 deg), -cos(114 deg), 0])
+  sketch mushroom_plan on sign_2 {
+    cap = circle(r: 3.35 mm) - rect(8.06 mm, 3.97 mm, center: [0, -1.86 mm])
+    stem = rect(2.23 mm, 3.72 mm, center: [0, -1.49 mm], corner: 0.74 mm)
+    outline = cap + stem
+  }
+  mushroom = cut(mushroom_plan, depth: 0.4 mm)
+  // 月亮
+  frame sign_3 = place(origin: [9.3 mm * cos(174 deg), 9.3 mm * sin(174 deg), top_z], z: [0, 0, 1], x: [sin(174 deg), -cos(174 deg), 0])
+  sketch moon_plan on sign_3 {
+    outline = circle(r: 3.35 mm) - circle(r: 2.91 mm, center: [1.61 mm, 0.74 mm])
+  }
+  moon = cut(moon_plan, depth: 0.4 mm)
+  // 腳印
+  frame sign_4 = place(origin: [9.3 mm * cos(234 deg), 9.3 mm * sin(234 deg), top_z], z: [0, 0, 1], x: [sin(234 deg), -cos(234 deg), 0])
+  sketch paw_plan on sign_4 {
+    pad = ellipse(4.09 mm, 3.22 mm, center: [0, -1.30 mm])
+    toe_a = circle(r: 0.84 mm, center: [-2.67 mm, 0.87 mm])
+    toe_b = circle(r: 0.93 mm, center: [-1.08 mm, 2.42 mm])
+    toe_c = circle(r: 0.93 mm, center: [1.08 mm, 2.42 mm])
+    toe_d = circle(r: 0.84 mm, center: [2.67 mm, 0.87 mm])
+  }
+  paw = cut(paw_plan, depth: 0.4 mm)
+  // 兔子
+  frame sign_5 = place(origin: [9.3 mm * cos(294 deg), 9.3 mm * sin(294 deg), top_z], z: [0, 0, 1], x: [sin(294 deg), -cos(294 deg), 0])
+  sketch rabbit_plan on sign_5 {
+    head = ellipse(4.59 mm, 3.84 mm, center: [0, -1.43 mm])
+    ear_a = slot(from: [-1.12 mm, 0], to: [-1.55 mm, 2.85 mm], width: 1.36 mm)
+    ear_b = slot(from: [1.12 mm, 0], to: [1.55 mm, 2.85 mm], width: 1.36 mm)
+    outline = head + ear_a + ear_b
+  }
+  rabbit = cut(rabbit_plan, depth: 0.4 mm)
+
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame print_bed = place(crown.top, at: [0, 0])
+}

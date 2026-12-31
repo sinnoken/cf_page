@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>樹洞郵局試玩</title>
+<meta name="claude:search" content="樹洞郵局的線上試玩：一座用藤蔓樹幹節疊起來的滾珠解謎塔。玩家照題卡挑樹幹節、排順序、轉方向，再轉動樹冠，看六顆彩色珠子是否都滾進正確的樹洞。共 40 張題卡，也能隨機出題。畫面是晨霧森林裡的 3D 高塔，操作像堆疊益智玩具或彈珠軌道。">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@700;900&display=swap">
+<style>
+/* one palette in both themes: a forest at first light. Moss ground, white delivery slips, red as the only alarm */
+:root{color-scheme:dark;--moss:#1c3327;--deep:#13251b;--leaf:#8fb06a;--mist:#dfe9d2;--paper:#fff;--ink:#22302a;--soft:#5d6b61;--red:#d8483e;--line:#3a5545}
+*{box-sizing:border-box;min-width:0;margin:0}
+html,body{height:100%}
+body{background:var(--moss);color:var(--mist);font:16px/1.55 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-x:clip}
+h1,h2,b.big{font-family:"Noto Serif TC","Songti TC",serif;font-weight:900;line-height:1.1}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;min-height:44px;min-width:44px;border-radius:10px;touch-action:manipulation}
+button:focus-visible,summary:focus-visible{outline:3px solid #f0c22e;outline-offset:2px}
+button:disabled{opacity:.35;cursor:default}
+.row{display:flex;align-items:center;gap:8px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.game{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(300px,1fr);min-height:100%}
+.stage{position:sticky;top:0;height:100vh;height:100dvh;max-height:1100px;overflow:hidden;background:linear-gradient(#e9f0d8 0,#bcd3ab 42%,#7fa37b 74%,#3f6248 100%)}
+.stage svg.wood{position:absolute;inset:0;width:100%;height:100%}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y;cursor:grab}
+.stage h1{position:absolute;left:20px;top:16px;font-size:clamp(24px,3.4vw,36px);color:#24402f;pointer-events:none}
+.tools{position:absolute;right:12px;top:12px;display:flex;gap:6px}
+.tools button{background:rgba(255,255,255,.82);color:#24402f;padding:0 13px;font-size:15px;font-weight:500}
+.tools button[aria-pressed=true]{background:#24402f;color:#fff}
+#wait{position:absolute;inset:auto 24px 32px;color:#fff;text-align:center;font-weight:500}
+#wait i{display:block;height:6px;margin-top:8px;border-radius:3px;background:rgba(255,255,255,.35);overflow:hidden}#wait i::after{content:"";display:block;height:100%;width:var(--p,4%);background:#fff}
+@media(max-width:640px){.game{grid-template-columns:minmax(0,1fr);align-content:start}.stage{z-index:2;height:46vh;height:46svh;min-height:300px;box-shadow:0 6px 18px rgba(0,0,0,.35)}.stage h1{left:16px;top:12px}}
+</style>
+<main class="game">
+<section class="stage" aria-label="樹塔">
+<svg class="wood" viewBox="0 0 800 1000" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+<circle cx="560" cy="250" r="150" fill="#fbf7dc" opacity=".55"/>
+<g fill="#a9c49b"><path d="M60 1000V430h26v570zM232 1000V380h22v620zM430 1000V440h20v560zM640 1000V400h28v600zM752 1000V450h20v550z"/><path d="M-60 470c0-90 60-140 134-140 60 0 100 40 110 90 40-60 120-60 150 0 30-70 130-80 170-10 40-70 150-70 180 10 60-50 150-20 150 60v90H-60z"/></g>
+<g fill="#7ea07a"><path d="M120 1000V560h40v440zM560 1000V520h44v480zM330 1000V620h26v380z"/><path d="M-40 640c10-90 90-140 170-110 40-50 130-40 150 30 50-40 120-20 140 40 40-90 180-100 220-10 60-40 170-20 180 80l20 60H-40z"/></g>
+<path d="M-20 820C120 740 260 800 400 770s300-30 440 50v200H-20z" fill="#5a8060"/>
+<path d="M-20 900c160-50 300-10 420-20s300-20 420 30v110H-20z" fill="#456b4f"/>
+</svg>
+<canvas id="view" tabindex="0" aria-label="拖曳可以轉動樹塔，點樹幹節可以選取"></canvas>
+<h1>樹洞郵局</h1>
+<div class="tools"><button id="ghost" aria-pressed="false">透視</button><button id="sound" aria-pressed="true">聲音</button></div>
+<div id="wait">搬樹幹中<i></i></div>
+</section>
+<style>
+.desk{padding:18px clamp(14px,2.4vw,30px) 28px;display:flex;flex-direction:column;gap:14px;max-width:620px}
+.slip{background:var(--paper);color:var(--ink);border-radius:14px;overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,46%)}
+.slip header{grid-column:1/-1;background:var(--c,#6f8f4e);color:#fff;display:flex;align-items:center;gap:6px;padding:4px 6px}
+.slip header h2{flex:1;font-size:22px;text-align:center;overflow-wrap:anywhere}.slip header small{display:block;font:500 13px "Noto Sans TC",sans-serif;opacity:.92;margin-top:2px}
+.slip header button{font-size:22px}
+.say{padding:12px 6px 12px 16px;font-size:15px;line-height:1.6;display:flex;flex-direction:column;gap:8px;justify-content:center}.say small{color:var(--soft);font-size:14px}
+.plan{width:100%;display:block;padding:4px}.plan text{font:700 6.2px "Noto Sans TC",sans-serif;text-anchor:middle}
+.tray{display:flex;flex-wrap:wrap;gap:8px}
+.tray button{background:var(--deep);border:1px solid var(--line);padding:4px 10px 6px;display:grid;justify-items:center;font-size:14px;line-height:1.3;flex:1 1 76px;max-width:120px}
+.tray img{width:58px;height:58px}.tray button:hover:not(:disabled){border-color:var(--leaf)}
+.empty{border:1px dashed var(--line);border-radius:12px;padding:16px;text-align:center;font-size:15px;color:#a9bfae}
+ol.stack{list-style:none;padding:0;display:grid;gap:6px}
+ol.stack li{background:var(--deep);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+ol.stack li.on{border-color:#f0c22e}
+.who{width:100%;display:flex;align-items:center;gap:10px;padding:0 12px 0 8px;font-weight:500;text-align:left;border-radius:0}.who span{flex:1}.who small{font-weight:400;color:#a9bfae;font-size:14px}
+.do{display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid var(--line)}.do button{border-radius:0;min-height:48px}.do button+button{border-left:1px solid var(--line)}.do button:hover:not(:disabled){background:var(--moss)}
+ol.stack svg.i{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block;margin:auto}
+.chip{width:36px;height:31px;flex:none}
+.act{display:flex;gap:8px;flex-wrap:wrap}.act button{background:var(--deep);border:1px solid var(--line);padding:0 16px;font-weight:500}
+#send{flex:1 1 180px;background:var(--red);border-color:var(--red);color:#fff;font-size:19px;font-weight:700;min-height:54px}
+#say{min-height:1.6em;font-weight:500}
+#say.good{color:#d5efa0}#say.bad{color:#ffb9a8}
+dialog{border:0;border-radius:16px;padding:18px;margin:auto;background:var(--deep);color:var(--mist);width:min(560px,calc(100vw - 28px));max-height:86vh;overflow:auto}dialog::backdrop{background:rgba(10,20,14,.7)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:6px;margin:8px 0 16px}.grid button{background:var(--c);color:#fff;font:900 18px "Noto Serif TC",serif;position:relative}.grid .ok::after{content:"";position:absolute;right:5px;top:5px;width:9px;height:9px;border-radius:50%;background:#fff}.grid .now{outline:3px solid #f0c22e}
+dialog h3{font-size:16px;font-weight:700}
+</style>
+<section class="desk">
+<article class="slip" id="slip"><header><button id="prev" aria-label="上一張題卡">‹</button><h2 id="title"></h2><button id="next" aria-label="下一張題卡">›</button></header><div class="say"><p id="hint"></p><small id="odds"></small></div><svg class="plan" id="plan" viewBox="-29 -29 58 58" role="img"></svg></article>
+<p id="say" role="status" aria-live="polite"></p>
+<div class="tray" id="tray" aria-label="可用的樹幹節"></div>
+<ol class="stack" id="stack" aria-label="疊好的樹幹，由上到下"></ol>
+<div class="act"><button id="send">投信</button><button id="list">選題</button><button id="rand">隨機出題</button><button id="solve">看解答</button><button id="clear">清空</button></div>
+</section>
+</main>
+<dialog id="cards" aria-label="選一張題卡"></dialog>
+<script src="three.min.js"></script>
+<script src="deck.js"></script><script src="logic.js"></script><script src="game.js"></script>
+</body>
+</html>

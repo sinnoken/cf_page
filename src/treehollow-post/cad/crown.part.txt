@@ -1,0 +1,68 @@
+partdown 3
+part "樹冠" {
+  material "PLA"
+  color "#6f8f4e"
+  made by print(walls: 3, infill: 15)
+  or made by print(walls: 3, infill: 15), material "PETG"
+
+  param bore = 14.5 mm in 14..14.5 mm "滑道內徑"
+
+  let ring_r = 18.5 mm
+  let load_r = 26 mm
+  let floor_z = 24 mm
+  let vine_d = bore + 3.6 mm
+
+  // 花形底座：和樹幹各節相同，插進最上面一節的杯口。
+  sketch foot_plan on xy {
+    petals = spin(circle(r: 10 mm, center: [0, -ring_r]), count: 6)
+    core = circle(r: 14 mm)
+    outline = petals + core
+  }
+  foot = extrude(foot_plan, 5 mm)
+  foot_edge = chamfer(edges(foot.bottom, foot.sides), 0.6 mm)
+
+  // 六片葉子：從底座以 45 度展開，不用支撐。
+  let leaves = formula(k, is: spin(path([0, -50 mm * k], arc([17 mm * k, -28 mm * k], radius: 36 mm * k, way: ccw), line([0, -10 mm * k]), line([-17 mm * k, -28 mm * k]), arc([0, -50 mm * k], radius: 36 mm * k, way: ccw)), count: 6) + circle(r: 30 mm * k))
+  sketch core_plan on xy(4 mm) { disc = circle(r: 18.6 mm) }
+  core = extrude(core_plan, 5 mm)
+  sketch leaf_low on xy(8 mm) { outline = leaves(0.56) }
+  sketch leaf_high on xy(floor_z) { outline = leaves(1) }
+  flare = loft([leaf_low, leaf_high])
+  tips = extrude(leaf_high, 7 mm)
+  // 葉尖修鈍，摸起來不刺手。
+  sketch blunt_plan on xy(floor_z + 8 mm) { outline = circle(r: 48.4 mm) }
+  blunt = cut(blunt_plan, outside: true)
+  // 六條滑道的外壁，從葉子一路接到底座。
+  vine = tube(along: [[0, -ring_r, 1 mm], [0, -ring_r, 5 mm], [0, -load_r, 20 mm], [0, -load_r, 24 mm]], d: vine_d, bend: 10 mm)
+  vines = spin(vine, count: 6, about: z)
+
+  // 葉心是平的，讓轉盤和珠子停在上面；葉尖微微翹起。
+  sketch bowl on xz {
+    half = polygon([[0, floor_z], [39.2 mm, floor_z], [40.2 mm, floor_z + 2.6 mm], [51 mm, floor_z + 7 mm], [51 mm, 40 mm], [0, 40 mm]])
+  }
+  bowl_cut = cut(bowl, axis: y)
+
+  // 滑道：上寬下窄，把六顆珠子送進樹幹的六個門。
+  bore_run = cut(along: [[0, -ring_r, -2 mm], [0, -ring_r, 5 mm], [0, -load_r, 20 mm], [0, -load_r, 28 mm]], d: bore, bend: 10 mm)
+  bores = spin(bore_run, count: 6, about: z)
+  mouths = hole(xy(floor_z), at: ring(center: [0, 0], d: 2 * load_r, count: 6, start: -90 deg), d: bore, depth: 1.5 mm, countersink_d: bore + 1.6 mm)
+
+  // 轉軸和兩片擋鍵：讓轉盤只能轉 30 度。
+  sketch axle_plan on xy(floor_z) {
+    pin = circle(d: 12 mm)
+    key = rect(22 mm, 5 mm, corner: 1 mm)
+  }
+  axle = extrude(axle_plan, 5 mm)
+  sketch pin_plan on xy(floor_z) { pin = circle(d: 12 mm) }
+  pin = extrude(pin_plan, 9 mm)
+  pin_edge = chamfer(edges(pin.end, pin.sides), 1 mm)
+
+  // 正面星星：疊好後和底座的星星同一邊。
+  frame star_seat = place(origin: [0, -44.2 mm, floor_z + 3.64 mm], z: [0, 0.377, 0.926], x: [1, 0, 0])
+  sketch star_plan on star_seat { outline = polygon([[0.00 mm, 3.40 mm], [-0.94 mm, 1.29 mm], [-3.23 mm, 1.05 mm], [-1.52 mm, -0.49 mm], [-2.00 mm, -2.75 mm], [-0.00 mm, -1.60 mm], [2.00 mm, -2.75 mm], [1.52 mm, -0.49 mm], [3.23 mm, 1.05 mm], [0.94 mm, 1.29 mm]]) }
+  star = extrude(star_plan, 1.6 mm)
+
+  frame crown_foot = place(foot.bottom, at: [0, 0], x: [1, 0, 0])
+  frame pivot = place(origin: [0, 0, floor_z], z: [0, 0, 1], x: [1, 0, 0])
+  frame print_bed = place(foot.bottom, at: [0, 0])
+}

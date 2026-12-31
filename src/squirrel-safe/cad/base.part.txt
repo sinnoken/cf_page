@@ -1,0 +1,255 @@
+partdown 3
+part "樹樁底座" {
+  material "PLA"
+  color "#8f6a49"
+  made by print(walls: 2, infill: 10)
+  or made by print(walls: 2, infill: 10), material "PETG"
+
+  param half = 60.4 mm in 60..61 mm "樹樁半寬"
+  param wall = 2.4 mm in 2.4..3.2 mm "外牆厚"
+  param gauge_r = 5.5 mm in 5.4..5.7 mm "量表槽半徑"
+
+  let top_z = 83.9 mm
+  let block_z = 53 mm
+  let floor_z = 1.8 mm
+  let inner = half - wall
+  let gauge_y = -52 mm
+  // 量表的地板：愈往右愈低，第一顆珠子停在最右邊。
+  let gauge_floor = formula(x, is: 19 mm - 0.125 * (x + 7 mm))
+
+  // 樹樁外形：直直的樹皮溝，正面、抽屜和尾巴的地方留平。
+  sketch trunk_plan on xy {
+    body = rect(2 * half, 2 * half, corner: 7 mm)
+    bark = repeat(circle(r: 2.3 mm), at: [[-49 mm, half + 1.3 mm], [-41 mm, half + 1.4 mm], [-30 mm, half + 1.3 mm], [-21.5 mm, half + 1.4 mm], [-10 mm, half + 1.3 mm], [0, half + 1.4 mm], [8.5 mm, half + 1.3 mm], [20 mm, half + 1.4 mm], [28 mm, half + 1.3 mm], [39 mm, half + 1.4 mm], [48 mm, half + 1.3 mm]])
+    bark_r = repeat(circle(r: 2.3 mm), at: [[half + 1.3 mm, 48 mm], [half + 1.4 mm, 38 mm], [half + 1.3 mm, 29.5 mm], [half + 1.4 mm, 19 mm], [half + 1.3 mm, 10.5 mm], [half + 1.4 mm, -1 mm], [half + 1.3 mm, -12 mm], [half + 1.4 mm, -21 mm], [half + 1.3 mm, -32 mm]])
+    bark_l = repeat(circle(r: 2.3 mm), at: [[-half - 1.3 mm, 49 mm], [-half - 1.4 mm, 40 mm], [-half - 1.3 mm, 28.5 mm], [-half - 1.4 mm, 20 mm], [-half - 1.3 mm, 9 mm], [-half - 1.4 mm, -2 mm], [-half - 1.3 mm, -10.5 mm], [-half - 1.4 mm, -22 mm], [-half - 1.3 mm, -31 mm]])
+    bark_f = repeat(circle(r: 2.3 mm), at: [[-49 mm, -half - 1.3 mm], [-40.5 mm, -half - 1.4 mm], [-30 mm, -half - 1.3 mm], [-21 mm, -half - 1.4 mm]])
+    outline = body - bark - bark_r - bark_l - bark_f
+  }
+  trunk = extrude(trunk_plan, top_z)
+  // 樹根的鼓起，讓樹樁像是長在桌上。
+  sketch roots_plan on xy {
+    outline = repeat(circle(r: 13 mm), at: [[-38 mm, 53 mm], [3 mm, 54 mm], [40 mm, 52.5 mm], [53.5 mm, 30 mm], [54 mm, -6 mm], [-53.5 mm, 34 mm], [-54 mm, -3 mm]])
+  }
+  roots = extrude(roots_plan, 34 mm, draft: 20 deg)
+  // 前面的收珠槽，和右邊讓尾巴穿過的樹節。
+  sketch trough_plan on xy { outline = rect(79 mm, 24 mm, center: [22.5 mm, -68 mm], corner: [8 mm, 8 mm, 1 mm, 1 mm]) }
+  trough = extrude(trough_plan, 12.5 mm)
+  sketch knot_plan on yz(50 mm) { outline = path([-62.5 mm, 0], line([-41 mm, 0]), line([-41.5 mm, 17 mm]), arc([-62.5 mm, 17 mm], through: [-52 mm, 28.4 mm])) }
+  knot = extrude(knot_plan, 16.4 mm)
+
+  // 內部挖空，放托盤和四個轉盤。
+  sketch room_plan on xy(top_z) { outline = rect(2 * inner, 2 * inner, corner: 4.5 mm) }
+  room = cut(room_plan, depth: top_z - floor_z)
+
+  // 量表和抽屜的兩個實心塊，頂面和托盤一樣高。
+  sketch gauge_plan on xy(1 mm) { outline = rect(66.4 mm, 14.1 mm, center: [25.1 mm, -51.95 mm], corner: [0, 6.4 mm, 0, 0]) }
+  gauge_block = extrude(gauge_plan, block_z - 1 mm)
+  sketch chest_plan on xy(1 mm) { outline = rect(50.1 mm, 23 mm, center: [-33.45 mm, -47.5 mm], corner: [6.4 mm, 0, 0, 0]) }
+  chest_block = extrude(chest_plan, block_z - 1 mm)
+
+  // 「錯」的珠子的兩條滑道。左邊那條彎進中線直通出口，右邊那條往前多走一段，再從側邊落下來。
+  // why: 右邊的槽底高 5 mm，珠子像小瀑布一樣掉進中線。一樣高的話，兩顆珠子會互相頂住、卡在裡面。
+  let miss_c = 5.8 mm
+  frame lane_l1_side = place(origin: [-15.4 mm, 26 mm, 0], z: [-41, 1.2, 0], x: [-1.2, -41, 0])
+  sketch lane_l1_plan on lane_l1_side { side = polygon([[0, 1 mm], [41.018 mm, 1 mm], [41.018 mm, 19.1 mm], [0, 25.02 mm]]) }
+  lane_l1 = extrude(lane_l1_plan, 15 mm, both: true)
+  sketch lane_l_post_plan on xy(1 mm) { outline = circle(r: 7.5 mm, center: [-16.6 mm, -15 mm]) }
+  lane_l_post = extrude(lane_l_post_plan, 18.1 mm)
+  frame lane_l2_side = place(origin: [-16.6 mm, -15 mm, 0], z: [-10, -16.6, 0], x: [16.6, -10, 0])
+  sketch lane_l2_plan on lane_l2_side { side = polygon([[0, 1 mm], [19.379 mm, 1 mm], [19.379 mm, 16.22 mm], [0, 19.1 mm]]) }
+  lane_l2 = extrude(lane_l2_plan, 15 mm, both: true)
+  frame lane_r1_side = place(origin: [16 mm, 26 mm, 0], z: [-50.5, 0, 0], x: [0, -50.5, 0])
+  sketch lane_r1_plan on lane_r1_side { side = polygon([[0, 1 mm], [50.5 mm, 1 mm], [50.5 mm, 22.05 mm], [0, 29.342 mm]]) }
+  lane_r1 = extrude(lane_r1_plan, 15 mm, both: true)
+  sketch lane_r_post_plan on xy(1 mm) { outline = circle(r: 7.5 mm, center: [16 mm, -24.5 mm]) }
+  lane_r_post = extrude(lane_r_post_plan, 21.05 mm)
+  frame lane_r2_side = place(origin: [16 mm, -24.5 mm, 0], z: [-14.11, 14.7, 0], x: [-14.7, -14.11, 0])
+  sketch lane_r2_plan on lane_r2_side { side = polygon([[0, 1 mm], [20.376 mm, 1 mm], [20.376 mm, 18.88 mm], [0, 21.75 mm]]) }
+  lane_r2 = extrude(lane_r2_plan, 15 mm, both: true)
+  sketch lane_c_post_plan on xy(1 mm) { outline = circle(r: 7.5 mm, center: [0 mm, -25 mm]) }
+  lane_c_post = extrude(lane_c_post_plan, 15.22 mm)
+  frame lane_c_side = place(origin: [0 mm, -25 mm, 0], z: [-11, 0, 0], x: [0, -11, 0])
+  sketch lane_c_plan on lane_c_side { side = polygon([[0, 1 mm], [11 mm, 1 mm], [11 mm, 13.8 mm], [0, 16.22 mm]]) }
+  lane_c = extrude(lane_c_plan, 15 mm, both: true)
+  frame lane_d_side = place(origin: [0 mm, -36 mm, 0], z: [-10, 0, 0], x: [0, -10, 0])
+  sketch lane_d_plan on lane_d_side { side = polygon([[0, 1 mm], [10 mm, 1 mm], [10 mm, 12.55 mm], [0, 13.8 mm]]) }
+  lane_d = extrude(lane_d_plan, 15 mm, both: true)
+  // 右邊的珠子從高 5 mm 的地方落下來，對面這道牆把它擋住。
+  sketch lane_stop_plan on xy(1 mm) { outline = rect(5 mm, 13 mm, center: [-5.8 mm, -39 mm]) }
+  lane_stop = extrude(lane_stop_plan, 17.9 mm)
+
+  // 托盤坐在這些小柱子上，四根有定位銷。
+  sketch pillar_plan on xy(1 mm) { outline = repeat(circle(r: 4.5 mm), at: [[-45 mm, 45 mm], [45 mm, 45 mm], [-47 mm, -20 mm], [47 mm, -20 mm], [0, 36 mm], [0, 8 mm], [35 mm, -40.5 mm], [-45 mm, 22 mm], [45 mm, 22 mm]]) }
+  pillars = extrude(pillar_plan, 18 mm)
+  sketch peg_plan on xy(18.5 mm) { outline = repeat(circle(r: 2.5 mm), at: [[-45 mm, 45 mm], [45 mm, 45 mm], [-47 mm, -20 mm], [47 mm, -20 mm]]) }
+  pegs = extrude(peg_plan, 4.5 mm, draft: 6 deg)
+
+  // 四角的螺絲座，從牆角斜長出來，不用支撐。
+  sketch post_low on xy(52.5 mm) { outline = circle(r: 1.2 mm, center: [57.2 mm, 57.2 mm]) }
+  sketch post_mid on xy(63.5 mm) { outline = circle(r: 6.5 mm, center: [54 mm, 54 mm]) }
+  sketch post_top on xy(top_z) { outline = circle(r: 6.5 mm, center: [54 mm, 54 mm]) }
+  post_neck = loft([post_low, post_mid])
+  post_body = loft([post_mid, post_top])
+  post_left = mirror(post_neck + post_body, across: yz)
+  post_front = mirror(post_neck + post_body + post_left, across: xz)
+
+  // ---- 以下是挖掉的部分 ----
+  // 滑道的槽底是半圓，斜度約 8 度。
+  let round_end = formula(floor, is: path([0, floor], arc([miss_c, floor + miss_c], center: [0, floor + miss_c], way: ccw), line([miss_c, floor + miss_c + 3 mm]), line([0, floor + miss_c + 3 mm])))
+  let open_lane = formula(is: circle(r: miss_c) + rect(2 * miss_c, 9 mm, center: [0, 4.5 mm]))
+  let open_end = formula(floor, is: path([0, floor], arc([miss_c, floor + miss_c], center: [0, floor + miss_c], way: ccw), line([miss_c, floor + miss_c + 9 mm]), line([0, floor + miss_c + 9 mm])))
+  frame lane_left_1_mouth = place(origin: [-15.4 mm, 24 mm, 25.332 mm], z: [-1.2, -39, -5.632], x: [39, -1.2, 0])
+  sketch lane_left_1_section on lane_left_1_mouth { outline = open_lane() }
+  lane_left_1 = cut(lane_left_1_section, along: [[-15.4 mm, 24 mm, 25.332 mm], [-16.6 mm, -15 mm, 19.7 mm]])
+  frame lane_left_2_mouth = place(origin: [-16.6 mm, -15 mm, 19.7 mm], z: [16.6, -10, -2.88], x: [10, 16.6, 0])
+  sketch lane_left_2_section on lane_left_2_mouth { outline = open_lane() }
+  lane_left_2 = cut(lane_left_2_section, along: [[-16.6 mm, -15 mm, 19.7 mm], [0 mm, -25 mm, 16.82 mm]])
+  frame lane_left_corner_1_axis = place(origin: [-16.6 mm, -15 mm, 0], z: [0, -1, 0], x: [1, 0, 0])
+  sketch lane_left_corner_1_half on lane_left_corner_1_axis { half = open_end(13.9 mm) }
+  lane_left_corner_1 = cut(lane_left_corner_1_half, axis: y)
+  frame lane_open_1_mouth = place(origin: [0 mm, -25 mm, 16.82 mm], z: [0, -11, -2.42], x: [11, 0, 0])
+  sketch lane_open_1_section on lane_open_1_mouth { outline = open_lane() }
+  lane_open_1 = cut(lane_open_1_section, along: [[0 mm, -25 mm, 16.82 mm], [0 mm, -36 mm, 14.4 mm]])
+  frame lane_open_2_mouth = place(origin: [0 mm, -36 mm, 14.4 mm], z: [0, -7.5, -0.938], x: [7.5, 0, 0])
+  sketch lane_open_2_section on lane_open_2_mouth { outline = open_lane() }
+  lane_open_2 = cut(lane_open_2_section, along: [[0 mm, -36 mm, 14.4 mm], [0 mm, -43.5 mm, 13.462 mm]])
+  frame lane_open_corner_1_axis = place(origin: [0 mm, -36 mm, 0], z: [0, -1, 0], x: [1, 0, 0])
+  sketch lane_open_corner_1_half on lane_open_corner_1_axis { half = open_end(8.6 mm) }
+  lane_open_corner_1 = cut(lane_open_corner_1_half, axis: y)
+  let pit = formula(floor, is: path([0, floor], arc([miss_c, floor + miss_c], center: [0, floor + miss_c], way: ccw), line([miss_c, 28 mm]), line([0, 28 mm])))
+  frame lane_turn_axis = place(origin: [0 mm, -25 mm, 0], z: [0, -1, 0], x: [1, 0, 0])
+  sketch lane_turn_half on lane_turn_axis { half = open_end(11.02 mm) }
+  lane_turn = cut(lane_turn_half, axis: y)
+  frame lane_pit_axis = place(origin: [1.8 mm, -38 mm, 0], z: [0, -1, 0], x: [1, 0, 0])
+  sketch lane_pit_half on lane_pit_axis { half = pit(8.75 mm) }
+  lane_pit = cut(lane_pit_half, axis: y)
+  frame lane_right_1_mouth = place(origin: [16 mm, 24 mm, 29.653 mm], z: [0, -48.5, -7.003], x: [48.5, 0, 0])
+  sketch lane_right_1_section on lane_right_1_mouth { outline = open_lane() }
+  lane_right_1 = cut(lane_right_1_section, along: [[16 mm, 24 mm, 29.653 mm], [16 mm, -24.5 mm, 22.65 mm]])
+  frame lane_right_2_mouth = place(origin: [16 mm, -24.5 mm, 22.65 mm], z: [-13.6, -13.06, -2.6], x: [13.06, -13.6, 0])
+  sketch lane_right_2_section on lane_right_2_mouth { outline = open_lane() }
+  lane_right_2 = cut(lane_right_2_section, along: [[16 mm, -24.5 mm, 22.65 mm], [2.4 mm, -37.56 mm, 20.05 mm]])
+  frame lane_right_corner_1_axis = place(origin: [16 mm, -24.5 mm, 0], z: [0, -1, 0], x: [1, 0, 0])
+  sketch lane_right_corner_1_half on lane_right_corner_1_axis { half = open_end(16.85 mm) }
+  lane_right_corner_1 = cut(lane_right_corner_1_half, axis: y)
+  // 從樹樁正面出口滾進收珠槽。
+  let exit_shape = formula(is: circle(r: miss_c) + polygon([[-miss_c, 0], [miss_c, 0], [miss_c, 1.3 mm], [miss_c - 3.4 mm, 4.7 mm], [3.4 mm - miss_c, 4.7 mm], [-miss_c, 1.3 mm]]))
+  frame exit_lane_1_mouth = place(origin: [0 mm, -42 mm, 13.65 mm], z: [0, -4, -0.5], x: [4, 0, 0])
+  sketch exit_lane_1_section on exit_lane_1_mouth { outline = exit_shape() }
+  exit_lane_1 = cut(exit_lane_1_section, along: [[0 mm, -42 mm, 13.65 mm], [0 mm, -46 mm, 13.15 mm]])
+  frame exit_lane_2_mouth = place(origin: [0 mm, -46 mm, 13.15 mm], z: [0, -20.5, -2.563], x: [20.5, 0, 0])
+  sketch exit_lane_2_section on exit_lane_2_mouth { outline = exit_shape() }
+  exit_lane_2 = cut(exit_lane_2_section, along: [[0 mm, -46 mm, 13.15 mm], [0 mm, -66.5 mm, 10.587 mm]])
+  frame exit_lane_corner_1_axis = place(origin: [0 mm, -46 mm, 0], z: [0, -1, 0], x: [1, 0, 0])
+  sketch exit_lane_corner_1_half on exit_lane_corner_1_axis { half = round_end(7.35 mm) }
+  exit_lane_corner_1 = cut(exit_lane_corner_1_half, axis: y)
+
+  // 量表：一條斜斜的管，上面留給尾巴的長舌頭滑動，舌頭壓住整排珠子，推的時候不會往上拱。
+  frame gauge_mouth = place(origin: [-20 mm, gauge_y, gauge_floor(-20 mm) + gauge_r], z: [1, 0, -0.125], x: [0, 1, 0])
+  sketch gauge_section on gauge_mouth { outline = circle(r: gauge_r) + polygon([[-gauge_r, 0], [gauge_r, 0], [gauge_r, 6.2 mm], [gauge_r - 1.5 mm, 7.7 mm], [1.5 mm - gauge_r, 7.7 mm], [-gauge_r, 6.2 mm]]) }
+  gauge = cut(gauge_section, along: [[-20 mm, gauge_y, gauge_floor(-20 mm) + gauge_r], [58.2 mm, gauge_y, gauge_floor(58.2 mm) + gauge_r]])
+  // 托盤中間的斜槽接到這裡。
+  let hit_shape = formula(is: circle(r: 5.8 mm) + rect(11.6 mm, 32 mm, center: [0, 16 mm]))
+  let entry_pocket = formula(floor, is: path([0, floor], arc([miss_c, floor + miss_c], center: [0, floor + miss_c], way: ccw), line([miss_c, block_z + 2 mm]), line([0, block_z + 2 mm])))
+  // 主線最後往右彎，走到量表上方，珠子落下 7 mm 進量表、往右滾，後面的珠子不會把前面的壓在牆上。上面開口。
+  frame entry_mouth = place(origin: [2.25 mm, -41 mm, 31.435 mm], z: [8.25, -11, -1.81], x: [11, 8.25, 0])
+  sketch entry_section on entry_mouth { outline = hit_shape() }
+  entry = cut(entry_section, along: [[2.25 mm, -41 mm, 31.435 mm], [10.5 mm, -52 mm, 29.625 mm]])
+  frame entry_end_axis = place(origin: [10.5 mm, -52 mm, 0], z: [0, -1, 0], x: [1, 0, 0])
+  sketch entry_end_half on entry_end_axis { half = entry_pocket(23.825 mm) }
+  entry_end = cut(entry_end_half, axis: y)
+  // 落下的直井：一路開到量表中心高，珠子不會卡在屋頂邊緣。
+  sketch entry_well_plan on xy(block_z + 1 mm) { outline = circle(r: 5.8 mm, center: [6 mm, -52 mm]) + rect(4.8 mm, 11.6 mm, center: [8.4 mm, -52 mm]) + circle(r: 5.8 mm, center: [10.8 mm, -52 mm]) }
+  entry_well = cut(entry_well_plan, depth: block_z + 1 mm - 24 mm)
+  // 前左轉盤的「對」落點有一半在這塊上面。
+  frame hit_axis = place(origin: [-10.822 mm, -31.416 mm, 0], z: [0, -1, 0], x: [1, 0, 0])
+  sketch hit_half on hit_axis { half = path([0, 36.5 mm], arc([5.8 mm, 42.3 mm], center: [0, 42.3 mm], way: ccw), line([7.6 mm, 44.1 mm]), line([7.6 mm, 55 mm]), line([0, 55 mm])) }
+  hit_bowl = cut(hit_half, axis: y)
+
+  frame hit_lane_mouth = place(origin: [-13.449 mm, -29.104 mm, 42.733 mm], z: [12.949, -11.396, -2.133], x: [11.396, 12.949, 0])
+  sketch hit_lane_section on hit_lane_mouth { outline = hit_shape() }
+  hit_lane = cut(hit_lane_section, along: [[-13.449 mm, -29.104 mm, 42.733 mm], [-0.5 mm, -40.5 mm, 40.6 mm]])
+
+  // 四個小窗，一顆珠子一個。窗口比珠子小，珠子出不來。
+  // why: 窗口開在珠子的上半部，推的時候珠子才不會往窗口鼓出去、卡住整排。
+  let seats = [11.5 mm, 21.5 mm, 31.5 mm, 41.5 mm]
+  sketch window_plan on xz(half + 1 mm) { outline = repeat(circle(d: 5.8 mm), at: [[seats[0], gauge_floor(seats[0]) + 8.6 mm], [seats[1], gauge_floor(seats[1]) + 8.6 mm], [seats[2], gauge_floor(seats[2]) + 8.6 mm], [seats[3], gauge_floor(seats[3]) + 8.6 mm]]) }
+  windows = cut(window_plan, depth: 6 mm)
+  sketch digit_plan on xz(half) {
+    n4 = text("4", height: 5 mm, font: bold, at: [seats[0], gauge_floor(seats[0]) + 13 mm], align: center)
+    n3 = text("3", height: 5 mm, font: bold, at: [seats[1], gauge_floor(seats[1]) + 13 mm], align: center)
+    n2 = text("2", height: 5 mm, font: bold, at: [seats[2], gauge_floor(seats[2]) + 13 mm], align: center)
+    n1 = text("1", height: 5 mm, font: bold, at: [seats[3], gauge_floor(seats[3]) + 13 mm], align: center)
+  }
+  digits = cut(digit_plan, depth: 0.6 mm)
+
+  // 尾巴拉開後，「對」的珠子從這裡滾出來。
+  frame drain_mouth = place(origin: [53 mm, -50.5 mm, 10.6 mm + gauge_r], z: [0, -20, -3.2], x: [1, 0, 0])
+  sketch drain_section on drain_mouth { outline = circle(r: gauge_r) + polygon([[-gauge_r, 0], [gauge_r, 0], [gauge_r, 3 mm], [gauge_r - 3.2 mm, 6.2 mm], [3.2 mm - gauge_r, 6.2 mm], [-gauge_r, 3 mm]]) }
+  drain = cut(drain_section, along: [[53 mm, -50.5 mm, 10.6 mm + gauge_r], [53 mm, -70.5 mm, 7.4 mm + gauge_r]])
+
+  // 收珠槽：中間偏右最低，珠子滾過來排好，不會堵在出口前面。
+  let dish_r = 9 mm
+  let dish = [[0.6 mm, -70 mm, 3.9 mm + dish_r], [27 mm, -70 mm, 1.2 mm + dish_r], [50 mm, -70 mm, 6.8 mm + dish_r]]
+  trough_a = cut(along: [dish[0], dish[1]], d: 2 * dish_r)
+  trough_b = cut(along: [dish[1], dish[2]], d: 2 * dish_r)
+  let half_ball = formula(x, z, is: path([x, z - dish_r], arc([x, z + dish_r], center: [x, z], way: ccw)))
+  sketch trough_low on xz(70 mm) { half = half_ball(27 mm, 1.2 mm + dish_r) }
+  trough_mid = cut(trough_low, axis: y, at: 27 mm)
+  sketch trough_end on xz(70 mm) { half = half_ball(0.6 mm, 3.9 mm + dish_r) }
+  trough_left = cut(trough_end, axis: y, at: 0.6 mm)
+  sketch trough_end_r on xz(70 mm) { half = half_ball(50 mm, 6.8 mm + dish_r) }
+  trough_right = cut(trough_end_r, axis: y, at: 50 mm)
+
+  // 抽屜的隧道，尖拱頂不用支撐。
+  let arch = formula(g, is: polygon([[-57 mm + g, 3 mm + g], [-37.5 mm - g, 3 mm + g], [-37.5 mm - g, 26.25 mm - 0.4 * g], [-47.25 mm, 36 mm - 1.4 * g], [-57 mm + g, 26.25 mm - 0.4 * g]], corner: [1 mm, 1 mm, 0.6 mm, 0.5 mm, 0.6 mm]))
+  sketch chest_door on yz(-62 mm) { outline = arch(0 mm) }
+  chest = cut(chest_door, depth: 42.5 mm, from: -42.5 mm)
+
+  // 抽屜的卡點：關好時有一點點阻力，倒過來搖也不會滑出來。
+  sketch catch_plan on xy(18.8 mm) { outline = polygon([[-31.5 mm, -37.6 mm], [-30 mm, -36.55 mm], [-28.5 mm, -37.6 mm]]) }
+  chest_catch = cut(catch_plan, depth: 8.4 mm)
+
+  // 小閘門的滑軌：左邊到底，右邊從排珠口上方才開始，底下斜 45 度，不用支撐。
+  sketch rail_left_plan on xy(1 mm) { outline = rect(5.2 mm, 6.4 mm, center: [-11.6 mm, -62.8 mm], corner: [0.8 mm, 0.8 mm, 0, 0]) }
+  rail_left = extrude(rail_left_plan, top_z - 1 mm)
+  sketch rail_right_side on yz(47 mm) { side = polygon([[-59.6 mm, 23.3 mm], [-66 mm, 29.7 mm], [-66 mm, top_z], [-59.6 mm, top_z]]) }
+  rail_right = extrude(rail_right_side, 5.2 mm)
+  // why: 出口前面的溝做淺一點，珠子才不會卡在小閘門的溝裡。
+  sketch slot_plan on xy(top_z + 1 mm) { outline = rect(41.6 mm, 3.8 mm, center: [28.8 mm, -half - 1.7 mm]) }
+  shutter_slot = cut(slot_plan, depth: top_z + 1 mm - 3.3 mm)
+  sketch slot_plan_b on xy(top_z + 1 mm) { outline = rect(20 mm, 3.8 mm, center: [-1.6 mm, -half - 1.7 mm]) }
+  shutter_slot_b = cut(slot_plan_b, depth: top_z + 1 mm - 5.9 mm)
+
+  // 尾巴（鑰匙）的孔，順著量表的斜度。
+  let key_at = [46.5 mm, gauge_y, gauge_floor(46.5 mm) + gauge_r]
+  frame key_axis = place(origin: key_at, z: [-1, 0, 0.125], x: [0, -1, 0])
+  sketch key_section on key_axis { outline = polygon([[-2.4 mm, -5.4 mm], [2.4 mm, -5.4 mm], [5.1 mm, -2.7 mm], [5.1 mm, 6.45 mm], [3.9 mm, 7.65 mm], [-3.9 mm, 7.65 mm], [-5.1 mm, 6.45 mm], [-5.1 mm, -2.7 mm]], corner: 0.4 mm) }
+  key_hole = cut(key_section, depth: 13 mm, from: 10.6 mm)
+  frame key_side = place(origin: key_at, z: [0, -1, 0], x: [1, 0, -0.125])
+  // why: 屋頂兩條淺溝是尾巴的兩個「喀」：平常等待的位置，和拉到底的位置。
+  sketch key_catch_plan on key_side {
+    wait = polygon([[-24 mm, 7.4 mm], [-22.2 mm, 9 mm], [-19.8 mm, 9 mm], [-18 mm, 7.4 mm]])
+    pulled = move(wait, by: [12.5 mm, 0])
+    outline = wait + pulled
+  }
+  key_catch = cut(key_catch_plan, depth: 6.4 mm, both: true)
+
+  // 螺絲孔：粗牙、大間隙，手指就能鎖。
+  screw_1 = hole(trunk.top, at: [54 mm, 54 mm], d: 6.1 mm, depth: 17.5 mm)
+  screw_1_turns = thread(screw_1.wall, pitch: 2.5 mm, depth: 1.25 mm, angle: 60 deg, length: 16 mm, from: trunk.top)
+  screw_others = spin(screw_1 + screw_1_turns, count: 4, about: z)
+
+  // why: 字轉 90 度，切片軟體就不會誤判成需要支撐。
+  // why: 說明書可能弄丟，警語要留在玩具上：小球對三歲以下幼兒有噎到的危險。
+  sketch warning_plan on trunk.bottom { words = turn(import("warning.svg", width: 52.58 mm, at: [0, 0]), 90 deg) }
+  warning_mark = cut(warning_plan, depth: 0.4 mm)
+
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame lid_seat = place(origin: [0, 0, top_z + 4 mm], z: [0, 0, 1], x: [1, 0, 0])
+  frame key_seat = place(origin: key_at, z: [1, 0, -0.125], x: [0.125, 0, 1])
+  frame shutter_seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame chest_seat = place(origin: [0, 0, 0], z: [-1, 0, 0], x: [0, 0, 1])
+  frame print_bed = place(trunk.bottom, at: [0, 0])
+}

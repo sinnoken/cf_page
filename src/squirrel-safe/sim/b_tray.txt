@@ -1,0 +1,108 @@
+partdown 3
+part "分珠托盤" {
+  material "PLA"
+  color "#e8d9b8"
+  made by print(walls: 2, infill: 10)
+  or made by print(walls: 2, infill: 10), material "PETG"
+
+  param pipe_r = 5.8 mm in 5.6..6 mm "滾珠槽半徑"
+
+  // 和桌面座標相同：底面 z = 17，頂面 z = 42.5，轉盤底面在 z = 43。
+  let low_z = 17 mm
+  let top_z = 42.5 mm
+  let axis_at = 28.6 mm
+  let ring_r = 18 mm
+  let dials = mirrored([[axis_at, axis_at]], across: both)
+
+  // 只留轉盤底下和滑槽經過的地方；左前角讓給抽屜，四個角讓給螺絲座。
+  sketch block_plan on xy(low_z) {
+    discs = spin(circle(r: 26.6 mm, center: [axis_at, axis_at]), count: 4)
+    middle = rect(30 mm, 84 mm) + rect(84 mm, 30 mm)
+    main = rect(113.8 mm, 92.3 mm, center: [0, 10.75 mm])
+    nose = rect(63.3 mm, 24 mm, center: [25.25 mm, -32.3 mm], corner: 1.5 mm)
+    outline = round(discs + middle, 4 mm) & (main + nose)
+  }
+  block = extrude(block_plan, top_z - low_z)
+  block_foot = chamfer(edges(block.bottom, block.sides), 0.5 mm)
+
+  // 轉盤的六角冠：軸心加六道 45 度的脊，轉盤靠自己的重量落進去定位。
+  frame crown_1 = place(origin: [axis_at, axis_at, top_z - 0.5 mm], z: [0, 0, 1], x: [cos(231 deg), sin(231 deg), 0])
+  sketch pin_plan on crown_1 { pin = circle(r: 3.4 mm) }
+  pin = extrude(pin_plan, 4.8 mm)
+  pin_tip = chamfer(edges(pin.end, pin.sides), 1.6 mm)
+  // why: 脊只做到半徑 6.2，再長的話轉到一半會停在齒頂上。
+  let ridge = formula(is: polygon([[-3.7 mm, -0.5 mm], [3.7 mm, -0.5 mm], [0.5 mm, 2.7 mm], [-0.5 mm, 2.7 mm]]))
+  frame ridge_a = place(origin: [axis_at, axis_at, top_z], z: [cos(231 deg), sin(231 deg), 0], x: [-sin(231 deg), cos(231 deg), 0])
+  sketch ridge_plan_a on ridge_a { outline = ridge() }
+  ridge_one = extrude(ridge_plan_a, 12.4 mm, both: true)
+  frame ridge_b = place(origin: [axis_at, axis_at, top_z], z: [cos(291 deg), sin(291 deg), 0], x: [-sin(291 deg), cos(291 deg), 0])
+  sketch ridge_plan_b on ridge_b { outline = ridge() }
+  ridge_two = extrude(ridge_plan_b, 12.4 mm, both: true)
+  frame ridge_c = place(origin: [axis_at, axis_at, top_z], z: [cos(351 deg), sin(351 deg), 0], x: [-sin(351 deg), cos(351 deg), 0])
+  sketch ridge_plan_c on ridge_c { outline = ridge() }
+  ridge_three = extrude(ridge_plan_c, 12.4 mm, both: true)
+  crowns = spin(pin + pin_tip + ridge_one + ridge_two + ridge_three, count: 4, about: z)
+
+  // 「錯」的珠子：四根直管，直直掉到下面。
+  let miss = [axis_at + ring_r * cos(231 deg), axis_at + ring_r * sin(231 deg)]
+  sketch miss_plan on xy(top_z + 1 mm) { tubes = spin(circle(d: 15 mm, center: miss), count: 4) }
+  miss_tubes = cut(miss_plan, depth: 40 mm)
+
+  // 「對」的珠子：從隔壁兩個洞掉進滾珠槽，往中央集合。
+  let main_at = [axis_at + ring_r * cos(171 deg), axis_at + ring_r * sin(171 deg)]
+  let rare_at = [axis_at + ring_r * cos(291 deg), axis_at + ring_r * sin(291 deg)]
+  let bowl = formula(floor, is: path([0, floor], arc([pipe_r, floor + pipe_r], center: [0, floor + pipe_r], way: ccw), line([7.6 mm, floor + pipe_r + 1.8 mm]), line([7.6 mm, top_z + 2 mm]), line([0, top_z + 2 mm])))
+  // 後面那一臂先挖好，其他三臂照轉 90 度。槽底是半圓，斜度約 8 度，帶平底的列印珠也停不住。
+  let hub_c = 26.4 mm + pipe_r
+  let knee_c = 29.4 mm + pipe_r
+  let main_c = 31.3 mm + pipe_r
+  let rare_c = 31.8 mm + pipe_r
+  let u_cut = formula(is: circle(r: pipe_r) + rect(2 * pipe_r, 18 mm, center: [0, 9 mm]))
+  frame main_axis = place(origin: [main_at[0], main_at[1], 0], z: [0, -1, 0], x: [1, 0, 0])
+  sketch main_half on main_axis { half = bowl(31.3 mm) }
+  main_bowl = cut(main_half, axis: y)
+  frame rare_axis = place(origin: [-rare_at[1], rare_at[0], 0], z: [0, -1, 0], x: [1, 0, 0])
+  sketch rare_half on rare_axis { half = bowl(31.8 mm) }
+  rare_bowl = cut(rare_half, axis: y)
+  frame main_mouth = place(origin: [main_at[0], main_at[1], main_c], z: [1 mm - main_at[0], 22 mm - main_at[1], knee_c - main_c], x: [main_at[1] - 22 mm, 1 mm - main_at[0], 0])
+  sketch main_u on main_mouth { outline = u_cut() }
+  main_run = cut(main_u, along: [[main_at[0], main_at[1], main_c], [1 mm, 22 mm, knee_c], [0, 0, hub_c]], bend: 8 mm)
+  frame rare_mouth = place(origin: [-rare_at[1], rare_at[0], rare_c], z: [1.6 mm + rare_at[1], 20.6 mm - rare_at[0], knee_c + 0.12 mm - rare_c], x: [rare_at[0] - 20.6 mm, 1.6 mm + rare_at[1], 0])
+  sketch rare_u on rare_mouth { outline = u_cut() }
+  rare_run = cut(rare_u, along: [[-rare_at[1], rare_at[0], rare_c], [1.6 mm, 20.6 mm, knee_c + 0.12 mm]])
+  arms = spin(main_bowl + rare_bowl + main_run + rare_run, count: 4, about: z)
+
+  // 中央集合，再沿前面的斜槽滾到量表。
+  sketch hub_half on xz { half = bowl(26.4 mm) }
+  hub_bowl = cut(hub_half, axis: y)
+  frame ramp_mouth = place(origin: [0, 0, hub_c], z: [0, -47, -6.95], x: [1, 0, 0])
+  sketch ramp_u on ramp_mouth { outline = u_cut() }
+  ramp = cut(ramp_u, along: [[0, 0, hub_c], [0, -47 mm, hub_c - 6.95 mm]])
+
+  // 底面的隧道：「錯」的珠子從托盤底下通過。
+  // why: 屋頂兩側切 45 度斜角，中間只剩 8 mm 要懸空，不用支撐。
+  let tunnel = formula(is: polygon([[-8 mm, -15 mm], [8 mm, -15 mm], [8 mm, 7 mm], [4 mm, 11 mm], [-4 mm, 11 mm], [-8 mm, 7 mm]]))
+  frame tunnel_mouth_a = place(origin: [16 mm, 27.5 mm, 17.505 mm], z: [0, -39.5, -5.705], x: [1, 0, 0])
+  sketch tunnel_plan_a on tunnel_mouth_a { outline = tunnel() }
+  tunnel_a = cut(tunnel_plan_a, along: [[16 mm, 27.5 mm, 17.505 mm], [16 mm, -12 mm, 11.8 mm]])
+  frame tunnel_mouth_b = place(origin: [16 mm, -12 mm, 11.8 mm], z: [-16, -20, -3.8], x: [20, -16, 0])
+  sketch tunnel_plan_b on tunnel_mouth_b { outline = tunnel() }
+  tunnel_b = cut(tunnel_plan_b, along: [[16 mm, -12 mm, 11.8 mm], [-1.6 mm, -34 mm, 7.62 mm]])
+  sketch tunnel_turn on xz(12 mm) { half = polygon([[16 mm, 0], [24 mm, 0], [24 mm, 18.8 mm], [20 mm, 22.8 mm], [16 mm, 22.8 mm]]) }
+  tunnel_corner = cut(tunnel_turn, axis: y, at: 16 mm)
+  tunnel_left_a = mirror(tunnel_a, across: yz)
+  tunnel_left_b = mirror(tunnel_b, across: yz)
+  // 兩條隧道會合的地方，把中間懸著的小尖角清掉。
+  sketch tunnel_join on yz(4 mm) { side = polygon([[-24 mm, 10 mm], [-24 mm, 20.9 mm], [-31 mm, 20.2 mm], [-37 mm, 18.8 mm], [-46 mm, 16.9 mm], [-46 mm, 10 mm]]) }
+  tunnel_middle = cut(tunnel_join, depth: 8 mm)
+  frame tunnel_mouth_c = place(origin: [0, -28 mm, 8.65 mm], z: [0, -18, -2.92], x: [1, 0, 0])
+  sketch tunnel_plan_c on tunnel_mouth_c { outline = tunnel() }
+  tunnel_c = cut(tunnel_plan_c, along: [[0, -28 mm, 8.65 mm], [0, -46 mm, 5.73 mm]])
+
+  // 四個定位孔，套在底座的小柱子上。
+  pegs = hole(block.bottom, at: [[-45 mm, -45 mm], [45 mm, -45 mm], [-47 mm, 20 mm], [47 mm, 20 mm]], d: 5.8 mm, depth: 5 mm, point: 90 deg)
+
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame pivots = spin(place(origin: [axis_at, axis_at, 43 mm], z: [0, 0, 1], x: [cos(231 deg), sin(231 deg), 0]), count: 4, about: z)
+  frame print_bed = place(block.bottom, at: [0, 0])
+}

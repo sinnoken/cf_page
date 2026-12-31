@@ -1,0 +1,31 @@
+2000 games a mission. The player always makes a guess that still fits (when the rule allows one) and pushes the tail without looking only when one code is left.
+pass share under 80% or star share outside 20-50% is marked <<
+night rule     dials unit  pass  star   mean  within pass  within star  opened unseen
+    1 plain        2   次     8     4   4.82       100.0%        38.2%            27%
+    2 plain        3   次     9     5   6.06       100.0%        29.7%            38%
+    3 predict      3   次     5     3   3.64        99.0%        41.1%            36%
+    4 plain        4   次    10     6   6.95        99.8%        32.0%            39%
+    5 one          3   次    12     8   8.96        89.3%        44.4%            59%
+    6 plain        4   次     9     6   7.02        98.7%        30.4%            41%
+    7 save         3   點    30    22  23.16       100.0%        41.8%           100%
+    8 click        4   點    75    50  55.43        88.3%        38.5%            39%
+    9 all          4   次    10     7   8.10        99.8%        27.1%            82%
+   10 predict      4   次     6     4   4.53        98.3%        47.6%            39%
+   11 two          4   次    10     7   8.01        95.8%        34.8%            52%
+   12 plain        4   次     8     6   7.02        88.5%        30.3%            41%
+   13 scout        4   次    12     9   9.91        91.0%        41.1%            78%
+   14 save         4   點    38    28  29.98       100.0%        34.6%           100%
+   15 click        4   點    68    46  55.88        77.8%        29.2%            39% << pass
+   16 two          4   次     9     7   8.06        82.1%        32.2%            54%
+   17 memory       4   次    11     7   6.96       100.0%        61.4%            40%  << star
+   18 one          4   次    16    11  11.91        94.0%        44.8%            75%
+   19 double       4   次    16    13  14.03        91.5%        36.3%            63%
+   20 all          4   次     9     7   8.08        91.5%        26.1%            82%
+   21 predict      4   次     5     4   4.51        85.2%        47.5%            40%
+   22 save         4   點    35    26  29.98        90.8%        20.7%           100%
+   23 memory       4   次     9     6   7.05        98.9%        29.4%            41%
+   24 double2      4   次    19    15  16.14        94.0%        38.0%            76%
+
+凍住的轉盤 played by turning one dial one click per try
+    8 one click                61.03        84.5%        23.9%
+   15 one click                60.18        70.0%        17.1%
