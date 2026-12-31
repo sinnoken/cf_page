@@ -1,0 +1,77 @@
+== roots.pla.log
+10 => Processing triangulated mesh
+20 => Generating perimeters
+30 => Preparing infill
+45 => Making infill
+65 => Searching support spots
+69 => Alert if supports needed
+89 => Calculating overhanging perimeters
+88 => Generating skirt and brim
+90 => Exporting G-code to roots.pla.gcode
+Slicing result exported to roots.pla.gcode
+== trunk1.pla.log
+10 => Processing triangulated mesh
+20 => Generating perimeters
+30 => Preparing infill
+45 => Making infill
+65 => Searching support spots
+69 => Alert if supports needed
+89 => Calculating overhanging perimeters
+88 => Generating skirt and brim
+90 => Exporting G-code to trunk1.pla.gcode
+Slicing result exported to trunk1.pla.gcode
+== trunk2.pla.log
+10 => Processing triangulated mesh
+20 => Generating perimeters
+30 => Preparing infill
+45 => Making infill
+65 => Searching support spots
+69 => Alert if supports needed
+89 => Calculating overhanging perimeters
+88 => Generating skirt and brim
+90 => Exporting G-code to trunk2.pla.gcode
+Slicing result exported to trunk2.pla.gcode
+== trunk3.pla.log
+10 => Processing triangulated mesh
+20 => Generating perimeters
+30 => Preparing infill
+45 => Making infill
+65 => Searching support spots
+69 => Alert if supports needed
+89 => Calculating overhanging perimeters
+88 => Generating skirt and brim
+90 => Exporting G-code to trunk3.pla.gcode
+Slicing result exported to trunk3.pla.gcode
+== trunk4.pla.log
+10 => Processing triangulated mesh
+20 => Generating perimeters
+30 => Preparing infill
+45 => Making infill
+65 => Searching support spots
+69 => Alert if supports needed
+89 => Calculating overhanging perimeters
+88 => Generating skirt and brim
+90 => Exporting G-code to trunk4.pla.gcode
+Slicing result exported to trunk4.pla.gcode
+== trunk5.pla.log
+10 => Processing triangulated mesh
+20 => Generating perimeters
+30 => Preparing infill
+45 => Making infill
+65 => Searching support spots
+69 => Alert if supports needed
+89 => Calculating overhanging perimeters
+88 => Generating skirt and brim
+90 => Exporting G-code to trunk5.pla.gcode
+Slicing result exported to trunk5.pla.gcode
+== trunk6.pla.log
+10 => Processing triangulated mesh
+20 => Generating perimeters
+30 => Preparing infill
+45 => Making infill
+65 => Searching support spots
+69 => Alert if supports needed
+89 => Calculating overhanging perimeters
+88 => Generating skirt and brim
+90 => Exporting G-code to trunk6.pla.gcode
+Slicing result exported to trunk6.pla.gcode
