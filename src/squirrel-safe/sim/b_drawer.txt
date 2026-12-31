@@ -1,0 +1,53 @@
+partdown 3
+part "藏寶抽屜" {
+  material "PLA"
+  color "#d99a3d"
+  made by print(walls: 3, infill: 15)
+  or made by print(walls: 3, infill: 15), material "PETG"
+
+  param gap = 0.35 mm in 0.25..0.5 mm "抽屜間隙（單邊）"
+  param side = 1.6 mm in 1.4..2.4 mm "側板厚"
+
+  // 直接用樹樁的座標。正面和樹樁左邊齊平，沒有把手，只能從裡面推出來。
+  // why: 正面朝下列印，整個抽屜就不用支撐。
+  let arch = formula(g, is: polygon([[-57 mm + g, 3 mm + g], [-37.5 mm - g, 3 mm + g], [-37.5 mm - g, 26.25 mm - 0.4 * g], [-47.25 mm, 36 mm - 1.4 * g], [-57 mm + g, 26.25 mm - 0.4 * g]], corner: [1 mm, 1 mm, 0.6 mm, 0.5 mm, 0.6 mm]))
+  let back_x = -9.9 mm
+
+  sketch door_plan on yz(-60.4 mm) { outline = arch(gap) }
+  body = extrude(door_plan, 50.5 mm)
+  door_edge = chamfer(edges(body.start, body.sides), 0.6 mm)
+
+  // 裡面的空間：可以放一捲紙條、一顆糖果。上面開口。
+  let room = formula(g, is: arch(g) + polygon([[-57 mm + g, 24 mm], [-37.5 mm - g, 24 mm], [-37.5 mm - g + 6 mm, 40 mm], [-57 mm + g - 6 mm, 40 mm]]))
+  sketch room_plan on yz(-57.4 mm) { outline = room(gap + side) }
+  hollow = cut(room_plan, depth: 40.6 mm, from: -40.6 mm)
+  // why: 最裡面往內收 45 度，正面朝下列印時，後板才有東西托著。
+  sketch taper_a on yz(-17 mm) { outline = polygon([[-57 mm + gap + side, 4.95 mm], [-37.5 mm - gap - side, 4.95 mm], [-37.5 mm - gap - side, 40 mm], [-57 mm + gap + side, 40 mm]]) }
+  sketch taper_b on yz(-11.9 mm) { outline = polygon([[-50.05 mm, 10 mm], [-44.45 mm, 10 mm], [-44.45 mm, 40 mm], [-50.05 mm, 40 mm]]) }
+  taper = cut(loft: [taper_a, taper_b])
+
+  // 珠子推的地方：四顆排成一列時，剛好把這裡頂出去。
+  sketch nose_plan on yz(back_x - 0.5 mm) { outline = circle(r: 4.2 mm, center: [-52 mm, 24.4 mm]) }
+  nose = extrude(nose_plan, 3.4 mm)
+  nose_edge = chamfer(edges(nose.end, nose.sides), 0.8 mm)
+
+  // 側板切出一片彈片，凸點扣進樹樁的小凹槽。
+  // why: 彈片的根在門那一側，門面朝下列印時它是直直往上長的，不用支撐。
+  sketch slit_plan on xz(40.5 mm) { outline = rect(21.4 mm, 10.4 mm, center: [-37.3 mm, 14.6 mm]) - rect(21.4 mm, 8 mm, center: [-38.5 mm, 14.6 mm]) }
+  slit = cut(slit_plan, depth: 4 mm)
+  sketch bump_plan on xy(12 mm) { outline = polygon([[-31.4 mm, -38.1 mm], [-30.25 mm, -36.8 mm], [-29.75 mm, -36.8 mm], [-28.6 mm, -38.1 mm]]) }
+  bump = extrude(bump_plan, 5.2 mm)
+
+  // 門面刻一顆橡實。
+  frame front_face = place(origin: [-60.4 mm, -47.25 mm, 17 mm], z: [-1, 0, 0], x: [0, -1, 0])
+  sketch acorn_plan on front_face {
+    nut = circle(r: 4.3 mm, center: [0, -1.3 mm]) + polygon([[-2.4 mm, -4.8 mm], [2.4 mm, -4.8 mm], [0, -7.1 mm]]) - rect(12 mm, 6 mm, center: [0, 3.1 mm])
+    cap = ellipse(11.5 mm, 6.7 mm, center: [0, 2.3 mm]) - rect(14 mm, 4.8 mm, center: [0, -1.1 mm])
+    stem = rect(2.2 mm, 2.6 mm, center: [0, 6 mm])
+    outline = nut + cap + stem
+  }
+  acorn = cut(acorn_plan, depth: 0.6 mm)
+
+  frame slide = place(origin: [0, 0, 0], z: [-1, 0, 0], x: [0, 0, 1])
+  frame print_bed = place(body.start, at: [-60.4 mm, -47 mm, 15 mm])
+}

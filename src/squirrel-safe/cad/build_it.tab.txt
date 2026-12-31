@@ -1,0 +1,478 @@
+{
+ "title": "Build it",
+ "about": "印出零件，不用膠水組成保險箱",
+ "show": "build",
+ "format": "4.156",
+ "inputs": [
+  "0.05 mm <= cap1.gap <= 0.2 mm",
+  "0.05 mm <= cap2.gap <= 0.2 mm",
+  "0.05 mm <= cap3.gap <= 0.2 mm",
+  "0.05 mm <= cap4.gap <= 0.2 mm",
+  "0.2 mm <= dial.play <= 0.5 mm",
+  "14.8 mm <= clip.sleeve_d <= 15.2 mm",
+  "0.25 mm <= drawer.gap <= 0.5 mm",
+  "9.7 mm <= ball.ball_d <= 10.3 mm",
+  "15.6 mm <= marble.marble_d <= 16.4 mm",
+  "1.1 mm <= tail.nub <= 1.8 mm",
+  "0.2 mm <= shutter.nub <= 0.9 mm",
+  "7.7 mm <= screw.rod_d <= 8.1 mm",
+  "base.material = PLA or PETG",
+  "tray.material = PLA or PETG",
+  "dial.material = PLA or PETG",
+  "lid.material = PLA or PETG",
+  "cap1.material = PLA or PETG",
+  "cap2.material = PLA or PETG",
+  "cap3.material = PLA or PETG",
+  "cap4.material = PLA or PETG",
+  "clover.material = PLA or PETG",
+  "clip.material = PLA or PETG",
+  "shutter.material = PLA or PETG",
+  "tail.material = PLA or PETG",
+  "drawer.material = PLA or PETG",
+  "screw.material = PLA or PETG",
+  "ball.material = PLA or PETG",
+  "marble.material = Glass"
+ ],
+ "buy": [
+  {
+   "name": "{material} 線材，印樹樁和裡面的零件",
+   "parts": [
+    "base.part",
+    "tray.part",
+    "lid.part",
+    "dial.part",
+    "screw.part"
+   ],
+   "note": "約 {parts.mass as mass}。轉盤用深色，比較不容易偷看到彈珠。",
+   "count": 1,
+   "inputs": [
+    "material = PLA or PETG"
+   ]
+  },
+  {
+   "name": "{material} 線材，印外面的小零件",
+   "parts": [
+    "cap1.part",
+    "cap2.part",
+    "cap3.part",
+    "cap4.part",
+    "clover.part",
+    "clip.part",
+    "shutter.part",
+    "tail.part",
+    "drawer.part",
+    "ball.part"
+   ],
+   "note": "約 {parts.mass as mass}，用剩料就夠，顏色隨意。\n只有一種顏色也能玩：上蓋用 1 到 4 個圓點標出每個轉盤。",
+   "count": 1,
+   "inputs": [
+    "material = PLA or PETG"
+   ]
+  },
+  {
+   "name": "紙和筆",
+   "note": "記下每次猜的圖案和對了幾個。"
+  }
+ ],
+ "tools": [
+  "鑷子",
+  "斜口鉗，修掉 brim（由大人操作）",
+  "240 號砂紙"
+ ],
+ "before": [
+  {
+   "title": "先印四件試鬆緊",
+   "note": "先印轉盤、紅色轉盤帽、卡榫、一顆小珠子各 1 個。\n轉盤帽壓上轉盤的六角柱，要「喀」一聲，倒過來甩也不會掉。\n太緊壓不下：六角孔間隙改成 {cap1.gap + 0.05 mm as length:2}。太鬆會掉：改成 {cap1.gap - 0.05 mm as length:2}。四頂帽子都要改。\n彈珠放在小洞上不會漏下去，珠子則要能穿過六個洞，也要能穿過卡榫中間。\n輕捏卡榫的四片爪子，要會彈回來，沒有裂開或泛白。\n都過關，再印其他零件。",
+   "do": {
+    "tool": "dry_fit",
+    "on": "dial1 + cap1"
+   }
+  }
+ ],
+ "making": [
+  {
+   "parts": [
+    "ball.part"
+   ],
+   "inputs": [
+    "method = print"
+   ],
+   "steps": [
+    {
+     "title": "印四顆小珠子",
+     "note": "小平底朝下，填充 100%。多印兩顆備用。\n底面只有約 {2 * sqrt(ball.r^2 - ball.low^2) as length:1} 寬，加 5 mm 的 brim 才不容易被撞倒。\n更省事：買 10 mm 的實心木珠、玻璃珠或不鏽鋼珠，要沒有穿孔的。\n絕對不要用磁鐵珠或鉛珠，吞下去很危險。\n警告：窒息危險。小球不適合 3 歲以下兒童。",
+     "do": {
+      "tool": "printer_3d"
+     }
+    },
+    {
+     "title": "撕掉 brim，磨順底邊",
+     "note": "在砂紙上轉幾圈就好，球面不用磨。",
+     "do": {
+      "tool": "sandpaper",
+      "on": "bead.bottom"
+     }
+    }
+   ]
+  },
+  {
+   "parts": [
+    "dial.part"
+   ],
+   "inputs": [
+    "method = print"
+   ],
+   "steps": [
+    {
+     "title": "印四個轉盤",
+     "note": "平底朝下，六角柱朝上，不加支撐。\n印完摸一下底面的六道 V 槽，有牽絲就清掉，轉起來才會一格一格。",
+     "do": {
+      "tool": "printer_3d"
+     }
+    }
+   ]
+  },
+  {
+   "parts": [
+    "tray.part"
+   ],
+   "inputs": [
+    "method = print"
+   ],
+   "steps": [
+    {
+     "title": "印分珠托盤",
+     "note": "平底朝下，不加支撐，填充 10% 就好。\n這塊最厚，會印比較久。",
+     "do": {
+      "tool": "printer_3d"
+     }
+    },
+    {
+     "title": "清掉管子裡的牽絲",
+     "note": "四根直管和上面的滑槽都看一遍。\n丟一顆珠子進每根直管，要直直掉出來。",
+     "do": {
+      "tool": "tweezers",
+      "on": "miss_tubes"
+     }
+    }
+   ]
+  },
+  {
+   "parts": [
+    "base.part"
+   ],
+   "inputs": [
+    "method = print"
+   ],
+   "steps": [
+    {
+     "title": "印樹樁底座",
+     "note": "平底朝下，不加支撐。佔床面約 {base.xsize as length} × {base.ysize as length}。\n翻到底面，警語要看得清楚。",
+     "do": {
+      "tool": "printer_3d"
+     }
+    },
+    {
+     "title": "清出口和量表的牽絲",
+     "note": "從正面四個小窗和下方出口看進去，夾掉牽絲。\n從收珠槽右邊的開口塞一顆珠子進量表，要能前後滾。",
+     "do": {
+      "tool": "tweezers",
+      "on": "windows"
+     }
+    }
+   ]
+  },
+  {
+   "parts": [
+    "lid.part"
+   ],
+   "inputs": [
+    "method = print"
+   ],
+   "steps": [
+    {
+     "title": "印上蓋",
+     "note": "平底朝下，圓點和指標朝上，不加支撐。\n底面的假凹洞是故意的，讓搖出來的密碼公平。",
+     "do": {
+      "tool": "printer_3d"
+     }
+    }
+   ]
+  },
+  {
+   "parts": [
+    "clover.part",
+    "clip.part"
+   ],
+   "inputs": [
+    "method = print"
+   ],
+   "steps": [
+    {
+     "title": "印四葉草和卡榫",
+     "note": "四葉草圓盤朝下、花苞朝上。卡榫寬的一圈朝下。\n兩件都不加支撐。\n想讓花苞換顏色：印到 9 mm 高，也就是四葉草頂面印完，暫停換一次線材就好。",
+     "do": {
+      "tool": "printer_3d"
+     }
+    }
+   ]
+  },
+  {
+   "parts": [
+    "cap1.part",
+    "cap2.part",
+    "cap3.part",
+    "cap4.part"
+   ],
+   "inputs": [
+    "method = print"
+   ],
+   "steps": [
+    {
+     "title": "印四頂轉盤帽",
+     "note": "圖案朝下貼床，套筒朝上，不加支撐。\n首層要印得乾淨，圖案才清楚。",
+     "do": {
+      "tool": "printer_3d"
+     }
+    }
+   ]
+  },
+  {
+   "parts": [
+    "shutter.part",
+    "tail.part",
+    "drawer.part"
+   ],
+   "inputs": [
+    "method = print"
+   ],
+   "steps": [
+    {
+     "title": "印小閘門、尾巴和抽屜",
+     "note": "小閘門背面朝下，把手朝上。尾巴躺平印，彈片才耐用。\n抽屜有圖案的那面朝下，站著印，加 5 mm 的 brim。\n都不加支撐。",
+     "do": {
+      "tool": "printer_3d"
+     }
+    }
+   ]
+  },
+  {
+   "parts": [
+    "screw.part"
+   ],
+   "inputs": [
+    "method = print"
+   ],
+   "steps": [
+    {
+     "title": "印四顆手轉螺絲",
+     "note": "螺絲頭的平面朝下，螺桿朝上，加 5 mm 的 brim。",
+     "do": {
+      "tool": "printer_3d"
+     }
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "title": "底座放平，收珠槽朝自己",
+   "note": "有收珠槽（淺淺的長盤）的那一面朝自己。\n後面的左右都以這個方向為準。",
+   "moves": [
+    {
+     "on": "base",
+     "up": "+z"
+    }
+   ]
+  },
+  {
+   "title": "從上方插入小閘門",
+   "note": "把手朝外，把門板滑進正面兩條軌道，推到底。\n上下推幾次：要停得住，也要推得動。",
+   "moves": [
+    {
+     "add": "shutter",
+     "on": "base",
+     "from": "+z"
+    }
+   ]
+  },
+  {
+   "title": "放進分珠托盤",
+   "note": "六角冠朝上，缺一角的地方對準左前方。\n四個定位孔套上小柱，按到不會晃。",
+   "moves": [
+    {
+     "add": "tray",
+     "on": "base",
+     "from": "+z"
+    }
+   ]
+  },
+  {
+   "title": "放上四個轉盤",
+   "note": "四個都一樣，隨便放。軸孔對準六角冠。\n輕輕轉，每 60 度要「喀」地落下一格。\n卡在兩格中間就再轉一點，讓它落到底。",
+   "moves": [
+    {
+     "add": [
+      "dial1",
+      "dial2",
+      "dial3",
+      "dial4"
+     ],
+     "on": "tray",
+     "from": "+z"
+    }
+   ]
+  },
+  {
+   "title": "每個轉盤藏一顆彈珠",
+   "note": "一個轉盤只放一顆，放哪個小洞都可以。\n彈珠要坐穩在洞口上。\n警告：窒息危險。彈珠不適合 3 歲以下兒童。",
+   "moves": [
+    {
+     "add": "marble1",
+     "on": "dial1",
+     "from": "+z"
+    },
+    {
+     "add": "marble2",
+     "on": "dial2",
+     "from": "+z"
+    },
+    {
+     "add": "marble3",
+     "on": "dial3",
+     "from": "+z"
+    },
+    {
+     "add": "marble4",
+     "on": "dial4",
+     "from": "+z"
+    }
+   ]
+  },
+  {
+   "title": "把四葉草扣上上蓋",
+   "note": "先不要蓋上去，拿在手上做。\n四葉草底下的兩道弧槽，套進上蓋的兩根短柱。\n從上蓋底下把卡榫往上推，四片爪子「喀」地扣住。\n四葉草要能逆時針轉 45 度、再轉回來，往上提也拔不起來。",
+   "moves": [
+    {
+     "add": "clover",
+     "on": "lid",
+     "from": "+z"
+    },
+    {
+     "add": "clip",
+     "on": "clover",
+     "from": "-z",
+     "by": "snap"
+    }
+   ]
+  },
+  {
+   "title": "蓋上上蓋，鎖四顆手轉螺絲",
+   "note": "多出一條邊的那側朝前，蓋住小閘門的軌道。\n四根轉軸穿出圓孔，上蓋要貼平，再放螺絲。\n用手指鎖到不動就好，不要用工具。塑膠螺絲太用力會斷。",
+   "moves": [
+    {
+     "add": "lid",
+     "on": "base",
+     "from": "+z"
+    },
+    {
+     "add": [
+      "screw1",
+      "screw2",
+      "screw3",
+      "screw4"
+     ],
+     "on": "lid",
+     "from": "+z",
+     "by": "screw",
+     "with": "hand"
+    }
+   ]
+  },
+  {
+   "title": "壓上四頂轉盤帽",
+   "note": "看上蓋的圓點放：1 點紅、2 點黃、3 點藍綠、4 點紫。\n六角孔對準就好，轉哪個方向都可以。往下壓到「喀」一聲。\n輕轉每頂帽子，停下來時要有一個圖案正對小指標。",
+   "moves": [
+    {
+     "add": "cap1",
+     "on": "dial1",
+     "from": "+z",
+     "by": "snap"
+    },
+    {
+     "add": "cap2",
+     "on": "dial2",
+     "from": "+z",
+     "by": "snap"
+    },
+    {
+     "add": "cap3",
+     "on": "dial3",
+     "from": "+z",
+     "by": "snap"
+    },
+    {
+     "add": "cap4",
+     "on": "dial4",
+     "from": "+z",
+     "by": "snap"
+    }
+   ]
+  },
+  {
+   "title": "裝上尾巴和抽屜",
+   "note": "尾巴的長舌頭在上面，從右邊的樹節推進去。\n會先「喀」一聲，再推約 1 公分又「喀」一聲，就停在平常等待的位置：推桿的頭剛好在 1 號窗的右邊。\n聽不到「喀」也沒關係，停在這個位置就能玩。\n抽屜有圖案的那面朝外，從左邊推到「喀」一聲，和樹樁齊平。",
+   "moves": [
+    {
+     "add": "tail",
+     "on": "base",
+     "from": [
+      1,
+      0,
+      -0.125
+     ],
+     "by": "snap"
+    },
+    {
+     "add": "drawer",
+     "on": "base",
+     "from": "-x",
+     "by": "snap"
+    }
+   ]
+  },
+  {
+   "title": "用四顆珠子試開鎖",
+   "note": "從花苞中心一顆一顆投下四顆珠子。這裡投的一定算「對」。\n四個小窗都看得到珠子，把尾巴慢慢推到底，抽屜要頂出來約 0.8 公分，再用手拉開。\n再把尾巴拉到卡住，珠子會滾回收珠槽。\n只投三顆再推一次，抽屜不能動。這樣鎖才算裝對。\n卡住就打開上蓋，清掉滑槽裡的牽絲。",
+   "show": [
+    "tail",
+    "drawer",
+    "base"
+   ]
+  },
+  {
+   "title": "搖一搖，換一組密碼",
+   "note": "先收走全部珠子，確認四顆螺絲都鎖緊、零件沒有裂痕。\n關好抽屜和小閘門，尾巴推回平常的位置。\n雙手按住上蓋和尾巴，整個倒過來，搖 3 到 5 秒，再放正。\n彈珠會掉進新的小洞，連你自己也不知道答案。",
+   "show": [
+    "base",
+    "lid"
+   ]
+  },
+  {
+   "title": "放珠子，開始第一局",
+   "note": "四個轉盤各轉到一個圖案。四葉草的四個小洞各放一顆珠子。\n扶住樹樁，捏著花苞把四葉草逆時針轉到底，再轉回來。\n珠子卡在洞裡就用鉛筆撥，不要伸手指。\n往上推小閘門：猜錯的滾出來，小窗裡有幾顆就是對了幾個。\n兩邊加起來要有四顆。少一顆就輕敲樹樁側面，它會滾下來。\n尾巴拉到底收珠，推回原位再猜。四顆全對，推尾巴開抽屜。\n警告：窒息危險。小球和彈珠不適合 3 歲以下兒童。適合 8 歲以上。\n玩完數好四顆珠子，收進有蓋的盒子。",
+   "moves": [
+    {
+     "add": [
+      "ball1",
+      "ball2",
+      "ball3",
+      "ball4"
+     ],
+     "on": "clover",
+     "from": "+z"
+    }
+   ]
+  }
+ ]
+}

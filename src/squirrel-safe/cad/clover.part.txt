@@ -1,0 +1,65 @@
+partdown 3
+part "四葉草投珠盤" {
+  material "PLA"
+  color "#5f9b45"
+  made by print(walls: 3, infill: 15)
+  or made by print(walls: 3, infill: 15), material "PETG"
+
+  param cup_d = 11.4 mm in 11..12 mm "珠孔直徑"
+
+  // 珠孔離中心的距離，和上蓋的落珠孔一樣。
+  let load_r = 28.6 mm * sqrt(2) - 18 mm
+  let holes_at = ring(center: [0, 0], d: 2 * load_r, count: 4)
+
+  // 底盤蓋住落珠孔，平常看不到裡面的彈珠。
+  sketch disc_plan on xy { outline = circle(r: 30.4 mm) }
+  disc = extrude(disc_plan, 3 mm)
+  disc_edge = chamfer(edges(disc.top, disc.sides), 0.8 mm)
+
+  // 四片心形花瓣，每瓣放一顆珠子。
+  sketch leaf_plan on xy(2 mm) {
+    heart = circle(r: 8.6 mm, center: [21.8 mm, 4.4 mm]) + circle(r: 8.6 mm, center: [21.8 mm, -4.4 mm]) + polygon([[26.5 mm, 11.6 mm], [15.6 mm, 10.4 mm], [4 mm, 0], [15.6 mm, -10.4 mm], [26.5 mm, -11.6 mm]])
+    outline = spin(heart, count: 4) + circle(r: 11 mm)
+  }
+  leaves = extrude(leaf_plan, 7 mm)
+  leaf_edge = chamfer(edges(leaves.end, leaves.sides), 1.1 mm)
+
+  // 中間的花苞是把手，愈往上愈張開一點。
+  let bloom = formula(k, a, is: turn(round(spin(circle(r: 5.2 mm * k, center: [7.6 mm * k, 0]), count: 6) + circle(r: 8 mm * k), 1.3 mm), a))
+  sketch bloom_a on xy(7 mm) { outline = bloom(0.84, 0 deg) }
+  sketch bloom_b on xy(14 mm) { outline = bloom(1, 6 deg) }
+  sketch bloom_c on xy(20 mm) { outline = bloom(1.03, 12 deg) }
+  sketch bloom_d on xy(25 mm) { outline = bloom(0.95, 17 deg) }
+  sketch bloom_e on xy(29 mm) { outline = bloom(0.98, 21 deg) }
+  tulip = loft([bloom_a, bloom_b, bloom_c, bloom_d, bloom_e])
+
+  ball_holes = hole(disc.bottom, at: mirrored([[load_r, 0]], across: y), d: cup_d)
+  ball_holes_b = hole(disc.bottom, at: mirrored([[0, load_r]], across: x), d: cup_d)
+  // 花苞中心一路通到底：從這裡投下去的珠子一定算「對」，給初學者用。
+  heart_hole = hole(disc.bottom, at: [0, 0], d: cup_d)
+  sketch mouth_half on xz { half = polygon([[0, 24.4 mm], [cup_d / 2, 24.4 mm], [cup_d / 2 + 5 mm, 29.4 mm], [0, 29.4 mm]]) }
+  mouth = cut(mouth_half, axis: y)
+
+  // 從底下插進來的卡榫套筒，會在這個槽裡張開扣住。
+  sketch socket_half on xz { half = polygon([[0, -0.1 mm], [7.7 mm, -0.1 mm], [7.7 mm, 9 mm], [8.4 mm, 9.4 mm], [8.4 mm, 11.4 mm], [7.7 mm, 12.1 mm], [7.7 mm, 13 mm], [5.6 mm, 15.1 mm], [0, 15.1 mm]]) }
+  socket = cut(socket_half, axis: y)
+
+  // 兩段 45 度的弧槽，套在上蓋的限位柱上。
+  sketch swing_plan on disc.bottom {
+    arc_a = stroke([12 mm * cos(-67.5 deg), 12 mm * sin(-67.5 deg)], arc([12 mm * cos(-22.5 deg), 12 mm * sin(-22.5 deg)], center: [0, 0], way: ccw), width: 4.9 mm)
+    ends = circle(d: 4.9 mm, center: [12 mm * cos(-67.5 deg), 12 mm * sin(-67.5 deg)]) + circle(d: 4.9 mm, center: [12 mm * cos(-22.5 deg), 12 mm * sin(-22.5 deg)])
+    outline = spin(arc_a + ends, count: 2)
+  }
+  swing = cut(swing_plan, depth: 2.7 mm)
+
+  // 逆時針轉的箭頭。
+  sketch arrow_plan on xy(9 mm) {
+    arrow = stroke([[18.5 mm, 8.6 mm], [20.8 mm, 10 mm], [23.1 mm, 8.6 mm]], width: 1.1 mm)
+    outline = spin(arrow, count: 4)
+  }
+  arrows = cut(arrow_plan, depth: 0.6 mm)
+
+  frame hub = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame cups = spin(place(origin: [load_r, 0, 0], z: [0, 0, 1], x: [1, 0, 0]), count: 4, about: z)
+  frame print_bed = place(disc.bottom, at: [0, 0])
+}

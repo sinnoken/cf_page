@@ -1,0 +1,310 @@
+{
+ "title": "Build it",
+ "about": "印出零件，再疊成會送信的樹塔",
+ "show": "build",
+ "format": "4.156",
+ "inputs": [
+  "0.2 mm <= main.gap <= 0.5 mm",
+  "0.2 mm <= dial.play <= 0.5 mm",
+  "11.5 mm <= letter1.ball_d <= 12.7 mm",
+  "11.5 mm <= letter2.ball_d <= 12.7 mm",
+  "11.5 mm <= letter3.ball_d <= 12.7 mm",
+  "11.5 mm <= letter4.ball_d <= 12.7 mm",
+  "11.5 mm <= letter5.ball_d <= 12.7 mm",
+  "11.5 mm <= letter6.ball_d <= 12.7 mm",
+  "roots.material = PLA or PETG",
+  "trunk1.material = PLA or PETG",
+  "trunk2.material = PLA or PETG",
+  "trunk3.material = PLA or PETG",
+  "trunk4.material = PLA or PETG",
+  "trunk5.material = PLA or PETG",
+  "trunk6.material = PLA or PETG",
+  "crown.material = PLA or PETG",
+  "dial.material = PLA or PETG",
+  "letter1.material = PLA or PETG",
+  "letter2.material = PLA or PETG",
+  "letter3.material = PLA or PETG",
+  "letter4.material = PLA or PETG",
+  "letter5.material = PLA or PETG",
+  "letter6.material = PLA or PETG"
+ ],
+ "buy": [
+  {
+   "name": "{material} 線材，印樹塔",
+   "parts": [
+    "roots.part",
+    "trunk1.part",
+    "trunk2.part",
+    "trunk3.part",
+    "trunk4.part",
+    "trunk5.part",
+    "trunk6.part",
+    "crown.part",
+    "dial.part"
+   ],
+   "note": "約 {parts.mass as mass}，一捲 1 kg 綽綽有餘。\n只有一種顏色也能玩：每一節正面的凸點數就是它的編號。",
+   "count": 1,
+   "inputs": [
+    "material = PLA or PETG"
+   ]
+  },
+  {
+   "name": "{material} 線材，六種顏色",
+   "parts": [
+    "letter1.part",
+    "letter2.part",
+    "letter3.part",
+    "letter4.part",
+    "letter5.part",
+    "letter6.part"
+   ],
+   "note": "六顆信件珠要六種分得出來的顏色，合計約 {parts.mass as mass}，用剩料就夠。",
+   "inputs": [
+    "material = PLA or PETG"
+   ]
+  },
+  {
+   "name": "{letter1.ball_d as length} 圓珠，六色各 1 顆（可不買）",
+   "note": "湊不齊六色線材時，用木珠或玻璃珠代替，直徑 11.5 到 12.7 mm 都行。\n警告：窒息危險。小球不適合 3 歲以下兒童。"
+  }
+ ],
+ "tools": [
+  "3D 列印機，0.4 mm 噴嘴，床面放得下 {roots.xsize as length} × {roots.ysize as length} 的底座",
+  "尖嘴鑷子",
+  "220 號砂紙"
+ ],
+ "before": [
+  {
+   "title": "先印兩節和一顆珠子試插",
+   "note": "先印 ① 單結、② 鄰結和一顆信件珠，合適再印其他。\n兩節插在一起：輕壓就到底，往上提就分開，這樣剛好。\n太緊：用砂紙磨花形平底的外緣。還是緊，就把模型的「接合間隙」改成 {main.gap + 0.1 mm as length:2} 再印其他。\n太鬆會晃：改成 {main.gap - 0.1 mm as length:2}。\n珠子放進六條滑道，每一條都要掉得出來。",
+   "do": {
+    "tool": "dry_fit",
+    "on": "level4 + level5"
+   }
+  }
+ ],
+ "making": [
+  {
+   "parts": [
+    "letter1.part",
+    "letter2.part",
+    "letter3.part",
+    "letter4.part",
+    "letter5.part",
+    "letter6.part"
+   ],
+   "inputs": [
+    "method = print"
+   ],
+   "steps": [
+    {
+     "title": "印六顆信件珠",
+     "note": "小平底朝下，填充 100%，六顆六色。\n底面只有約 {2 * letter1.flat as length:1} 寬，加 5 mm 的 brim 才不容易被噴頭撞倒。\n警告：窒息危險。小球不適合 3 歲以下兒童。",
+     "do": {
+      "tool": "printer_3d"
+     }
+    },
+    {
+     "title": "撕掉 brim，磨順底邊",
+     "note": "在砂紙上轉幾圈就好，球面不用磨。",
+     "do": {
+      "tool": "sandpaper",
+      "on": "bead.bottom"
+     }
+    }
+   ]
+  },
+  {
+   "parts": [
+    "trunk1.part",
+    "trunk2.part",
+    "trunk3.part",
+    "trunk4.part",
+    "trunk5.part",
+    "trunk6.part"
+   ],
+   "inputs": [
+    "method = print"
+   ],
+   "steps": [
+    {
+     "title": "印七節樹幹",
+     "note": "花形平底朝下，不加支撐。\n② 鄰結印兩個，其他各一個。\n3MF 檔已經帶好設定。用 STL 就自己設：3 圈牆、填充 15%、層高 0.2 mm。",
+     "do": {
+      "tool": "printer_3d"
+     }
+    },
+    {
+     "title": "清掉滑道裡的牽絲",
+     "note": "從兩端洞口和觀察縫伸進去夾。\n每條滑道丟一顆珠子，掉得出來才算清好。",
+     "do": {
+      "tool": "tweezers",
+      "on": "mouths"
+     }
+    }
+   ]
+  },
+  {
+   "parts": [
+    "roots.part"
+   ],
+   "inputs": [
+    "method = print"
+   ],
+   "steps": [
+    {
+     "title": "印樹根底座",
+     "note": "平底朝下，不加支撐。\n印完從六個尖拱門看進去，有牽絲就夾掉。\n翻到底面，警語要看得清楚。",
+     "do": {
+      "tool": "printer_3d"
+     }
+    }
+   ]
+  },
+  {
+   "parts": [
+    "crown.part"
+   ],
+   "inputs": [
+    "method = print"
+   ],
+   "steps": [
+    {
+     "title": "印樹冠",
+     "note": "花形底座朝下，葉子會斜斜往外長，不加支撐。",
+     "do": {
+      "tool": "printer_3d"
+     }
+    }
+   ]
+  },
+  {
+   "parts": [
+    "dial.part"
+   ],
+   "inputs": [
+    "method = print"
+   ],
+   "steps": [
+    {
+     "title": "印投遞轉盤",
+     "note": "平的一面朝下，花苞朝上，不加支撐。\n套在樹冠的圓軸上試轉，來回約 30° 都順才行。\n太緊：磨一磨圓軸，或把「轉軸間隙」改成 {dial.play + 0.1 mm as length:2} 重印轉盤。",
+     "do": {
+      "tool": "printer_3d"
+     }
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "title": "底座放桌上，正面朝自己",
+   "note": "找平的桌面，有星星的那一面朝自己，正對的是橡實信箱。\n後面每一節都照這個方向對。",
+   "moves": [
+    {
+     "on": "roots",
+     "up": "+z"
+    }
+   ]
+  },
+  {
+   "title": "插上第一節 ④ 滿結",
+   "note": "有凸點的一面朝正面。\n花形平底對準杯口放下，壓到看不見縫。太緊就磨外緣，不要敲。",
+   "moves": [
+    {
+     "add": "level1",
+     "on": "roots",
+     "from": "+z"
+    }
+   ]
+  },
+  {
+   "title": "由下往上再疊四節",
+   "note": "依序是 ⑤ 右旋、② 鄰結、⑥ 左旋、① 單結。\n凸點先全部朝正面，每一節都壓到底。",
+   "moves": [
+    {
+     "add": "level2",
+     "on": "level1",
+     "from": "+z"
+    },
+    {
+     "add": "level3",
+     "on": "level2",
+     "from": "+z"
+    },
+    {
+     "add": "level4",
+     "on": "level3",
+     "from": "+z"
+    },
+    {
+     "add": "level5",
+     "on": "level4",
+     "from": "+z"
+    }
+   ]
+  },
+  {
+   "title": "蓋上樹冠",
+   "note": "有星星的葉子朝正面，和底座的星星同一邊。\n樹冠底下也是花形平底，對準最上面的杯口壓到底。",
+   "moves": [
+    {
+     "add": "crown",
+     "on": "level5",
+     "from": "+z"
+    }
+   ]
+  },
+  {
+   "title": "套上投遞轉盤",
+   "note": "花苞朝上，把底面的軸孔套進樹冠中間的圓軸。\n逆時針輕轉到停住，這是裝信的位置。",
+   "moves": [
+    {
+     "add": "dial",
+     "on": "crown",
+     "from": "+z"
+    }
+   ]
+  },
+  {
+   "title": "放進六顆信件珠",
+   "note": "孔旁刻著號碼：1 紅、2 橙、3 黃、4 綠、5 藍、6 紫。\n放之前先確認轉盤停在逆時針到底，珠子才不會提早掉下去。",
+   "moves": [
+    {
+     "add": [
+      "letter1",
+      "letter2",
+      "letter3",
+      "letter4",
+      "letter5",
+      "letter6"
+     ],
+     "on": "dial",
+     "from": "+z"
+    }
+   ]
+  },
+  {
+   "title": "轉動花苞，寄出第一批信",
+   "note": "一手扶住樹冠，一手捏住花苞，照箭頭順時針轉到停住。\n六個信箱各有一顆，而且黃色落在正面的橡實信箱，就是裝對了。\n收信時，從信箱兩側比較低的地方捏起珠子。\n有信箱空著：拆開那條路線，清掉牽絲再試一次。",
+   "show": [
+    "dial",
+    "roots"
+   ]
+  },
+  {
+   "title": "兩節備用，換疊法解題",
+   "note": "③ 對結和另一節 ② 鄰結放旁邊。\n往上提就能拆開。換順序、換哪幾節、每節轉六個方向，珠子就會跑去不同的樹洞。\n任何一種投遞順序，最多五節就解得開。\n信箱徽章從正面起逆時針：橡實、葉子、蘑菇、月亮、腳印、兔子。\n警告：窒息危險。12 mm 小球不適合 3 歲以下兒童。適合 8 歲以上。\n玩完數好六顆，收進有蓋的盒子。",
+   "moves": [
+    {
+     "add": [
+      "spare1",
+      "spare2"
+     ],
+     "on": "roots",
+     "from": "+z"
+    }
+   ]
+  }
+ ]
+}

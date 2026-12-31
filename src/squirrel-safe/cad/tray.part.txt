@@ -1,0 +1,185 @@
+partdown 3
+part "分珠托盤" {
+  material "PLA"
+  color "#e8d9b8"
+  made by print(walls: 2, infill: 10)
+  or made by print(walls: 2, infill: 10), material "PETG"
+
+  param pipe_r = 5.8 mm in 5.6..6 mm "滾珠槽半徑"
+
+  // 和桌面座標相同：底面 z = 19，頂面 z = 53，轉盤底面在 z = 53.5。
+  let low_z = 19 mm
+  let top_z = 53 mm
+  let axis_at = 28.6 mm
+  let ring_r = 18 mm
+  let dials = mirrored([[axis_at, axis_at]], across: both)
+
+  // 只留轉盤底下和滑槽經過的地方；左前角讓給抽屜，四個角讓給螺絲座。
+  sketch block_plan on xy(low_z) {
+    discs = spin(circle(r: 26.6 mm, center: [axis_at, axis_at]), count: 4)
+    middle = rect(30 mm, 84 mm) + rect(84 mm, 30 mm)
+    main = rect(113.8 mm, 92.3 mm, center: [0, 10.75 mm])
+    nose = rect(64.7 mm, 24 mm, center: [24.55 mm, -32.6 mm], corner: 1.5 mm)
+    outline = round(discs + middle, 4 mm) & (main + nose)
+  }
+  block = extrude(block_plan, top_z - low_z)
+  block_foot = chamfer(edges(block.bottom, block.sides), 0.5 mm)
+
+  // 轉盤的六角冠：軸心加六道 45 度的脊，轉盤靠自己的重量落進去定位。
+  frame crown_1 = place(origin: [axis_at, axis_at, top_z - 0.5 mm], z: [0, 0, 1], x: [cos(231 deg), sin(231 deg), 0])
+  sketch pin_plan on crown_1 { pin = circle(r: 3.4 mm) }
+  pin = extrude(pin_plan, 4.8 mm)
+  pin_tip = chamfer(edges(pin.end, pin.sides), 1.6 mm)
+  // why: 脊只做到半徑 6.2，再長的話轉到一半會停在齒頂上。
+  let ridge = formula(is: polygon([[-3.7 mm, -0.5 mm], [3.7 mm, -0.5 mm], [0.5 mm, 2.7 mm], [-0.5 mm, 2.7 mm]]))
+  frame ridge_a = place(origin: [axis_at, axis_at, top_z], z: [cos(231 deg), sin(231 deg), 0], x: [-sin(231 deg), cos(231 deg), 0])
+  sketch ridge_plan_a on ridge_a { outline = ridge() }
+  ridge_one = extrude(ridge_plan_a, 12.4 mm, both: true)
+  frame ridge_b = place(origin: [axis_at, axis_at, top_z], z: [cos(291 deg), sin(291 deg), 0], x: [-sin(291 deg), cos(291 deg), 0])
+  sketch ridge_plan_b on ridge_b { outline = ridge() }
+  ridge_two = extrude(ridge_plan_b, 12.4 mm, both: true)
+  frame ridge_c = place(origin: [axis_at, axis_at, top_z], z: [cos(351 deg), sin(351 deg), 0], x: [-sin(351 deg), cos(351 deg), 0])
+  sketch ridge_plan_c on ridge_c { outline = ridge() }
+  ridge_three = extrude(ridge_plan_c, 12.4 mm, both: true)
+  crowns = spin(pin + pin_tip + ridge_one + ridge_two + ridge_three, count: 4, about: z)
+
+  // 「錯」的珠子：四根直管，直直掉到下面。
+  let miss = [axis_at + ring_r * cos(231 deg), axis_at + ring_r * sin(231 deg)]
+  sketch miss_plan on xy(top_z + 1 mm) { tubes = spin(circle(d: 15 mm, center: miss), count: 4) }
+  miss_tubes = cut(miss_plan, depth: 48 mm)
+
+  // 「對」的珠子：從隔壁那個洞掉進滾珠槽，每個轉盤一個入口。
+  // why: 四條槽一前一後從側邊接進同一條直線。側槽的槽底比主線高 5 mm 以上，珠子像小瀑布一樣掉進主線；一樣高的話，兩顆珠子會互相頂住、卡住不動。
+  let bowl = formula(floor, is: path([0, floor], arc([pipe_r, floor + pipe_r], center: [0, floor + pipe_r], way: ccw), line([7.6 mm, floor + pipe_r + 1.8 mm]), line([7.6 mm, top_z + 2 mm]), line([0, top_z + 2 mm])))
+  let elbow = formula(floor, is: path([0, floor], arc([pipe_r, floor + pipe_r], center: [0, floor + pipe_r], way: ccw), line([pipe_r, top_z + 2 mm]), line([0, top_z + 2 mm])))
+  // 槽底是半圓，上面開口。帶平底的列印珠也停不住。
+  let groove = formula(is: circle(r: pipe_r) + rect(2 * pipe_r, 32 mm, center: [0, 16 mm]))
+  frame back_drop_axis = place(origin: [10.822 mm, 31.416 mm, 0], z: [0, -1, 0], x: [1, 0, 0])
+  sketch back_drop_half on back_drop_axis { half = bowl(42.5 mm) }
+  back_drop = cut(back_drop_half, axis: y)
+  frame back_end_axis = place(origin: [13.122 mm, 34.054 mm, 0], z: [0, -1, 0], x: [1, 0, 0])
+  sketch back_end_half on back_end_axis { half = bowl(43.69 mm) }
+  back_end = cut(back_end_half, axis: y)
+  frame left_drop_axis = place(origin: [-31.416 mm, 10.822 mm, 0], z: [0, -1, 0], x: [1, 0, 0])
+  sketch left_drop_half on left_drop_axis { half = bowl(42.5 mm) }
+  left_drop = cut(left_drop_half, axis: y)
+  frame left_end_axis = place(origin: [-34.395 mm, 12.66 mm, 0], z: [0, -1, 0], x: [1, 0, 0])
+  sketch left_end_half on left_end_axis { half = bowl(42.93 mm) }
+  left_end = cut(left_end_half, axis: y)
+  frame front_drop_axis = place(origin: [-10.822 mm, -31.416 mm, 0], z: [0, -1, 0], x: [1, 0, 0])
+  sketch front_drop_half on front_drop_axis { half = bowl(36.5 mm) }
+  front_drop = cut(front_drop_half, axis: y)
+  frame front_end_axis = place(origin: [-13.449 mm, -29.104 mm, 0], z: [0, -1, 0], x: [1, 0, 0])
+  sketch front_end_half on front_end_axis { half = bowl(36.933 mm) }
+  front_end = cut(front_end_half, axis: y)
+  frame right_drop_axis = place(origin: [31.416 mm, -10.822 mm, 0], z: [0, -1, 0], x: [1, 0, 0])
+  sketch right_drop_half on right_drop_axis { half = bowl(42.5 mm) }
+  right_drop = cut(right_drop_half, axis: y)
+  frame right_end_axis = place(origin: [34.395 mm, -12.66 mm, 0], z: [0, -1, 0], x: [1, 0, 0])
+  sketch right_end_half on right_end_axis { half = bowl(42.93 mm) }
+  right_end = cut(right_end_half, axis: y)
+  // 主線：從後面一路往前，通到量表。有珠子匯入的地方比較陡。
+  frame main_ramp_1_mouth = place(origin: [13.122 mm, 34.054 mm, 49.49 mm], z: [-13.122, -15.054, -6.79], x: [15.054, -13.122, 0])
+  sketch main_ramp_1_section on main_ramp_1_mouth { outline = groove() }
+  main_ramp_1 = cut(main_ramp_1_section, along: [[13.122 mm, 34.054 mm, 49.49 mm], [0 mm, 19 mm, 42.7 mm]])
+  frame main_ramp_2_mouth = place(origin: [0 mm, 19 mm, 42.7 mm], z: [0, -5, -2.2], x: [5, 0, 0])
+  sketch main_ramp_2_section on main_ramp_2_mouth { outline = groove() }
+  main_ramp_2 = cut(main_ramp_2_section, along: [[0 mm, 19 mm, 42.7 mm], [0 mm, 14 mm, 40.5 mm]])
+  frame main_ramp_corner_1_axis = place(origin: [0 mm, 19 mm, 0], z: [0, -1, 0], x: [1, 0, 0])
+  sketch main_ramp_corner_1_half on main_ramp_corner_1_axis { half = elbow(36.9 mm) }
+  main_ramp_corner_1 = cut(main_ramp_corner_1_half, axis: y)
+  frame main_ramp_3_mouth = place(origin: [0 mm, 14 mm, 40.5 mm], z: [0, -10, -2], x: [10, 0, 0])
+  sketch main_ramp_3_section on main_ramp_3_mouth { outline = groove() }
+  main_ramp_3 = cut(main_ramp_3_section, along: [[0 mm, 14 mm, 40.5 mm], [0 mm, 4 mm, 38.5 mm]])
+  frame main_ramp_corner_2_axis = place(origin: [0 mm, 14 mm, 0], z: [0, -1, 0], x: [1, 0, 0])
+  sketch main_ramp_corner_2_half on main_ramp_corner_2_axis { half = elbow(34.7 mm) }
+  main_ramp_corner_2 = cut(main_ramp_corner_2_half, axis: y)
+  frame main_ramp_4_mouth = place(origin: [0 mm, 4 mm, 38.5 mm], z: [0, -16, -2.8], x: [16, 0, 0])
+  sketch main_ramp_4_section on main_ramp_4_mouth { outline = groove() }
+  main_ramp_4 = cut(main_ramp_4_section, along: [[0 mm, 4 mm, 38.5 mm], [0 mm, -12 mm, 35.7 mm]])
+  frame main_ramp_corner_3_axis = place(origin: [0 mm, 4 mm, 0], z: [0, -1, 0], x: [1, 0, 0])
+  sketch main_ramp_corner_3_half on main_ramp_corner_3_axis { half = elbow(32.7 mm) }
+  main_ramp_corner_3 = cut(main_ramp_corner_3_half, axis: y)
+  frame main_ramp_5_mouth = place(origin: [0 mm, -12 mm, 35.7 mm], z: [0, -26, -3.375], x: [26, 0, 0])
+  sketch main_ramp_5_section on main_ramp_5_mouth { outline = groove() }
+  main_ramp_5 = cut(main_ramp_5_section, along: [[0 mm, -12 mm, 35.7 mm], [0 mm, -38 mm, 32.325 mm]])
+  frame main_ramp_corner_4_axis = place(origin: [0 mm, -12 mm, 0], z: [0, -1, 0], x: [1, 0, 0])
+  sketch main_ramp_corner_4_half on main_ramp_corner_4_axis { half = elbow(29.9 mm) }
+  main_ramp_corner_4 = cut(main_ramp_corner_4_half, axis: y)
+  frame main_ramp_6_mouth = place(origin: [0 mm, -38 mm, 32.325 mm], z: [9.6, -12.8, -2.115], x: [12.8, 9.6, 0])
+  sketch main_ramp_6_section on main_ramp_6_mouth { outline = groove() }
+  main_ramp_6 = cut(main_ramp_6_section, along: [[0 mm, -38 mm, 32.325 mm], [9.6 mm, -50.8 mm, 30.21 mm]])
+  frame main_ramp_corner_5_axis = place(origin: [0 mm, -38 mm, 0], z: [0, -1, 0], x: [1, 0, 0])
+  sketch main_ramp_corner_5_half on main_ramp_corner_5_axis { half = elbow(26.525 mm) }
+  main_ramp_corner_5 = cut(main_ramp_corner_5_half, axis: y)
+  // 右邊的先接進來，坡度平緩。
+  frame right_arm_1_mouth = place(origin: [34.395 mm, -12.66 mm, 48.73 mm], z: [-18.895, 11.66, -2.73], x: [-11.66, -18.895, 0])
+  sketch right_arm_1_section on right_arm_1_mouth { outline = groove() }
+  right_arm_1 = cut(right_arm_1_section, along: [[34.395 mm, -12.66 mm, 48.73 mm], [15.5 mm, -1 mm, 46 mm]])
+  frame right_arm_2_mouth = place(origin: [15.5 mm, -1 mm, 46 mm], z: [-12.5, 4.6, -1.6], x: [-4.6, -12.5, 0])
+  sketch right_arm_2_section on right_arm_2_mouth { outline = groove() }
+  right_arm_2 = cut(right_arm_2_section, along: [[15.5 mm, -1 mm, 46 mm], [3 mm, 3.6 mm, 44.4 mm]])
+  frame right_arm_corner_1_axis = place(origin: [15.5 mm, -1 mm, 0], z: [0, -1, 0], x: [1, 0, 0])
+  sketch right_arm_corner_1_half on right_arm_corner_1_axis { half = elbow(40.2 mm) }
+  right_arm_corner_1 = cut(right_arm_corner_1_half, axis: y)
+  // 左邊的往前 13 mm 再接。
+  frame left_arm_1_mouth = place(origin: [-34.395 mm, 12.66 mm, 48.73 mm], z: [18.895, -11.66, -2.73], x: [11.66, 18.895, 0])
+  sketch left_arm_1_section on left_arm_1_mouth { outline = groove() }
+  left_arm_1 = cut(left_arm_1_section, along: [[-34.395 mm, 12.66 mm, 48.73 mm], [-15.5 mm, 1 mm, 46 mm]])
+  frame left_arm_2_mouth = place(origin: [-15.5 mm, 1 mm, 46 mm], z: [12.5, -7.2, -1.8], x: [7.2, 12.5, 0])
+  sketch left_arm_2_section on left_arm_2_mouth { outline = groove() }
+  left_arm_2 = cut(left_arm_2_section, along: [[-15.5 mm, 1 mm, 46 mm], [-3 mm, -6.2 mm, 44.2 mm]])
+  frame left_arm_corner_1_axis = place(origin: [-15.5 mm, 1 mm, 0], z: [0, -1, 0], x: [1, 0, 0])
+  sketch left_arm_corner_1_half on left_arm_corner_1_axis { half = elbow(40.2 mm) }
+  left_arm_corner_1 = cut(left_arm_corner_1_half, axis: y)
+  // 最前面的最後接。
+  frame front_arm_mouth = place(origin: [-13.449 mm, -29.104 mm, 42.733 mm], z: [12.949, -11.396, -2.133], x: [11.396, 12.949, 0])
+  sketch front_arm_section on front_arm_mouth { outline = groove() }
+  front_arm = cut(front_arm_section, along: [[-13.449 mm, -29.104 mm, 42.733 mm], [-0.5 mm, -40.5 mm, 40.6 mm]])
+  frame left_lip_axis = place(origin: [-3 mm, -6.2 mm, 0], z: [0, -1, 0], x: [1, 0, 0])
+  sketch left_lip_half on left_lip_axis { half = elbow(38.4 mm) }
+  left_lip = cut(left_lip_half, axis: y)
+  // 花苞中心投下來的珠子落在主線正上方，一定算「對」。
+  sketch hub_half on xz { half = bowl(33 mm) }
+  hub_bowl = cut(hub_half, axis: y)
+
+  // 底面的隧道：「錯」的珠子從托盤底下通過。
+  // why: 屋頂兩側切 45 度斜角，中間只剩 8 mm 要懸空，不用支撐。
+  let tunnel = formula(is: polygon([[-8 mm, -15 mm], [8 mm, -15 mm], [8 mm, 7 mm], [4 mm, 11 mm], [-4 mm, 11 mm], [-8 mm, 7 mm]]))
+  // 左邊的隧道，往前斜斜接到中央。
+  frame tunnel_left_mouth = place(origin: [-15.4 mm, 27.5 mm, 20.037 mm], z: [-1.2, -42.5, -6.137], x: [42.5, -1.2, 0])
+  sketch tunnel_left_section on tunnel_left_mouth { outline = tunnel() }
+  tunnel_left = cut(tunnel_left_section, along: [[-15.4 mm, 27.5 mm, 20.037 mm], [-16.6 mm, -15 mm, 13.9 mm]])
+  frame tunnel_left_turn_axis = place(origin: [-16.6 mm, -15 mm, 0], z: [0, -1, 0], x: [1, 0, 0])
+  sketch tunnel_left_turn_half on tunnel_left_turn_axis { half = polygon([[0, 0], [8 mm, 0], [8 mm, 20.9 mm], [4 mm, 24.9 mm], [0, 24.9 mm]]) }
+  tunnel_left_turn = cut(tunnel_left_turn_half, axis: y)
+  frame tunnel_left_slant_mouth = place(origin: [-16.6 mm, -15 mm, 13.9 mm], z: [18.2, -11, -3.18], x: [11, 18.2, 0])
+  sketch tunnel_left_slant_section on tunnel_left_slant_mouth { outline = tunnel() }
+  tunnel_left_slant = cut(tunnel_left_slant_section, along: [[-16.6 mm, -15 mm, 13.9 mm], [1.6 mm, -26 mm, 10.72 mm]])
+  // 右邊的隧道多往前走一段，才從側邊接過去。
+  frame tunnel_right_mouth = place(origin: [16 mm, 27.5 mm, 24.359 mm], z: [0, -52, -7.509], x: [52, 0, 0])
+  sketch tunnel_right_section on tunnel_right_mouth { outline = tunnel() }
+  tunnel_right = cut(tunnel_right_section, along: [[16 mm, 27.5 mm, 24.359 mm], [16 mm, -24.5 mm, 16.85 mm]])
+  frame tunnel_right_turn_axis = place(origin: [16 mm, -24.5 mm, 0], z: [0, -1, 0], x: [1, 0, 0])
+  sketch tunnel_right_turn_half on tunnel_right_turn_axis { half = polygon([[0, 0], [8 mm, 0], [8 mm, 22.05 mm], [2.2 mm, 27.85 mm], [0, 27.85 mm]]) }
+  tunnel_right_turn = cut(tunnel_right_turn_half, axis: y)
+  // 尖一點的屋頂，才不會碰到上面的主線。
+  let tunnel_slim = formula(is: polygon([[-8 mm, -15 mm], [8 mm, -15 mm], [8 mm, 5.2 mm], [2.2 mm, 11 mm], [-2.2 mm, 11 mm], [-8 mm, 5.2 mm]]))
+  frame tunnel_right_slant_mouth = place(origin: [16 mm, -24.5 mm, 16.85 mm], z: [-11.5, -11.04, -2.25], x: [11.04, -11.5, 0])
+  sketch tunnel_right_slant_section on tunnel_right_slant_mouth { outline = tunnel_slim() }
+  tunnel_right_slant = cut(tunnel_right_slant_section, along: [[16 mm, -24.5 mm, 16.85 mm], [4.5 mm, -35.54 mm, 14.6 mm]])
+  frame tunnel_right_fall_mouth = place(origin: [5.5 mm, -34.58 mm, 14.78 mm], z: [-11.5, -11.04, -4.38], x: [11.04, -11.5, 0])
+  sketch tunnel_right_fall_section on tunnel_right_fall_mouth { outline = tunnel_slim() }
+  tunnel_right_fall = cut(tunnel_right_fall_section, along: [[5.5 mm, -34.58 mm, 14.78 mm], [-6 mm, -45.62 mm, 10.4 mm]])
+  let tunnel_thin = formula(is: polygon([[-6.4 mm, -15 mm], [6.4 mm, -15 mm], [6.4 mm, 6.8 mm], [2.2 mm, 11 mm], [-2.2 mm, 11 mm], [-6.4 mm, 6.8 mm]]))
+  frame tunnel_middle_mouth = place(origin: [0 mm, -18 mm, 12.56 mm], z: [0, -20, -4.21], x: [20, 0, 0])
+  sketch tunnel_middle_section on tunnel_middle_mouth { outline = tunnel_thin() }
+  tunnel_middle = cut(tunnel_middle_section, along: [[0 mm, -18 mm, 12.56 mm], [0 mm, -38 mm, 8.35 mm]])
+
+  // 四個定位孔，套在底座的小柱子上。
+  pegs = hole(block.bottom, at: [[-45 mm, -45 mm], [45 mm, -45 mm], [-47 mm, 20 mm], [47 mm, 20 mm]], d: 5.8 mm, depth: 5 mm, point: 90 deg)
+
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame pivots = spin(place(origin: [axis_at, axis_at, 53.6 mm], z: [0, 0, 1], x: [cos(231 deg), sin(231 deg), 0]), count: 4, about: z)
+  frame print_bed = place(block.bottom, at: [0, 0])
+}

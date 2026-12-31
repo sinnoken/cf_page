@@ -1,0 +1,1422 @@
+[
+{
+"n": 1,
+"chapter": 1,
+"title": "借過一下",
+"use": [
+1
+],
+"target": [
+0,
+1,
+3,
+2,
+4,
+5
+],
+"stacks": 6,
+"answers": 1,
+"solution": [
+[
+1,
+2
+]
+],
+"note": "",
+"free": false,
+"need": 1
+},
+{
+"n": 2,
+"chapter": 1,
+"title": "三對鄰居",
+"use": [
+4
+],
+"target": [
+5,
+2,
+1,
+4,
+3,
+0
+],
+"stacks": 2,
+"answers": 1,
+"solution": [
+[
+4,
+1
+]
+],
+"note": "",
+"free": false,
+"need": 1
+},
+{
+"n": 3,
+"chapter": 1,
+"title": "兩岸互換",
+"use": [
+3
+],
+"target": [
+0,
+2,
+1,
+3,
+5,
+4
+],
+"stacks": 3,
+"answers": 1,
+"solution": [
+[
+3,
+1
+]
+],
+"note": "",
+"free": false,
+"need": 1
+},
+{
+"n": 4,
+"chapter": 1,
+"title": "隔壁也換了",
+"use": [
+2
+],
+"target": [
+5,
+1,
+2,
+4,
+3,
+0
+],
+"stacks": 6,
+"answers": 1,
+"solution": [
+[
+2,
+3
+]
+],
+"note": "",
+"free": false,
+"need": 1
+},
+{
+"n": 5,
+"chapter": 1,
+"title": "大家往右挪",
+"use": [
+5
+],
+"target": [
+1,
+2,
+3,
+4,
+5,
+0
+],
+"stacks": 1,
+"answers": 1,
+"solution": [
+[
+5,
+0
+]
+],
+"note": "",
+"free": false,
+"need": 1
+},
+{
+"n": 6,
+"chapter": 1,
+"title": "大家往左挪",
+"use": [
+6
+],
+"target": [
+5,
+0,
+1,
+2,
+3,
+4
+],
+"stacks": 1,
+"answers": 1,
+"solution": [
+[
+6,
+0
+]
+],
+"note": "",
+"free": false,
+"need": 1
+},
+{
+"n": 7,
+"chapter": 1,
+"title": "白繞一圈",
+"use": [
+5,
+6
+],
+"target": [
+0,
+1,
+2,
+3,
+4,
+5
+],
+"stacks": 2,
+"answers": 2,
+"solution": [
+[
+5,
+0
+],
+[
+6,
+0
+]
+],
+"note": "",
+"free": false,
+"need": 0
+},
+{
+"n": 8,
+"chapter": 1,
+"title": "雙胞胎的把戲",
+"use": [
+2,
+2
+],
+"target": [
+0,
+1,
+2,
+3,
+4,
+5
+],
+"stacks": 36,
+"answers": 6,
+"solution": [
+[
+2,
+0
+],
+[
+2,
+0
+]
+],
+"note": "",
+"free": false,
+"need": 0
+},
+{
+"n": 9,
+"chapter": 2,
+"title": "誰先誰後（上）",
+"use": [
+1,
+4
+],
+"target": [
+4,
+0,
+3,
+2,
+5,
+1
+],
+"stacks": 24,
+"answers": 1,
+"solution": [
+[
+1,
+5
+],
+[
+4,
+0
+]
+],
+"note": "",
+"free": false,
+"need": 2
+},
+{
+"n": 10,
+"chapter": 2,
+"title": "誰先誰後（下）",
+"use": [
+1,
+4
+],
+"target": [
+1,
+5,
+3,
+2,
+0,
+4
+],
+"stacks": 24,
+"answers": 1,
+"solution": [
+[
+4,
+0
+],
+[
+1,
+5
+]
+],
+"note": "",
+"free": false,
+"need": 2
+},
+{
+"n": 11,
+"chapter": 2,
+"title": "?",
+"use": [
+1,
+3
+],
+"target": [
+5,
+3,
+1,
+2,
+4,
+0
+],
+"stacks": 36,
+"answers": 1,
+"solution": [
+[
+1,
+1
+],
+[
+3,
+2
+]
+],
+"note": "",
+"free": false,
+"need": 2
+},
+{
+"n": 12,
+"chapter": 2,
+"title": "?",
+"use": [
+3,
+4
+],
+"target": [
+0,
+1,
+4,
+2,
+5,
+3
+],
+"stacks": 12,
+"answers": 1,
+"solution": [
+[
+4,
+0
+],
+[
+3,
+0
+]
+],
+"note": "",
+"free": false,
+"need": 2
+},
+{
+"n": 13,
+"chapter": 2,
+"title": "?",
+"use": [
+1,
+2
+],
+"target": [
+1,
+5,
+2,
+3,
+0,
+4
+],
+"stacks": 72,
+"answers": 1,
+"solution": [
+[
+2,
+4
+],
+[
+1,
+5
+]
+],
+"note": "",
+"free": false,
+"need": 2
+},
+{
+"n": 14,
+"chapter": 2,
+"title": "?",
+"use": [
+2,
+4
+],
+"target": [
+2,
+0,
+4,
+1,
+5,
+3
+],
+"stacks": 24,
+"answers": 1,
+"solution": [
+[
+4,
+0
+],
+[
+2,
+1
+]
+],
+"note": "",
+"free": false,
+"need": 2
+},
+{
+"n": 15,
+"chapter": 2,
+"title": "?",
+"use": [
+2,
+3
+],
+"target": [
+2,
+5,
+1,
+4,
+3,
+0
+],
+"stacks": 36,
+"answers": 1,
+"solution": [
+[
+3,
+0
+],
+[
+2,
+5
+]
+],
+"note": "",
+"free": false,
+"need": 2
+},
+{
+"n": 16,
+"chapter": 2,
+"title": "?",
+"use": [
+2,
+2
+],
+"target": [
+1,
+5,
+4,
+2,
+3,
+0
+],
+"stacks": 36,
+"answers": 1,
+"solution": [
+[
+2,
+0
+],
+[
+2,
+3
+]
+],
+"note": "",
+"free": false,
+"need": 2
+},
+{
+"n": 17,
+"chapter": 2,
+"title": "?",
+"use": [
+1,
+2
+],
+"target": [
+5,
+1,
+4,
+2,
+3,
+0
+],
+"stacks": 72,
+"answers": 1,
+"solution": [
+[
+1,
+2
+],
+[
+2,
+3
+]
+],
+"note": "",
+"free": false,
+"need": 2
+},
+{
+"n": 18,
+"chapter": 2,
+"title": "?",
+"use": [
+2,
+2
+],
+"target": [
+0,
+3,
+1,
+5,
+2,
+4
+],
+"stacks": 36,
+"answers": 1,
+"solution": [
+[
+2,
+1
+],
+[
+2,
+2
+]
+],
+"note": "",
+"free": false,
+"need": 2
+},
+{
+"n": 19,
+"chapter": 3,
+"title": "?",
+"use": [
+2,
+3,
+4
+],
+"target": [
+2,
+5,
+3,
+0,
+4,
+1
+],
+"stacks": 216,
+"answers": 1,
+"solution": [
+[
+2,
+0
+],
+[
+4,
+1
+],
+[
+3,
+0
+]
+],
+"note": "",
+"free": false,
+"need": 3
+},
+{
+"n": 20,
+"chapter": 3,
+"title": "?",
+"use": [
+1,
+3,
+4
+],
+"target": [
+3,
+1,
+2,
+4,
+0,
+5
+],
+"stacks": 216,
+"answers": 1,
+"solution": [
+[
+1,
+5
+],
+[
+3,
+1
+],
+[
+4,
+1
+]
+],
+"note": "",
+"free": false,
+"need": 3
+},
+{
+"n": 21,
+"chapter": 3,
+"title": "?",
+"use": [
+2,
+2,
+4
+],
+"target": [
+3,
+4,
+0,
+1,
+5,
+2
+],
+"stacks": 216,
+"answers": 1,
+"solution": [
+[
+2,
+5
+],
+[
+4,
+0
+],
+[
+2,
+1
+]
+],
+"note": "",
+"free": false,
+"need": 3
+},
+{
+"n": 22,
+"chapter": 3,
+"title": "?",
+"use": [
+1,
+3,
+4
+],
+"target": [
+5,
+0,
+2,
+4,
+1,
+3
+],
+"stacks": 216,
+"answers": 1,
+"solution": [
+[
+3,
+1
+],
+[
+4,
+1
+],
+[
+1,
+0
+]
+],
+"note": "",
+"free": false,
+"need": 3
+},
+{
+"n": 23,
+"chapter": 3,
+"title": "?",
+"use": [
+2,
+2,
+3
+],
+"target": [
+0,
+1,
+5,
+4,
+3,
+2
+],
+"stacks": 324,
+"answers": 1,
+"solution": [
+[
+2,
+5
+],
+[
+3,
+0
+],
+[
+2,
+5
+]
+],
+"note": "",
+"free": false,
+"need": 3
+},
+{
+"n": 24,
+"chapter": 3,
+"title": "?",
+"use": [
+2,
+2,
+3
+],
+"target": [
+3,
+4,
+1,
+5,
+2,
+0
+],
+"stacks": 324,
+"answers": 1,
+"solution": [
+[
+3,
+0
+],
+[
+2,
+5
+],
+[
+2,
+2
+]
+],
+"note": "",
+"free": false,
+"need": 3
+},
+{
+"n": 25,
+"chapter": 3,
+"title": "?",
+"use": [
+1,
+2,
+4
+],
+"target": [
+2,
+1,
+3,
+0,
+4,
+5
+],
+"stacks": 432,
+"answers": 1,
+"solution": [
+[
+4,
+0
+],
+[
+1,
+1
+],
+[
+2,
+4
+]
+],
+"note": "",
+"free": false,
+"need": 3
+},
+{
+"n": 26,
+"chapter": 3,
+"title": "?",
+"use": [
+1,
+2,
+4
+],
+"target": [
+3,
+5,
+4,
+2,
+0,
+1
+],
+"stacks": 432,
+"answers": 1,
+"solution": [
+[
+1,
+5
+],
+[
+4,
+0
+],
+[
+2,
+3
+]
+],
+"note": "",
+"free": false,
+"need": 3
+},
+{
+"n": 27,
+"chapter": 3,
+"title": "?",
+"use": [
+2,
+2,
+4
+],
+"target": [
+0,
+4,
+5,
+1,
+3,
+2
+],
+"stacks": 216,
+"answers": 1,
+"solution": [
+[
+2,
+5
+],
+[
+2,
+0
+],
+[
+4,
+1
+]
+],
+"note": "",
+"free": false,
+"need": 3
+},
+{
+"n": 28,
+"chapter": 3,
+"title": "?",
+"use": [
+1,
+2,
+3
+],
+"target": [
+2,
+4,
+3,
+1,
+5,
+0
+],
+"stacks": 648,
+"answers": 1,
+"solution": [
+[
+2,
+0
+],
+[
+1,
+5
+],
+[
+3,
+1
+]
+],
+"note": "",
+"free": false,
+"need": 3
+},
+{
+"n": 29,
+"chapter": 3,
+"title": "?",
+"use": [
+1,
+2,
+3
+],
+"target": [
+4,
+1,
+0,
+3,
+5,
+2
+],
+"stacks": 648,
+"answers": 1,
+"solution": [
+[
+2,
+5
+],
+[
+1,
+0
+],
+[
+3,
+1
+]
+],
+"note": "",
+"free": false,
+"need": 3
+},
+{
+"n": 30,
+"chapter": 3,
+"title": "?",
+"use": [
+1,
+2,
+2
+],
+"target": [
+5,
+4,
+1,
+3,
+2,
+0
+],
+"stacks": 648,
+"answers": 1,
+"solution": [
+[
+2,
+1
+],
+[
+1,
+2
+],
+[
+2,
+3
+]
+],
+"note": "",
+"free": false,
+"need": 3
+},
+{
+"n": 31,
+"chapter": 4,
+"title": "通通送到對門",
+"use": [
+2,
+2,
+3,
+4
+],
+"target": [
+3,
+4,
+5,
+0,
+1,
+2
+],
+"stacks": 2592,
+"answers": 24,
+"solution": [
+[
+2,
+0
+],
+[
+3,
+1
+],
+[
+2,
+3
+],
+[
+4,
+0
+]
+],
+"note": "",
+"free": false,
+"need": 4
+},
+{
+"n": 32,
+"chapter": 4,
+"title": "?",
+"use": [
+1,
+3,
+4,
+5
+],
+"target": [
+2,
+4,
+1,
+0,
+5,
+3
+],
+"stacks": 864,
+"answers": 4,
+"solution": [
+[
+3,
+1
+],
+[
+1,
+3
+],
+[
+4,
+0
+],
+[
+5,
+0
+]
+],
+"note": "",
+"free": false,
+"need": 4
+},
+{
+"n": 33,
+"chapter": 4,
+"title": "?",
+"use": [
+1,
+2,
+2,
+6
+],
+"target": [
+5,
+0,
+4,
+1,
+2,
+3
+],
+"stacks": 2592,
+"answers": 4,
+"solution": [
+[
+2,
+0
+],
+[
+1,
+3
+],
+[
+2,
+4
+],
+[
+6,
+0
+]
+],
+"note": "",
+"free": false,
+"need": 4
+},
+{
+"n": 34,
+"chapter": 4,
+"title": "照鏡子",
+"use": [
+1,
+2,
+2,
+4
+],
+"target": [
+0,
+5,
+4,
+3,
+2,
+1
+],
+"stacks": 5184,
+"answers": 16,
+"solution": [
+[
+1,
+1
+],
+[
+2,
+0
+],
+[
+2,
+3
+],
+[
+4,
+0
+]
+],
+"note": "",
+"free": false,
+"need": 4
+},
+{
+"n": 35,
+"chapter": 4,
+"title": "?",
+"use": [
+1,
+2,
+3,
+4
+],
+"target": [
+2,
+3,
+4,
+1,
+5,
+0
+],
+"stacks": 5184,
+"answers": 4,
+"solution": [
+[
+1,
+5
+],
+[
+2,
+2
+],
+[
+4,
+1
+],
+[
+3,
+2
+]
+],
+"note": "",
+"free": false,
+"need": 4
+},
+{
+"n": 36,
+"chapter": 4,
+"title": "門縫裡的鏡子",
+"use": [
+1,
+2,
+2,
+3
+],
+"target": [
+1,
+0,
+5,
+4,
+3,
+2
+],
+"stacks": 7776,
+"answers": 8,
+"solution": [
+[
+1,
+0
+],
+[
+2,
+5
+],
+[
+3,
+0
+],
+[
+2,
+5
+]
+],
+"note": "",
+"free": false,
+"need": 4
+},
+{
+"n": 37,
+"chapter": 4,
+"title": "?",
+"use": [
+2,
+2,
+3,
+4
+],
+"target": [
+2,
+4,
+3,
+5,
+0,
+1
+],
+"stacks": 2592,
+"answers": 2,
+"solution": [
+[
+2,
+0
+],
+[
+2,
+5
+],
+[
+4,
+0
+],
+[
+3,
+2
+]
+],
+"note": "",
+"free": false,
+"need": 4
+},
+{
+"n": 38,
+"chapter": 4,
+"title": "?",
+"use": [
+1,
+2,
+2,
+3
+],
+"target": [
+4,
+0,
+5,
+1,
+2,
+3
+],
+"stacks": 7776,
+"answers": 2,
+"solution": [
+[
+2,
+2
+],
+[
+2,
+3
+],
+[
+1,
+0
+],
+[
+3,
+1
+]
+],
+"note": "",
+"free": false,
+"need": 4
+},
+{
+"n": 39,
+"chapter": 5,
+"title": "都往左兩扇門",
+"use": [
+2,
+2,
+3,
+4,
+5
+],
+"target": [
+4,
+5,
+0,
+1,
+2,
+3
+],
+"stacks": 12960,
+"answers": 120,
+"solution": [
+[
+2,
+0
+],
+[
+3,
+1
+],
+[
+2,
+3
+],
+[
+4,
+0
+],
+[
+5,
+0
+]
+],
+"note": "",
+"free": true,
+"need": 5
+},
+{
+"n": 40,
+"chapter": 5,
+"title": "都往右兩扇門",
+"use": [
+2,
+2,
+3,
+4,
+6
+],
+"target": [
+2,
+3,
+4,
+5,
+0,
+1
+],
+"stacks": 12960,
+"answers": 120,
+"solution": [
+[
+2,
+0
+],
+[
+3,
+1
+],
+[
+2,
+3
+],
+[
+4,
+0
+],
+[
+6,
+0
+]
+],
+"note": "",
+"free": true,
+"need": 5
+}
+]

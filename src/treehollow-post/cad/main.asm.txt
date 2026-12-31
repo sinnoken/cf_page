@@ -1,0 +1,52 @@
+partdown 3
+assembly "樹洞郵局" {
+  param gap = 0.35 mm in 0.2..0.5 mm "接合間隙（單邊）"
+  param turn1: count = 0 in 0..5 "第 1 層（最下）轉幾格"
+  param turn2: count = 0 in 0..5 "第 2 層轉幾格"
+  param turn3: count = 0 in 0..5 "第 3 層轉幾格"
+  param turn4: count = 0 in 0..5 "第 4 層轉幾格"
+  param turn5: count = 0 in 0..5 "第 5 層（最上）轉幾格"
+
+  use roots = part("roots.part", gap: gap)
+  use level1 = part("trunk4.part", gap: gap)
+  use level2 = part("trunk5.part", gap: gap)
+  use level3 = part("trunk2.part", gap: gap)
+  use level4 = part("trunk6.part", gap: gap)
+  use level5 = part("trunk1.part", gap: gap)
+  use crown = part("crown.part")
+  use dial = part("dial.part")
+  use letter1 = part("letter1.part")
+  use letter2 = part("letter2.part")
+  use letter3 = part("letter3.part")
+  use letter4 = part("letter4.part")
+  use letter5 = part("letter5.part")
+  use letter6 = part("letter6.part")
+  // 沒用到的兩節放在旁邊；解任何一張投遞單最多只要五節。
+  use spare1 = part("trunk3.part", gap: gap)
+  use spare2 = part("trunk2.part", gap: gap)
+
+  // 每一節可以用六個角度坐進下面那節的杯口，每格 60 度。
+  joint seat1 = fixed(roots.cup_seat, level1.foot_seat, offset_a: place(origin: [0, 0, 0], z: [0, 0, 1], x: [cos(60 deg * turn1), sin(60 deg * turn1), 0]))
+  joint seat2 = fixed(level1.cup_seat, level2.foot_seat, offset_a: place(origin: [0, 0, 0], z: [0, 0, 1], x: [cos(60 deg * (turn2 - turn1)), sin(60 deg * (turn2 - turn1)), 0]))
+  joint seat3 = fixed(level2.cup_seat, level3.foot_seat, offset_a: place(origin: [0, 0, 0], z: [0, 0, 1], x: [cos(60 deg * (turn3 - turn2)), sin(60 deg * (turn3 - turn2)), 0]))
+  joint seat4 = fixed(level3.cup_seat, level4.foot_seat, offset_a: place(origin: [0, 0, 0], z: [0, 0, 1], x: [cos(60 deg * (turn4 - turn3)), sin(60 deg * (turn4 - turn3)), 0]))
+  joint seat5 = fixed(level4.cup_seat, level5.foot_seat, offset_a: place(origin: [0, 0, 0], z: [0, 0, 1], x: [cos(60 deg * (turn5 - turn4)), sin(60 deg * (turn5 - turn4)), 0]))
+  joint seat6 = fixed(level5.cup_seat, crown.crown_foot, offset_a: place(origin: [0, 0, 0], z: [0, 0, 1], x: [cos(60 deg * (0 - turn5)), sin(60 deg * (0 - turn5)), 0]))
+
+  // 轉盤：0 度時珠子停在葉面上，順時針轉到底 30 度就全部落下。
+  joint twist = revolute(crown.pivot, dial.hub, limit: -30..0 deg, at: 0 deg, offset_a: place(origin: [0, 0, 0], z: [0, 0, 1], x: [cos(30 deg), sin(30 deg), 0]))
+  joint in1 = fixed(dial.cups[0], letter1.base)
+  joint in2 = fixed(dial.cups[1], letter2.base)
+  joint in3 = fixed(dial.cups[2], letter3.base)
+  joint in4 = fixed(dial.cups[3], letter4.base)
+  joint in5 = fixed(dial.cups[4], letter5.base)
+  joint in6 = fixed(dial.cups[5], letter6.base)
+
+  frame beside1 = place(origin: [-104 mm, 6 mm, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame beside2 = place(origin: [104 mm, 6 mm, 0], z: [0, 0, 1], x: [1, 0, 0])
+  joint rest1 = fixed(beside1, spare1.foot_seat)
+  joint rest2 = fixed(beside2, spare2.foot_seat)
+
+  // 整塔疊好、轉盤從頭轉到底，任何零件都不能互相卡到。
+  check no_collisions()
+}

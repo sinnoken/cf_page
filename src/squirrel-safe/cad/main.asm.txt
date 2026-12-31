@@ -1,0 +1,76 @@
+partdown 3
+assembly "健忘松鼠的保險箱" {
+  use base = part("base.part")
+  use tray = part("tray.part")
+  use dial1 = part("dial.part")
+  use dial2 = part("dial.part")
+  use dial3 = part("dial.part")
+  use dial4 = part("dial.part")
+  use lid = part("lid.part")
+  use cap1 = part("cap1.part")
+  use cap2 = part("cap2.part")
+  use cap3 = part("cap3.part")
+  use cap4 = part("cap4.part")
+  use clover = part("clover.part")
+  use clip = part("clip.part")
+  use shutter = part("shutter.part")
+  use tail = part("tail.part")
+  use drawer = part("drawer.part")
+  use screw1 = part("screw.part")
+  use screw2 = part("screw.part")
+  use screw3 = part("screw.part")
+  use screw4 = part("screw.part")
+  use marble1 = part("marble.part")
+  use marble2 = part("marble.part")
+  use marble3 = part("marble.part")
+  use marble4 = part("marble.part")
+  use ball1 = part("ball.part")
+  use ball2 = part("ball.part")
+  use ball3 = part("ball.part")
+  use ball4 = part("ball.part")
+
+  joint tray_seat = fixed(base.seat, tray.seat, same_way: true)
+  joint lid_seat = fixed(base.lid_seat, lid.seat, same_way: true)
+
+  // 四個轉盤：每 60 度一格，每格一個圖案。
+  joint turn1 = revolute(tray.pivots[0], dial1.seat, limit: -180..180 deg, at: 0 deg, same_way: true)
+  joint turn2 = revolute(tray.pivots[1], dial2.seat, limit: -180..180 deg, at: 0 deg, same_way: true)
+  joint turn3 = revolute(tray.pivots[2], dial3.seat, limit: -180..180 deg, at: 0 deg, same_way: true)
+  joint turn4 = revolute(tray.pivots[3], dial4.seat, limit: -180..180 deg, at: 0 deg, same_way: true)
+  joint cap_on1 = fixed(dial1.stem, cap1.seat, same_way: true)
+  joint cap_on2 = fixed(dial2.stem, cap2.seat, same_way: true)
+  joint cap_on3 = fixed(dial3.stem, cap3.seat, same_way: true)
+  joint cap_on4 = fixed(dial4.stem, cap4.seat, same_way: true)
+
+  // 四葉草：逆時針轉 45 度，四顆珠子一起落下。
+  joint twist = revolute(lid.pivot, clover.hub, limit: 0..45 deg, at: 0 deg, same_way: true)
+  joint clip_on = fixed(clover.hub, clip.hub, same_way: true)
+
+  // 小閘門往上推；尾巴往裡推是開鎖，往外拉是收珠；抽屜往左出來。
+  joint lift = prismatic(base.shutter_seat, shutter.slide, limit: 0..33 mm, at: 0 mm, same_way: true)
+  joint key = prismatic(base.key_seat, tail.slide, limit: -23..12.5 mm, at: 0 mm, same_way: true)
+  joint chest = prismatic(base.chest_seat, drawer.slide, limit: 0..45 mm, at: 0 mm, same_way: true)
+
+  joint screw_in1 = fixed(lid.screw_1, screw1.seat, same_way: true)
+  joint screw_in2 = fixed(lid.screw_2, screw2.seat, same_way: true)
+  joint screw_in3 = fixed(lid.screw_3, screw3.seat, same_way: true)
+  joint screw_in4 = fixed(lid.screw_4, screw4.seat, same_way: true)
+
+  // 彈珠各自藏在一個小洞裡，這是其中一種密碼。
+  joint hide1 = fixed(dial1.nests[2], marble1.middle, same_way: true)
+  joint hide2 = fixed(dial2.nests[0], marble2.middle, same_way: true)
+  joint hide3 = fixed(dial3.nests[3], marble3.middle, same_way: true)
+  joint hide4 = fixed(dial4.nests[5], marble4.middle, same_way: true)
+
+  // 珠子放在四葉草的四個小洞上。
+  joint load1 = fixed(clover.cups[0], ball1.base, offset_b: place(origin: [0, 0, 0], z: [0, 0, 1]))
+  joint load2 = fixed(clover.cups[1], ball2.base, offset_b: place(origin: [0, 0, 0], z: [0, 0, 1]))
+  joint load3 = fixed(clover.cups[2], ball3.base, offset_b: place(origin: [0, 0, 0], z: [0, 0, 1]))
+  joint load4 = fixed(clover.cups[3], ball4.base, offset_b: place(origin: [0, 0, 0], z: [0, 0, 1]))
+  fit thread1 = threaded(screw1, base, pitch: 2.5 mm)
+  fit thread2 = threaded(screw2, base, pitch: 2.5 mm)
+  fit thread3 = threaded(screw3, base, pitch: 2.5 mm)
+  fit thread4 = threaded(screw4, base, pitch: 2.5 mm)
+
+  check no_collisions(sweep: [])
+}

@@ -1,0 +1,73 @@
+partdown 3
+part "投遞轉盤" {
+  material "PLA"
+  color "#e3d3b0"
+  made by print(walls: 3, infill: 15)
+  or made by print(walls: 3, infill: 15), material "PETG"
+
+  param bore = 14.5 mm in 14..15 mm "珠孔直徑"
+  param play = 0.35 mm in 0.2..0.5 mm "轉軸間隙（單邊）"
+
+  let load_r = 26 mm
+  let deck = 9 mm
+  let holes_at = ring(center: [0, 0], d: 2 * load_r, count: 6, start: -90 deg)
+
+  // 花瓣形轉盤：六個孔各放一顆珠子。
+  sketch deck_plan on xy {
+    petals = spin(circle(r: 11.5 mm, center: [0, -load_r]), count: 6)
+    core = circle(r: 27 mm)
+    outline = round(petals + core, 3 mm)
+  }
+  deck_body = extrude(deck_plan, deck)
+  deck_rim = chamfer(edges(deck_body.top, deck_body.sides), 1 mm)
+  deck_foot = chamfer(edges(deck_body.bottom, deck_body.sides), 0.6 mm)
+
+  // 含苞的花苞旋鈕：捏著順時針轉 30 度，六顆珠子一起落下。
+  let bud = formula(k, a, is: turn(round(spin(circle(r: 4.4 mm * k, center: [0, -6.4 mm * k]), count: 6) + circle(r: 7 mm * k), 1.2 mm * k), a))
+  sketch bud_a on xy(deck - 1 mm) { outline = bud(1, 0 deg) }
+  sketch bud_b on xy(deck + 8 mm) { outline = bud(0.96, 20 deg) }
+  sketch bud_c on xy(deck + 15 mm) { outline = bud(0.78, 36 deg) }
+  sketch bud_d on xy(deck + 19 mm) { outline = bud(0.52, 45 deg) }
+  sketch bud_e on xy(deck + 20.6 mm) { outline = bud(0.3, 48 deg) }
+  knob = loft([bud_a, bud_b, bud_c, bud_d, bud_e])
+
+  balls_in = hole(deck_body.top, at: holes_at, d: bore, countersink_d: bore + 1.6 mm)
+
+  // 1 到 6 號起點，和箭頭：順時針轉就投遞。
+  frame tag_1 = place(origin: [14.5 mm * cos(-90 deg), 14.5 mm * sin(-90 deg), deck], z: [0, 0, 1], x: [-sin(-90 deg), cos(-90 deg), 0])
+  sketch number_plan_1 on tag_1 { words = text("1", height: 4.6 mm, font: bold, at: [0, -2.3 mm], align: center) }
+  number_1 = cut(number_plan_1, depth: 0.6 mm)
+  frame tag_2 = place(origin: [14.5 mm * cos(-30 deg), 14.5 mm * sin(-30 deg), deck], z: [0, 0, 1], x: [-sin(-30 deg), cos(-30 deg), 0])
+  sketch number_plan_2 on tag_2 { words = text("2", height: 4.6 mm, font: bold, at: [0, -2.3 mm], align: center) }
+  number_2 = cut(number_plan_2, depth: 0.6 mm)
+  frame tag_3 = place(origin: [14.5 mm * cos(30 deg), 14.5 mm * sin(30 deg), deck], z: [0, 0, 1], x: [-sin(30 deg), cos(30 deg), 0])
+  sketch number_plan_3 on tag_3 { words = text("3", height: 4.6 mm, font: bold, at: [0, -2.3 mm], align: center) }
+  number_3 = cut(number_plan_3, depth: 0.6 mm)
+  frame tag_4 = place(origin: [14.5 mm * cos(90 deg), 14.5 mm * sin(90 deg), deck], z: [0, 0, 1], x: [-sin(90 deg), cos(90 deg), 0])
+  sketch number_plan_4 on tag_4 { words = text("4", height: 4.6 mm, font: bold, at: [0, -2.3 mm], align: center) }
+  number_4 = cut(number_plan_4, depth: 0.6 mm)
+  frame tag_5 = place(origin: [14.5 mm * cos(150 deg), 14.5 mm * sin(150 deg), deck], z: [0, 0, 1], x: [-sin(150 deg), cos(150 deg), 0])
+  sketch number_plan_5 on tag_5 { words = text("5", height: 4.6 mm, font: bold, at: [0, -2.3 mm], align: center) }
+  number_5 = cut(number_plan_5, depth: 0.6 mm)
+  frame tag_6 = place(origin: [14.5 mm * cos(210 deg), 14.5 mm * sin(210 deg), deck], z: [0, 0, 1], x: [-sin(210 deg), cos(210 deg), 0])
+  sketch number_plan_6 on tag_6 { words = text("6", height: 4.6 mm, font: bold, at: [0, -2.3 mm], align: center) }
+  number_6 = cut(number_plan_6, depth: 0.6 mm)
+  sketch arrow_plan on xy(deck) { arrows = turn(spin(stroke([[1.2 mm, -22.6 mm], [-1.4 mm, -20.4 mm], [1.2 mm, -18.2 mm]], width: 1.2 mm), count: 6), 30 deg) }
+  arrows = cut(arrow_plan, depth: 0.6 mm)
+
+  // 底面的軸孔與 30 度轉槽。
+  // why: 槽寬只比擋鍵多 0.3 mm，轉到底時珠孔才會正好對準滑道。
+  axle_hole = hole(deck_body.bottom, at: [0, 0], d: 12 mm + 2 * play, depth: 9.6 mm, point: 90 deg)
+  sketch swing_plan on deck_body.bottom {
+    a = rect(22 mm + 2 * play, 5.3 mm)
+    b = turn(rect(22 mm + 2 * play, 5.3 mm), 15 deg)
+    c = turn(rect(22 mm + 2 * play, 5.3 mm), 30 deg)
+    limit = circle(d: 22 mm + 3 * play)
+    outline = (a + b + c) & limit
+  }
+  swing = cut(swing_plan, depth: 5.6 mm)
+
+  frame cups = spin(place(origin: [0, -load_r, 0], z: [0, 0, 1], x: [1, 0, 0]), count: 6, about: z)
+  frame hub = place(deck_body.bottom, at: [0, 0], x: [1, 0, 0])
+  frame print_bed = place(deck_body.bottom, at: [0, 0])
+}

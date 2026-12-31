@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>健忘松鼠的保險箱</title>
+<meta name="description" content="一個人玩的解謎玩具。松鼠栗栗忘了保險箱的密碼，請你轉轉盤、放珠子、數數看對了幾個，陪他過二十四個冬天的夜晚。">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@400;500;700&family=LXGW+WenKai+TC:wght@400;700&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="app">
+  <section class="stage" id="stage" aria-label="保險箱">
+    <canvas id="view" class="hush" tabindex="0" role="img" aria-label="雪地上的樹樁保險箱。點轉盤會轉動，左右拖曳可以換角度。所有動作在旁邊的按鈕也做得到。"></canvas>
+    <div class="flakes" aria-hidden="true"><i></i><i></i></div>
+    <p id="wait">正在把保險箱搬過來</p>
+    <h1>健忘松鼠的保險箱</h1>
+    <div class="tools"><button id="apart" type="button" aria-pressed="false" hidden>拆開看</button><button id="help" type="button">怎麼玩</button><button id="sound" type="button" aria-pressed="true">聲音</button></div>
+  </section>
+  <section class="bank" id="bank">
+    <header class="night">
+      <h2 id="title"></h2><button id="pick" type="button">選夜晚</button>
+      <p id="rule"></p>
+      <p id="story" class="tale"></p>
+      <div class="track"><span id="pips" aria-hidden="true"></span><p id="tally"></p></div>
+    </header>
+    <section class="board" aria-label="轉盤和珠子">
+      <div class="mode" id="mode" role="group" aria-label="點圖案的時候要做什麼"><span>點圖案</span><button type="button" data-mode="turn" aria-pressed="true">轉過去</button><button type="button" data-mode="cross" aria-pressed="false">劃掉</button><button type="button" id="wipe" hidden>擦掉劃記</button></div>
+      <div class="grid" id="grid"></div>
+      <p id="aside"></p>
+    </section>
+    <section class="act" id="act" aria-label="動作">
+      <p id="say" role="status" aria-live="polite"></p>
+      <div class="guess" id="guess" role="group" aria-label="先說你猜對了幾個" hidden></div>
+      <div class="go"><button id="hint" type="button">提示</button><button id="dare" type="button" hidden></button><button id="main" type="button">轉四葉草</button><button id="quit" type="button">放棄<wbr>看答案</button></div>
+    </section>
+    <section class="log" aria-label="紀錄"><div class="heads" id="heads"></div><ol id="log"></ol><p id="blank"></p></section>
+  </section>
+</main>
+<div id="tip" role="note" hidden><p></p><div><button type="button" id="tipskip">不用教我</button><button type="button" id="tipok">好</button></div></div>
+<dialog id="nights" aria-labelledby="nh"></dialog>
+<dialog id="paper" aria-label="抽屜裡的紙條"></dialog>
+<dialog id="how" aria-labelledby="hh"><h2 id="hh">怎麼玩</h2>
+<p>猜出每個轉盤的密碼，讓尾巴把抽屜推開。</p>
+<ol><li>把轉盤轉到你猜的圖案，想測哪個，就在它的洞放一顆珠子。</li><li>四葉草慢慢轉到底，珠子一起掉下去。</li><li>掀起小閘門，先數一數：量表加托盤，要和放下去的一樣多。數目對了，再記下來。</li><li>量表排滿四顆，把尾巴推到底。抽屜會頂出一小截，再拉開。</li></ol>
+<p><b>有把握時</b>，不掀小閘門，直接推尾巴。打開了多一顆星，沒打開多算一次。</p>
+<h3>玩真的保險箱，先看這裡</h3>
+<p>小珠子和彈珠有窒息危險，8 歲以上，不要讓 3 歲以下幼兒接觸。玩完數好 4 顆，收進有蓋的盒子。不要用磁鐵珠或鉛珠。搖之前先確認四顆螺絲都鎖緊。</p>
+<h3>少了珠子？</h3>
+<p>用手在盒子左邊輕輕敲兩下。珠子有時會互相卡住，敲了就掉下來，照常算。還是少一顆，這次就不算，也不要記；把四個轉盤慢慢各轉一圈，珠子會自己掉出來，再試一次。</p>
+<div class="row"><button type="button" data-close>關上</button><button type="button" id="tour" class="warm">帶我玩一次</button></div></dialog>
+<dialog id="sure" aria-label="確認放棄"><p>看了答案，這一局就不算過關。</p><div class="row"><button type="button" data-close>再想想</button><button type="button" id="really">看答案</button></div></dialog>
+<script src="three.min.js"></script>
+<script src="missions.js"></script>
+<script src="logic.js"></script>
+<script src="toy.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

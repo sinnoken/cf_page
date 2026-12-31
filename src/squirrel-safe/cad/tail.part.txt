@@ -1,0 +1,43 @@
+partdown 3
+part "松鼠尾巴（鑰匙）" {
+  material "PLA"
+  color "#c9662b"
+  made by print(walls: 4, infill: 30)
+  or made by print(walls: 4, infill: 30), material "PETG"
+
+  param bar_w = 9.4 mm in 9..9.8 mm "鑰匙寬"
+  param nub = 1.45 mm in 1.1..1.8 mm "舌頭凸塊高"
+
+  // x 沿著量表往外，x = 0 是推珠子的那一面。z = 0 是量表槽的中心。
+  // why: 躺著印（平的那面貼床），彈片才不會從層間斷掉。
+  let side = bar_w / 2
+
+  // 推桿。下面兩條稜斜 45 度，貼著半圓槽走。
+  sketch bar_plan on xz(side) {
+    outline = polygon([[0.56 mm, -4.9 mm], [48 mm, -4.9 mm], [48 mm, 7.35 mm], [-0.96 mm, 7.35 mm]])
+  }
+  bar = extrude(bar_plan, bar_w, down: true)
+  bar_low = chamfer(edges(bar.side(outline.edge[0]), bar.start + bar.end), 2.9 mm)
+
+  // 長舌頭：蓋在珠子上方，推的時候把整排珠子壓直。
+  // why: 珠子從上面的直井掉進量表；沒有舌頭壓著，一推珠子就從直井往上跳，推不動抽屜。
+  sketch tongue_plan on xz(side) { outline = polygon([[1.4 mm, 5.55 mm], [1.4 mm, 7.35 mm], [-28.2 mm, 7.35 mm], [-29.4 mm, 6.5 mm], [-28.6 mm, 5.55 mm]]) }
+  tongue = extrude(tongue_plan, bar_w, down: true)
+  tongue_root = fillet(edges(tongue.side(outline.edge[4]), bar.side(outline.edge[3])), 0.8 mm)
+  bar_high = chamfer(edges(bar.side(outline.edge[2]), bar.start + bar.end), 1.2 mm)
+  // 舌頭上的小凸塊：平常等待的位置會「喀」一下，拉到底也會「喀」一下。
+  sketch nub_plan on xz(side) { outline = polygon([[-23.4 mm, 7 mm], [-21.7 mm, 7.35 mm + nub], [-20.3 mm, 7.35 mm + nub], [-18.6 mm, 7 mm]]) }
+  nub_bump = extrude(nub_plan, bar_w - 4.4 mm, down: true, from: 2.2 mm)
+
+  // 捲起來的大尾巴，也是把手。根部比孔大，推到底就停住。
+  sketch tail_plan on xz(side) {
+    curl = spline([[45.6 mm, 0], [46.2 mm, -6.4 mm], [53.6 mm, -9.4 mm], [65.6 mm, -7.4 mm], [76.6 mm, 0], [83.6 mm, 12 mm], [84.6 mm, 26 mm], [78.6 mm, 38 mm], [67.6 mm, 44.5 mm], [55.6 mm, 43 mm], [48.6 mm, 35 mm], [49.0 mm, 26 mm], [55.6 mm, 21.6 mm], [61.6 mm, 24.6 mm], [62.0 mm, 30 mm], [58.0 mm, 32.4 mm], [60.2 mm, 34.6 mm], [67.0 mm, 32 mm], [69.6 mm, 24.6 mm], [67.2 mm, 15.6 mm], [59.6 mm, 9.6 mm], [50.6 mm, 7.6 mm]])
+  }
+  tail = extrude(tail_plan, 12 mm, down: true)
+  sketch stop_plan on xz(side) { outline = rect(5 mm, 18.4 mm, center: [46.8 mm, 0.4 mm], corner: 1 mm) }
+  stop = extrude(stop_plan, 12 mm, down: true)
+  tail_edge = chamfer(edges(tail.start + tail.end, tail.sides), 1.2 mm)
+
+  frame slide = place(origin: [0, 0, 0], z: [1, 0, 0], x: [0, 0, 1])
+  frame print_bed = place(bar.start, at: [20 mm, 0])
+}
