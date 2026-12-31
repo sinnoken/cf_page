@@ -2,7 +2,7 @@
 
 這個資料夾是演出分段器的原始碼根目錄。網站上的 `apps/segmenter/index.html` 由這裡打包產生，不要直接改它。
 
-目前的進度、量到的數字和還沒確認的事，寫在 [PROGRESS.md](PROGRESS.md)。
+現況和待辦寫在 [PROGRESS.md](PROGRESS.md)。
 
 ## 打包
 
